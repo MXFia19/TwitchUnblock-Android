@@ -51,6 +51,10 @@ object AppState {
     /** Image dans l'image en quittant l'app pendant une lecture. */
     var autoPip by mutableStateOf(true)
         private set
+    /** Découvrir : la page affichée joue d'elle-même un aperçu muet. Coupé
+     *  (fb_mwx5te0m) : la miniature, et ▶ pour l'aperçu à la demande. */
+    var discoverAutoplay by mutableStateOf(true)
+        private set
 
     var token by mutableStateOf<String?>(null)
         private set
@@ -70,6 +74,7 @@ object AppState {
         showChat = sp.getBoolean("show_chat", true)
         backgroundPlay = sp.getBoolean("background_play", true)
         autoPip = sp.getBoolean("auto_pip", true)
+        discoverAutoplay = sp.getBoolean("discover_autoplay", true)
         customWorker = sp.getString("custom_worker", null)?.takeIf { it.isNotBlank() }
         // Jetons chiffrés (Keystore) ; ceux des versions d'avant le sont ici.
         Secrets.migrate(sp, "token", "refresh_token", "web_token")
@@ -94,6 +99,7 @@ object AppState {
     fun updateShowChat(on: Boolean) { showChat = on; sp.edit().putBoolean("show_chat", on).apply() }
     fun updateBackgroundPlay(on: Boolean) { backgroundPlay = on; sp.edit().putBoolean("background_play", on).apply() }
     fun updateAutoPip(on: Boolean) { autoPip = on; sp.edit().putBoolean("auto_pip", on).apply() }
+    fun updateDiscoverAutoplay(on: Boolean) { discoverAutoplay = on; sp.edit().putBoolean("discover_autoplay", on).apply() }
     fun updateCustomWorker(url: String?) {
         customWorker = url
         sp.edit().putString("custom_worker", url).apply()

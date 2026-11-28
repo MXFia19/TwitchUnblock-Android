@@ -145,6 +145,9 @@ fun SettingsScreen(nav: Navigator) {
                        AppState.qualityPref) { AppState.updateQualityPref(it) }
                 Choice(AppState.t("cellular_quality"), Quality.CELLULAR_PREFS.map { it to Quality.prefLabel(it, AppState.lang) },
                        AppState.cellularQuality, AppState.t("cellular_quality_sub")) { AppState.updateCellularQuality(it) }
+                Toggle(AppState.t("discover_autoplay"), AppState.t("discover_autoplay_sub"), AppState.discoverAutoplay) {
+                    AppState.updateDiscoverAutoplay(it)
+                }
                 Toggle(AppState.t("low_latency"), AppState.t("low_latency_sub"), AppState.lowLatency) { AppState.updateLowLatency(it) }
                 Toggle(AppState.t("tv_chat_show"), null, AppState.showChat) { AppState.updateShowChat(it) }
                 Toggle(AppState.t("background_play"), AppState.t("background_play_sub"), AppState.backgroundPlay) { AppState.updateBackgroundPlay(it) }

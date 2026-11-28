@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -369,11 +370,16 @@ private fun FeedPager(count: Int, live: Boolean, lives: List<TwitchStream>, clip
     }
     val currentKey = if (live) "live:" + lives[settled].login.lowercase() else "clip:" + clips[settled].slug
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Lecture automatique coupée (Réglages, fb_mwx5te0m) : l'aperçu de la
+    // page seulement après ▶, et il s'arrête en changeant de page.
+    var startedKey by remember { mutableStateOf<String?>(null) }
+    val idle = !AppState.discoverAutoplay && startedKey != currentKey
     // Aperçu de la page affichée seulement.
-    LaunchedEffect(currentKey) {
+    LaunchedEffect(currentKey, idle) {
         onStart()
         player.stop()
         player.clearMediaItems()
+        if (idle) return@LaunchedEffect
         val url = if (live) feed.liveUrl(lives[settled].login.lowercase()) else feed.clipUrl(clips[settled].slug)
         if (url == null) {
             onFail()
@@ -398,6 +404,7 @@ private fun FeedPager(count: Int, live: Boolean, lives: List<TwitchStream>, clip
             val s = lives.getOrNull(page) ?: return@VerticalPager
             val login = s.login.lowercase()
             FeedPage(s.thumb(640, 360), current, player, firstFrame, previewFailed,
+                     idle = idle, onPlay = { startedKey = currentKey },
                      onOpen = { nav.play(PlayRequest.Live(login)) },
                      info = {
                          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -432,6 +439,7 @@ private fun FeedPager(count: Int, live: Boolean, lives: List<TwitchStream>, clip
         } else {
             val c = clips.getOrNull(page) ?: return@VerticalPager
             FeedPage(c.thumbnail, current, player, firstFrame, previewFailed,
+                     idle = idle, onPlay = { startedKey = currentKey },
                      onOpen = { nav.play(PlayRequest.Clip(c.slug)) },
                      info = {
                          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -459,6 +467,7 @@ private fun FeedPager(count: Int, live: Boolean, lives: List<TwitchStream>, clip
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun FeedPage(thumb: String, current: Boolean, exo: ExoPlayer, firstFrame: Boolean, failed: Boolean,
+                     idle: Boolean, onPlay: () -> Unit,
                      onOpen: () -> Unit, info: @Composable () -> Unit, side: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AsyncImage(model = thumb, contentDescription = null, contentScale = ContentScale.Crop,
@@ -494,7 +503,16 @@ private fun FeedPage(thumb: String, current: Boolean, exo: ExoPlayer, firstFrame
                          modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(6.dp))
                              .background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 4.dp))
                 }
-                if (current) {
+                if (current && idle) {
+                    // Lecture automatique coupée : l'aperçu à la demande.
+                    IconButton(onClick = onPlay,
+                               modifier = Modifier.align(Alignment.Center).size(56.dp)
+                                   .clip(CircleShape).background(Color(0x8C000000))) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = AppState.t("discover_preview_play"),
+                             tint = Color.White, modifier = Modifier.size(32.dp))
+                    }
+                }
+                if (current && !idle) {
                     // Son de l'aperçu (coupé au départ), d'un toucher.
                     val on = DiscoverFeed.sound
                     IconButton(onClick = { DiscoverFeed.sound = !on },
