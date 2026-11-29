@@ -98,8 +98,10 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     affichées comme le mot tapé (Réglages → Chat → Emotes masquées pour les réafficher) ; banni d'un chat, il reste
     lisible sans le compte (« Réessayer avec mon compte ») ; chat synchronisé avec la vidéo (pastille ⏱ : toucher
     pour le temps réel, appui long pour ±1 s) ; modes du salon au-dessus du champ, règles à accepter, refus de
-    Twitch expliqués ; en paysage, chat en colonne, posé sur l'image (gauche, droite, coin) ou replié, largeur à la
-    poignée ; zone d'envoi masquable ; tailles (espace, badges, emotes, 12/24 h) avec aperçu ; couleur du pseudo ; annonces des modérateurs
+    Twitch expliqués ; en paysage, chat en colonne à côté de l'image (à gauche ou à droite, le côté du réglage
+    « Place du chat en paysage »), posé sur l'image (gauche, droite, coin) ou replié, largeur à la
+    poignée ; toucher « ↩ @untel » au-dessus d'une réponse ouvre l'historique de la conversation (message
+    d'origine, refait d'après la réponse s'il n'est plus là, puis tout le fil) ; zone d'envoi masquable ; tailles (espace, badges, emotes, 12/24 h) avec aperçu ; couleur du pseudo ; annonces des modérateurs
     encadrées de leur couleur ; le chat des VODs suit aussi les tailles du chat, l'heure y est la position dans la VOD ;
     identité dans le chat (Réglages → Chat, session web) : le badge montré à côté de son nom, sur Twitch aussi — le
     global, et celui de la chaîne en lecture (abonnement, bits…), qui le remplace sur cette chaîne.

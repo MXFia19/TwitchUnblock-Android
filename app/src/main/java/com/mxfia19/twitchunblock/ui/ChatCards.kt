@@ -52,6 +52,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
@@ -202,6 +205,46 @@ fun UserCard(login: String, client: ChatClient, onMention: ((String) -> Unit)?, 
                     Text(AppState.t("thread_title"), color = TU.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                          modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                     for (m in thread) key("t-" + m.id) { CardMessageRow(m, message, onEmote) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(AppState.t("close"), color = TU.primary) } },
+        containerColor = TU.surface, titleContentColor = TU.text, textContentColor = TU.text,
+    )
+}
+
+/**
+ * Historique d'une conversation, ouvert en touchant « ↩ @untel : … » au-dessus
+ * d'une réponse (plutôt que de remonter au message d'origine) : le message
+ * d'origine puis les réponses du fil encore en mémoire, du plus ancien au plus
+ * récent. Message d'origine sorti de la mémoire : sa ligne est refaite d'après
+ * une réponse (auteur et texte que Twitch joint à chaque réponse). Toucher un
+ * message ouvre sa fiche (UserCard). Comme ConversationSheet (iOS).
+ */
+@Composable
+fun ConversationCard(message: ChatMessage, client: ChatClient, onOpenMessage: (ChatMessage) -> Unit,
+                     onClose: () -> Unit, onEmote: ((ChatToken.Emote) -> Unit)? = null) {
+    val rootId = message.threadId ?: message.parentId ?: message.id
+    val thread by remember(rootId, client) { derivedStateOf { client.threadMessages(rootId) } }
+    // Message d'origine absent : repris d'une réponse qui lui répond
+    // directement, sinon de la réponse touchée (si son parent manque aussi).
+    val origin: Pair<String, String?>? = if (thread.any { it.id == rootId }) null else
+        thread.firstOrNull { it.parentId == rootId && it.replyTo != null }?.let { Pair(it.replyTo!!, it.replyBody) }
+            ?: message.replyTo?.takeIf { thread.none { it.id == message.parentId } }?.let { Pair(it, message.replyBody) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(AppState.t("conversation_title") + " · " + (thread.size + if (origin != null) 1 else 0)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                origin?.let { (name, body) ->
+                    Text(AppState.t("conversation_origin_gone"), color = TU.muted, fontSize = 11.sp)
+                    Text(buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(name) }
+                        if (body != null) append(": $body")
+                    }, color = TU.text, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+                }
+                for (m in thread) key("c-" + m.id) {
+                    Box(Modifier.fillMaxWidth().clickable { onOpenMessage(m) }) { CardMessageRow(m, message, onEmote) }
                 }
             }
         },

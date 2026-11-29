@@ -108,8 +108,9 @@ fun PlayerView.insetControls(inset: ChatOverlayInset) {
 }
 
 /**
- * Lecteur en paysage et son chat : colonne à droite, posé sur l'image (à
- * gauche ou à droite, sur toute la hauteur ou dans un coin), ou replié. Le
+ * Lecteur en paysage et son chat : en colonne à côté de l'image (à droite ou
+ * à gauche, le côté des réglages), posé sur l'image (à gauche ou à droite,
+ * sur toute la hauteur ou dans un coin), ou replié. Le
  * bouton du chat passe de l'un à l'autre (choix gardé) ; la largeur se règle
  * en glissant la poignée, de 20 à 60 % de l'écran et 180 dp au moins. Posé
  * sur l'image, le chat se déplace par la poignée de son bord haut (série 7) :
@@ -124,10 +125,11 @@ fun LandscapePlayer(hasChat: Boolean, video: @Composable BoxScope.() -> Unit,
     val mode = if (hasChat) LandscapeChat.of(ChatPrefs.landscape.value) else LandscapeChat.HIDDEN
     val column = mode == LandscapeChat.COLUMN
     val overlay = mode == LandscapeChat.OVERLAY
-    // Posé sur l'image : côté et hauteur des réglages. La colonne reste à
-    // droite, sur toute la hauteur.
+    // Posé sur l'image : côté et hauteur des réglages. La colonne suit le
+    // même côté (comme « à côté de l'image » sur le site), toujours sur toute
+    // la hauteur.
     val place = ChatPrefs.overlay.value
-    val onLeft = overlay && place.startsWith("left")
+    val onLeft = (overlay || column) && place.startsWith("left")
     val half = if (overlay) place.substringAfter('-', "full") else "full"
     // Pendant un glissement, la largeur vient d'ici : écrite dans les
     // préférences seulement à la fin.
@@ -157,12 +159,15 @@ fun LandscapePlayer(hasChat: Boolean, video: @Composable BoxScope.() -> Unit,
         }
         // Image : toujours le premier enfant, au même endroit de l'arbre — la
         // PlayerView n'est pas recréée en changeant de disposition.
-        Box(Modifier.align(Alignment.CenterStart).width(if (column) total - chatWidth - handle else total).fillMaxHeight()) {
+        // Colonne à gauche : l'image se cale à droite (changer d'alignement ne
+        // la recrée pas).
+        Box(Modifier.align(if (column && onLeft) Alignment.CenterEnd else Alignment.CenterStart)
+                .width(if (column) total - chatWidth - handle else total).fillMaxHeight()) {
             CompositionLocalProvider(LocalChatOverlayInset provides inset) { video() }
         }
         if (mode != LandscapeChat.HIDDEN) {
             val align = when {
-                !overlay -> Alignment.CenterEnd
+                !overlay -> if (onLeft) Alignment.CenterStart else Alignment.CenterEnd
                 half == "top" -> if (onLeft) Alignment.TopStart else Alignment.TopEnd
                 half == "bottom" -> if (onLeft) Alignment.BottomStart else Alignment.BottomEnd
                 else -> if (onLeft) Alignment.CenterStart else Alignment.CenterEnd
@@ -236,7 +241,7 @@ fun LandscapePlayer(hasChat: Boolean, video: @Composable BoxScope.() -> Unit,
         if (hasChat) {
             // Bouton du chat : coin haut de l'image, à côté du chat, jamais dessous.
             val endPad = when {
-                column -> chatWidth + handle
+                column -> if (onLeft) 0.dp else chatWidth + handle
                 overlay && !onLeft && half != "bottom" -> chatWidth + handle
                 else -> 0.dp
             }

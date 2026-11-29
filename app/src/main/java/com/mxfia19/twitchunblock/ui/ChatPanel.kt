@@ -145,7 +145,8 @@ fun chatLine(m: ChatMessage, emoteSize: TextUnit, timestamp: Boolean = false,
              onUser: ((String) -> Unit)? = null,
              badgeSize: TextUnit = TextUnit.Unspecified,
              twelve: Boolean = false,
-             onOpenChannel: ((String) -> Unit)? = null): Pair<AnnotatedString, Map<String, InlineTextContent>> {
+             onOpenChannel: ((String) -> Unit)? = null,
+             onReply: ((ChatMessage) -> Unit)? = null): Pair<AnnotatedString, Map<String, InlineTextContent>> {
     val inline = HashMap<String, InlineTextContent>()
     val badge = if (badgeSize == TextUnit.Unspecified) (emoteSize.value * 0.7f).sp else badgeSize
     val small = (emoteSize.value * 0.45f).sp
@@ -178,11 +179,18 @@ fun chatLine(m: ChatMessage, emoteSize: TextUnit, timestamp: Boolean = false,
         if (m.login.isEmpty()) return@buildAnnotatedString
         // Réponse : à qui et à quoi, sur une ligne au-dessus du message.
         m.replyTo?.let { to ->
-            withStyle(SpanStyle(color = TU.muted, fontSize = (emoteSize.value * 0.5f).sp)) {
-                append("↩ ")
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("@$to") }
-                append(m.replyBody?.let { b -> ": " + if (b.length > 80) b.take(80) + "…" else b } ?: "")
+            val header: AnnotatedString.Builder.() -> Unit = {
+                withStyle(SpanStyle(color = TU.muted, fontSize = (emoteSize.value * 0.5f).sp)) {
+                    append("↩ ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("@$to") }
+                    append(m.replyBody?.let { b -> ": " + if (b.length > 80) b.take(80) + "…" else b } ?: "")
+                }
             }
+            // Touchée (liste du chat) : l'historique de la conversation,
+            // plutôt que de remonter au message d'origine.
+            if (onReply != null) {
+                withLink(LinkAnnotation.Clickable("reply:${m.id}", null, LinkInteractionListener { onReply(m) })) { header() }
+            } else header()
             append("\n")
         }
         if (timestamp) {
@@ -277,14 +285,15 @@ private fun ChatBadgeImage(url: String, onEmote: ((ChatToken.Emote) -> Unit)?) {
 fun ChatMessageRow(m: ChatMessage, emoteSize: TextUnit = 24.sp, fontSize: TextUnit = 14.sp, timestamp: Boolean = false,
                    onClick: (() -> Unit)? = null, onEmote: ((ChatToken.Emote) -> Unit)? = null,
                    onUser: ((String) -> Unit)? = null, badgeSize: TextUnit = TextUnit.Unspecified,
-                   vPad: Dp = 3.dp, shadow: Boolean = false, onOpenChannel: ((String) -> Unit)? = null) {
+                   vPad: Dp = 3.dp, shadow: Boolean = false, onOpenChannel: ((String) -> Unit)? = null,
+                   onReply: ((ChatMessage) -> Unit)? = null) {
     val keepDeleted = Features.chatKeepDeleted.value
     // Emotes masquées et format de l'heure : la ligne est refaite s'ils changent.
     val hiddenEmotes = EmoteLists.hiddenSet
     val twelve = timestamp && ChatClock.twelve()
     // onEmote et onUser : rappels stables (ChatPanel), hors des clés du cache.
     val (text, inline) = remember(m, timestamp, keepDeleted, emoteSize, badgeSize, hiddenEmotes, twelve) {
-        chatLine(m, emoteSize, timestamp, onEmote, onUser, badgeSize, twelve, onOpenChannel)
+        chatLine(m, emoteSize, timestamp, onEmote, onUser, badgeSize, twelve, onOpenChannel, onReply)
     }
     val accent = m.accent?.let { Color(it) }
     val bg = when {
@@ -351,6 +360,9 @@ fun ChatPanel(client: ChatClient, modifier: Modifier = Modifier, onOpenChannel: 
     // Rappels stables : les lignes déjà composées gardent les leurs.
     val openUser = remember { { login: String -> userCard = Pair(login, null) } }
     val openEmote = remember { { e: ChatToken.Emote -> emoteCard = e } }
+    // « ↩ @untel » touché au-dessus d'une réponse : l'historique de sa conversation.
+    var conversation by remember { mutableStateOf<ChatMessage?>(null) }
+    val openConversation = remember { { m: ChatMessage -> conversation = m } }
     val visible by remember(client) { derivedStateOf { client.messages.filter { !hiddenByFilters(it) } } }
     val font = Features.chatFontSize.value
     // Tailles des réglages (ChatPrefs) : emotes et badges suivent le texte, puis leur facteur.
@@ -375,7 +387,7 @@ fun ChatPanel(client: ChatClient, modifier: Modifier = Modifier, onOpenChannel: 
                     val open = if (m.login.isNotEmpty()) ({ userCard = Pair(m.login, m) }) else null
                     ChatMessageRow(m, emoteSize = emote, fontSize = font.sp, timestamp = Features.chatTimestamps.value,
                                    onClick = open, onEmote = openEmote, onUser = openUser, badgeSize = badge, vPad = vPad,
-                                   shadow = translucent, onOpenChannel = onOpenChannel)
+                                   shadow = translucent, onOpenChannel = onOpenChannel, onReply = openConversation)
                 }
             }
             if (!client.connected && client.messages.isEmpty()) {
@@ -409,6 +421,13 @@ fun ChatPanel(client: ChatClient, modifier: Modifier = Modifier, onOpenChannel: 
         UserCard(login, client,
                  onMention = if (AppState.user != null) ({ name: String -> client.draft = withMention(client.draft, name) }) else null,
                  onOpenChannel = onOpenChannel, onClose = { userCard = null }, message = message, onEmote = openEmote)
+    }
+    conversation?.let { m ->
+        // Un message touché dans la conversation : sa fiche (répondre, la personne).
+        ConversationCard(m, client, onOpenMessage = { picked ->
+            conversation = null
+            if (picked.login.isNotEmpty()) userCard = Pair(picked.login, picked)
+        }, onClose = { conversation = null }, onEmote = openEmote)
     }
     emoteCard?.let { e ->
         EmoteCard(e, onInsert = if (client.canSend) ({ name: String -> client.draft = withEmote(client.draft, name) }) else null,
