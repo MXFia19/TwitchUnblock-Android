@@ -76,8 +76,13 @@ object ContinueWatching {
                 // historique changé) est refaite au prochain passage, au lieu
                 // de laisser la VOD sans durée jusqu'au prochain lancement.
                 val meta = VodApi.meta(id)
-                asked.add(id)
-                meta?.let { keep(it) }
+                // Retenue seulement avec une réponse : faute de réseau, la VOD
+                // restait absente de « Continuer à regarder » jusqu'au
+                // prochain lancement.
+                if (meta != null) {
+                    asked.add(id)
+                    keep(meta)
+                }
             }
             if (unfinished(positions[id] ?: 0L, length(id))) shown++
             if (shown >= 10) return

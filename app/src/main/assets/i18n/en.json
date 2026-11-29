@@ -425,6 +425,7 @@
   "dl_start": "Start",
   "dl_summary": "{d} · about {s}",
   "dl_ten_min": "Next 10 min",
+  "dl_time_unreadable": "Unreadable time: write for example 1:02:03, 1h02m03s or 45m.",
   "dl_title": "Download a part",
   "dl_waiting_wifi": "waiting for Wi-Fi",
   "dl_wifi_needed": "“Wi-Fi only” is on and you're on cellular data: connect to Wi-Fi to download.",

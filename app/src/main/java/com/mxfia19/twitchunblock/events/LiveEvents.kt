@@ -208,6 +208,10 @@ class LiveEvents(private val scope: CoroutineScope) {
             val ok = result != null && refusal == null && WebGql.errors(res).isEmpty()
             if (ok) {
                 votedChoiceIds = votedChoiceIds + choiceId
+                synchronized(votedByPoll) {
+                    if (votedByPoll.size > 50) votedByPoll.clear()
+                    votedByPoll[p.id] = votedChoiceIds
+                }
                 Logger.success("EVENTS", "Vote enregistré", p.title)
                 fetchPoll()
             } else {
@@ -313,7 +317,9 @@ class LiveEvents(private val scope: CoroutineScope) {
         val fresh = if (choices.isEmpty()) null
                     else LivePoll(p.str("id") ?: "", p.str("title") ?: "", choices, endsAt, status == "ACTIVE", multi)
         if (fresh?.id != poll?.id) {
-            votedChoiceIds = emptySet()
+            // Votes déjà faits sur ce sondage (direct rouvert) : gardés, on
+            // ne revote pas (ils n'étaient qu'en mémoire du lecteur).
+            votedChoiceIds = fresh?.let { votedByPoll[it.id] } ?: emptySet()
             fresh?.let { Logger.success("EVENTS", "Sondage", it.title) }
         }
         poll = fresh
@@ -510,6 +516,9 @@ class LiveEvents(private val scope: CoroutineScope) {
     }
 
     companion object {
+        /** Votes par sondage (id), gardés tant que l'app tourne : un direct
+         *  rouvert ne repart plus de rien. */
+        private val votedByPoll = HashMap<String, Set<String>>()
         private const val STREAK = "7d04fbaa5bb32d193c742caa2c855dfde371a2a8cb25afed5b5c3d45f5ee9278"
         private const val POLL = "e83188a3836c636393df3191665e543a03733d7c51d3ade3d85e42aa46c2bf55"
         private const val PREDICTION = "beb846598256b75bd7c1fe54a80431335996153e358ca9c7837ce7bb83d7d383"

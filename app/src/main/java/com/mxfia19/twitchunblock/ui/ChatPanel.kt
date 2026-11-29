@@ -509,7 +509,12 @@ private fun ChatInput(client: ChatClient, draft: TextFieldValue, onDraft: (TextF
             }
             OutlinedTextField(
                 value = draft,
-                onValueChange = { if (it.text.length <= 500) onDraft(it) },
+                // Plus de 500 caractères (collage) : coupé à la limite de
+                // Twitch, au lieu d'être ignoré sans rien dire.
+                onValueChange = {
+                    onDraft(if (it.text.length <= 500) it
+                            else it.copy(text = it.text.take(500), selection = androidx.compose.ui.text.TextRange(500)))
+                },
                 placeholder = { Text(AppState.t("chat_send_ph"), color = TU.muted) },
                 singleLine = true,
                 enabled = client.canSend,

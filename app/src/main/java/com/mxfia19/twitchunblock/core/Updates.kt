@@ -20,10 +20,37 @@ object Updates {
 
     private const val LAST = "update_last_check"
     private const val SKIPPED = "update_skipped"
+    /** Dernière version trouvée : gardée, l'avis revient après un
+     *  redémarrage dans les 6 h (elle était oubliée). */
+    private const val FOUND = "update_found"
+
+    /** Dernière vérification ratée (hors ligne, limite de GitHub) : on ne dit
+     *  pas « l'app est à jour ». */
+    var failed by mutableStateOf(false)
+        private set
+
+    private fun saveFound(u: Update?) {
+        val edit = AppState.prefs.edit()
+        if (u == null) edit.remove(FOUND)
+        else edit.putString(FOUND, org.json.JSONObject().put("name", u.name).put("code", u.code).put("notes", u.notes)
+            .put("apk", u.apkUrl).put("page", u.page).toString())
+        edit.apply()
+    }
+
+    private fun savedFound(): Update? {
+        val o = parseJson(AppState.prefs.getString(FOUND, null)) ?: return null
+        val code = o.optInt("code", 0)
+        val apk = o.str("apk") ?: return null
+        if (code <= BuildConfig.VERSION_CODE) return null
+        return Update(o.str("name") ?: "", code, o.str("notes") ?: "", apk, o.str("page") ?: apk)
+    }
 
     suspend fun check(force: Boolean = false): Update? {
         val last = AppState.prefs.getLong(LAST, 0L)
-        if (!force && System.currentTimeMillis() - last < 6 * 3_600_000L) return available
+        if (!force && System.currentTimeMillis() - last < 6 * 3_600_000L) {
+            if (available == null) available = savedFound()
+            return available
+        }
         checking = true
         val r = try {
             Http.get("https://api.github.com/repos/${Config.REPO}/releases?per_page=20",
@@ -36,8 +63,10 @@ object Updates {
         val list = parseJsonArray(r?.body)?.objects()
         if (list == null) {
             Logger.warn("UPDATE", "Versions illisibles", "HTTP ${r?.code ?: "réseau"}")
+            failed = true
             return null
         }
+        failed = false
         AppState.prefs.edit().putLong(LAST, System.currentTimeMillis()).apply()
         val test = BuildConfig.CHANNEL == "test"
         val best = list.asSequence()
@@ -52,6 +81,7 @@ object Updates {
             .maxByOrNull { it.code }
         val newer = best?.takeIf { it.code > BuildConfig.VERSION_CODE }
         available = newer
+        saveFound(newer)
         if (newer != null) Logger.info("UPDATE", "Nouvelle version", newer.name)
         return newer
     }

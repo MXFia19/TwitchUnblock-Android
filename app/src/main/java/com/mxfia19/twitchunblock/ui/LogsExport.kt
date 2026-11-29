@@ -91,7 +91,10 @@ fun LogsExportMenu() {
     var pendingText by remember { mutableStateOf("") }
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { target ->
         if (target == null) return@rememberLauncherForActivityResult
-        val body = pendingText
+        // Activité recréée pendant le choix (langue, taille du texte) : le
+        // texte retenu est perdu, relu ici (le fichier partait vide, avec
+        // « Export réussi »).
+        val body = pendingText.ifEmpty { LogExport.text() }
         scope.launch {
             val ok = LogExport.write(context, target, body)
             Toast.makeText(context, AppState.t(if (ok) "export_done" else "err_network"), Toast.LENGTH_SHORT).show()

@@ -425,6 +425,7 @@
   "dl_start": "Début",
   "dl_summary": "{d} · environ {s}",
   "dl_ten_min": "10 min à partir d'ici",
+  "dl_time_unreadable": "Heure illisible : écris par exemple 1:02:03, 1h02m03s ou 45m.",
   "dl_title": "Télécharger un passage",
   "dl_waiting_wifi": "en attente du Wi-Fi",
   "dl_wifi_needed": "« Wi-Fi seulement » est activé et tu es en données mobiles : connecte-toi au Wi-Fi pour télécharger.",

@@ -35,7 +35,8 @@ object MediaFiles {
      * (rien si on annule). Enregistrée à part sur l'activité et défaite
      * après la réponse : appelable depuis un menu qui se ferme aussitôt.
      */
-    fun saveAs(context: Context, name: String, mime: String, onPicked: (Uri) -> Unit): Boolean {
+    fun saveAs(context: Context, name: String, mime: String, onCancel: (() -> Unit)? = null,
+               onPicked: (Uri) -> Unit): Boolean {
         val activity = context.findActivity() ?: return false
         val holder = arrayOfNulls<ActivityResultLauncher<String>>(1)
         val launcher = activity.activityResultRegistry.register(
@@ -43,7 +44,8 @@ object MediaFiles {
             ActivityResultContracts.CreateDocument(mime),
         ) { uri ->
             holder[0]?.unregister()
-            if (uri != null) onPicked(uri)
+            // `onCancel` : fenêtre fermée sans choisir de fichier.
+            if (uri != null) onPicked(uri) else onCancel?.invoke()
         }
         holder[0] = launcher
         return try {
@@ -59,22 +61,30 @@ object MediaFiles {
 
     /** Télécharge `url` dans `target` (fichier choisi) ; faux en échec. */
     suspend fun copyUrl(context: Context, url: String, target: Uri): Boolean = withContext(Dispatchers.IO) {
-        try {
+        val ok = try {
             val request = Request.Builder().url(url).header("User-Agent", Config.USER_AGENT).build()
             Http.client.newCall(request).execute().use { r ->
                 val body = r.body
                 if (!r.isSuccessful || body == null) {
                     Logger.warn("FILES", "Téléchargement refusé", "HTTP ${r.code}")
-                    return@withContext false
+                    false
+                } else {
+                    val out = context.contentResolver.openOutputStream(target, "w")
+                    if (out == null) false else { out.use { body.byteStream().copyTo(it, 64 * 1024) }; true }
                 }
-                val out = context.contentResolver.openOutputStream(target, "w") ?: return@withContext false
-                out.use { body.byteStream().copyTo(it, 64 * 1024) }
             }
-            true
         } catch (e: Exception) {
             Logger.warn("FILES", "Téléchargement interrompu", e.message)
             false
         }
+        if (!ok) discard(context, target)
+        ok
+    }
+
+    /** Fichier choisi resté vide ou partiel après un échec : retiré (il
+     *  restait dans le dossier, illisible). */
+    fun discard(context: Context, target: Uri) {
+        runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, target) }
     }
 
     fun toast(context: Context, text: String) {

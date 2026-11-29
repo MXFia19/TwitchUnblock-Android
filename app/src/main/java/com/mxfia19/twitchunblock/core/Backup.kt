@@ -295,12 +295,14 @@ object Backup {
         s?.arr("pinned")?.strings()?.let { summary.pinned = Pins.merge(it) }
         if (scope == Scope.CHANNELS_ONLY) return summary
 
-        summary.continueWatching = importContinue(root.arr("continueWatching"))
+        // Réglages d'abord : une sauvegarde qui rallume « Reprendre les VODs »
+        // voyait sinon ses positions écartées (reprise encore coupée ici).
         if (s != null) {
             val (applied, ignored) = applySettings(s)
             summary.settings = applied
             summary.settingsIgnored = ignored
         }
+        summary.continueWatching = importContinue(root.arr("continueWatching"))
         return summary
     }
 

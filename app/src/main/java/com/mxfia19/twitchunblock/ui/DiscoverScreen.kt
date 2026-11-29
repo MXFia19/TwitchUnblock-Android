@@ -373,6 +373,8 @@ private fun FeedPager(count: Int, live: Boolean, lives: List<TwitchStream>, clip
     // Lecture automatique coupée (Réglages, fb_mwx5te0m) : l'aperçu de la
     // page seulement après ▶, et il s'arrête en changeant de page.
     var startedKey by remember { mutableStateOf<String?>(null) }
+    // Autre page : le ▶ ne vaut plus (revenue, l'aperçu repartait seul).
+    LaunchedEffect(currentKey) { if (startedKey != currentKey) startedKey = null }
     val idle = !AppState.discoverAutoplay && startedKey != currentKey
     // Aperçu de la page affichée seulement.
     LaunchedEffect(currentKey, idle) {

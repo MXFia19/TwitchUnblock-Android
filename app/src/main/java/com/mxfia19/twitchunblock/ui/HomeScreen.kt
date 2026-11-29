@@ -221,7 +221,9 @@ class HomeModel(private val scope: CoroutineScope) {
      *  la page suivante tant qu'il reste moins de 24 lives à montrer (300 lus
      *  au plus). Comme refillTopIfNeeded (iOS). */
     fun refill() {
-        if (loading || loadingTop || loadingMore || next == null || Hidden.isEmpty || top.isEmpty() || top.size >= 300) return
+        // Tags compris : avec des tags seuls masqués, le top n'était pas complété.
+        if (loading || loadingTop || loadingMore || next == null || (Hidden.isEmpty && Hidden.tags.isEmpty()) ||
+            top.isEmpty() || top.size >= 300) return
         // Une page qui n'apporte rien (panne) n'est pas redemandée sans fin.
         if (visibleTop.size >= 24 || refills >= 5) return
         refills++
@@ -243,7 +245,7 @@ fun HomeScreen(model: HomeModel, nav: Navigator) {
     // Catégories suivies : celles du compte (session web) et leur audience.
     LaunchedEffect(WebSession.token, FollowedCategories.local.size) { FollowedCategories.refresh() }
     // Chaîne ou catégorie masquée, page lue : le top se complète.
-    LaunchedEffect(Hidden.channels.size, Hidden.categories.size, model.top.size, model.loading, model.loadingTop, model.loadingMore) {
+    LaunchedEffect(Hidden.channels.size, Hidden.categories.size, Hidden.tags.size, model.top.size, model.loading, model.loadingTop, model.loadingMore) {
         model.refill()
     }
     val play = { s: TwitchStream -> nav.play(PlayRequest.Live(s.login)) }

@@ -430,6 +430,13 @@ fun LoginScreen(nav: Navigator) {
 @Composable
 fun LogsScreen(nav: Navigator) {
     var entries by remember { mutableStateOf(Logger.snapshot().reversed()) }
+    // Relu toutes les 1,5 s : l'écran restait figé sur l'état de l'ouverture.
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1500)
+            entries = Logger.snapshot().reversed()
+        }
+    }
     val time = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
     Column(Modifier.fillMaxSize()) {
         PageHeader(AppState.t("logs"), nav) {

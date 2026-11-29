@@ -118,6 +118,10 @@ object TvChatPrefs {
         }
         setDefaultPlace(p)
         AppState.updateShowChat(on)
+        // Réglages propres devenus identiques au nouveau défaut : retirés
+        // (gardés, ils ne suivaient plus le défaut ensuite).
+        places.entries.removeAll { TvChatPlace.parse(it.value) == p }
+        shownBy.entries.removeAll { it.value == on }
         save()
     }
 

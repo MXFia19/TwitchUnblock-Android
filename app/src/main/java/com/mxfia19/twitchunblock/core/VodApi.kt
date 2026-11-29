@@ -62,10 +62,17 @@ object VodApi {
         if (index <= 0 || host == null) return@coroutineScope emptyMap()
         val root = "https://$host/${parts[index - 1]}"
         val qualities = listOf("chunked", "1080p60", "1080p30", "720p60", "720p30", "480p30", "360p30", "160p30", "audio_only")
+        // Archive : « index-dvr.m3u8 » ; temps fort (et ceux réservés aux
+        // abonnés) : « highlight-<id>.m3u8 », comme le storyboardHack du
+        // Worker. Seul le premier était essayé : Worker en panne, un temps
+        // fort restait « indisponible ».
+        val names = listOf("index-dvr.m3u8") + if (id.all { it.isDigit() }) listOf("highlight-$id.m3u8") else emptyList()
         val found = qualities.map { q ->
             async {
-                val url = "$root/$q/index-dvr.m3u8"
-                if (Http.head(url, Config.TWITCH_HEADERS, timeout = 8) == 200) Pair(if (q == "chunked") "Source" else q, url) else null
+                names.firstNotNullOfOrNull { name ->
+                    val url = "$root/$q/$name"
+                    if (Http.head(url, Config.TWITCH_HEADERS, timeout = 8) == 200) Pair(if (q == "chunked") "Source" else q, url) else null
+                }
             }
         }.awaitAll().filterNotNull()
         LinkedHashMap<String, String>().apply { found.forEach { put(it.first, it.second) } }

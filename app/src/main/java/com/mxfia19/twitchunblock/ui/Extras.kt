@@ -319,7 +319,16 @@ fun NotificationSettings() {
             Text(AppState.t("update_check"), color = TU.primary)
         }
         if (checked && Updates.available == null) {
-            Text(AppState.t("update_none"), color = TU.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+            // Vérification ratée : on le dit, pas « l'app est à jour ».
+            Text(AppState.t(if (Updates.failed) "update_check_failed" else "update_none"), color = TU.muted, fontSize = 12.sp,
+                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+        } else if (checked) {
+            // Version écartée par « Plus tard » : l'avis ne revient pas, on la
+            // dit ici (rien ne s'affichait).
+            Updates.available?.let {
+                Text(AppState.t("update_title") + " · " + it.name, color = TU.primary, fontSize = 12.sp,
+                     modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+            }
         }
     }
 }
@@ -525,9 +534,14 @@ fun FeedbackThreadScreen(id: String, nav: Navigator) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Comme le formulaire principal : 3 photos au plus, et
+                    // « Retirer » (les ajouts au-delà étaient ignorés en silence).
                     TextButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                               enabled = !adding) {
-                        Text(AppState.t("fb_add_photos") + if (photos.isNotEmpty()) " (${photos.size})" else "", color = TU.text)
+                               enabled = photos.size < 3 && !adding) {
+                        Text(AppState.t("fb_add_photos") + if (photos.isNotEmpty()) " (${photos.size}/3)" else "", color = TU.text)
+                    }
+                    if (photos.isNotEmpty() && !adding) {
+                        TextButton(onClick = { photos.clear() }) { Text(AppState.t("remove"), color = TU.danger) }
                     }
                     if (adding) {
                         androidx.compose.material3.CircularProgressIndicator(color = TU.primary, strokeWidth = 2.dp,

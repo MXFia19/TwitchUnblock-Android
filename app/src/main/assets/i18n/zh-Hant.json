@@ -424,6 +424,7 @@
   "dl_start": "開始",
   "dl_summary": "{d} · 約 {s}",
   "dl_ten_min": "接下來 10 分鐘",
+  "dl_time_unreadable": "無法辨識的時間：請輸入例如 1:02:03、1h02m03s 或 45m。",
   "dl_title": "下載片段",
   "dl_waiting_wifi": "等待 Wi-Fi",
   "dl_wifi_needed": "「僅 Wi-Fi」已開啟，而你正在使用行動數據：請連上 Wi-Fi 才能下載。",

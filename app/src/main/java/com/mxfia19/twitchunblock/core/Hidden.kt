@@ -81,7 +81,10 @@ object Hidden {
     fun hideCategory(id: String, name: String, box: String) {
         if (id.isEmpty() || id.length > 20 || !id.all { it.isDigit() }) return
         categories.removeAll { it.id == id }
-        categories.add(0, Cat(id, name.take(100), if (box.startsWith("https://")) box else "", System.currentTimeMillis()))
+        // Masquée depuis un live (sans jaquette connue) : celle du CDN de
+        // Twitch d'après son identifiant, au lieu d'une ligne sans image.
+        val art = if (box.startsWith("https://")) box else "https://static-cdn.jtvnw.net/ttv-boxart/$id-285x380.jpg"
+        categories.add(0, Cat(id, name.take(100), art, System.currentTimeMillis()))
         while (categories.size > 200) categories.removeAt(categories.lastIndex)
         save()
     }

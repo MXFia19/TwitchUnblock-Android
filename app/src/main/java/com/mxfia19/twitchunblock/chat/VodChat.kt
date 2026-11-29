@@ -70,9 +70,14 @@ class VodChat(private val videoId: String, private val scope: CoroutineScope, pr
                 return@launch
             }
             channelId = owner(videoId)
-            Emotes.loadGlobal()
-            Badges.loadGlobal()
-            channelId?.let { Emotes.loadChannel(it); Badges.loadChannel(it) }
+            // Emotes et badges à part : le chat de la VOD ne les attend plus
+            // (vide le temps de leur chargement) ; ils s'affichent en arrivant.
+            val cid = channelId
+            scope.launch {
+                Emotes.loadGlobal()
+                Badges.loadGlobal()
+                cid?.let { Emotes.loadChannel(it); Badges.loadChannel(it) }
+            }
             ready = true
         }
     }

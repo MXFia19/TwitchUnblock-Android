@@ -130,10 +130,24 @@ object BrowseApi {
             "videos(first: 100, type: ARCHIVE, sort: TIME, after: \$after$filter) { edges { cursor node { id title " +
             "previewThumbnailURL(height: 180, width: 320) publishedAt lengthSeconds viewCount game { id displayName }" +
             (if (withChapters) chapters else "") + " } } pageInfo { hasNextPage } } } }"
-        var page = Gql.listPage(query(true), Gql.vars("l" to login.lowercase()), after)
-            ?: return VideosPage(emptyList(), null, "network", after, false)
+        // Première page : la réponse entière, pour voir si Twitch a refusé
+        // quelque chose (erreurs) ou si la chaîne n'existe pas (user nul, sans
+        // erreur) ; la requête sans chapitres repartait aussi dans ce cas.
+        var refused = after != null
+        var page: Pair<JSONObject?, Boolean> = if (after == null) {
+            val full = Gql.raw(query(true), Gql.vars("l" to login.lowercase()), timeout = 15)
+                ?: return VideosPage(emptyList(), null, "network", after, false)
+            if (full.has("errors")) {
+                refused = true
+                Logger.warn("GQL", "Requête refusée", Gql.errorSummary(full))
+            }
+            Pair(full.obj("data"), false)
+        } else {
+            Gql.listPage(query(true), Gql.vars("l" to login.lowercase()), after)
+                ?: return VideosPage(emptyList(), null, "network", after, false)
+        }
         // Chapitres refusés un jour par Twitch : la liste sans eux plutôt que rien.
-        if (!page.second && page.first?.obj("user") == null) {
+        if (!page.second && page.first?.obj("user") == null && refused) {
             val plain = Gql.listPage(query(false), Gql.vars("l" to login.lowercase()), after)
             if (plain != null && plain.first?.obj("user") != null) {
                 Logger.warn("VIDEOS", "Chapitres des VODs refusés : liste sans eux", login)

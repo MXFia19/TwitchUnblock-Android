@@ -115,8 +115,10 @@ object Downloads {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var ticker: Job? = null
-    /** Dernier état « en attente du réseau » transmis à DownloadWaiter. */
+    /** Dernier état « en attente du réseau » transmis à DownloadWaiter, et
+     *  son réglage « Wi-Fi seulement ». */
     private var waitingNetwork = false
+    private var waitingWifiOnly = false
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -190,11 +192,17 @@ object Downloads {
     /** Relit l'état des téléchargements ; suit leur progression chaque seconde. */
     fun refresh() {
         val list = mutableListOf<Item>()
+        val started = HashMap<String, Long>()
         manager.downloadIndex.getDownloads().use { c ->
-            while (c.moveToNext()) list += item(c.download)
+            while (c.moveToNext()) {
+                val d = c.download
+                list += item(d)
+                started[d.request.id] = d.startTimeMs
+            }
         }
-        // Les plus récents d'abord.
-        list.sortByDescending { manager.downloadIndex.getDownload(it.vodId)?.startTimeMs ?: 0L }
+        // Les plus récents d'abord, d'après la date lue avec la liste (la base
+        // était relue à chaque comparaison, sur le fil principal).
+        list.sortByDescending { started[it.vodId] ?: 0L }
         items.clear()
         items.addAll(list)
         paused = manager.downloadsPaused
@@ -203,9 +211,13 @@ object Downloads {
         // En attente du réseau (ou du Wi-Fi) : WorkManager guette son retour, même app fermée.
         val waiting = !manager.downloadsPaused && manager.notMetRequirements != 0 &&
             list.any { it.state == Download.STATE_QUEUED || it.state == Download.STATE_RESTARTING }
-        if (waiting != waitingNetwork) {
+        // Reprogrammée aussi quand « Wi-Fi seulement » change pendant l'attente
+        // (la contrainte réseau restait l'ancienne).
+        val wifiOnly = Features.dlWifiOnly.value
+        if (waiting != waitingNetwork || (waiting && wifiOnly != waitingWifiOnly)) {
             waitingNetwork = waiting
-            DownloadWaiter.update(appContext, waiting, Features.dlWifiOnly.value)
+            waitingWifiOnly = wifiOnly
+            DownloadWaiter.update(appContext, waiting, wifiOnly)
         }
         // Progression suivie pendant qu'une VOD se télécharge, pas pendant
         // l'attente (Wi-Fi, pause) : chaque changement d'état relit tout.

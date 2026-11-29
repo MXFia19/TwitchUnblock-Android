@@ -19,6 +19,9 @@ import org.json.JSONObject
 object WebGql {
     private const val URL = "https://gql.twitch.tv/gql"
     private val TEXT = "text/plain;charset=UTF-8".toMediaType()
+    /** Mutations lancées par un geste de l'utilisateur (le reste : coffres,
+     *  drops, raids suivis tout seuls). */
+    private val EXPLICIT_TAGS = setOf("predict", "vote", "redeem", "CreateClip")
 
     /** Réponse : code HTTP (0 sans réponse) et premier objet du corps. */
     class Result(val code: Int, val json: JSONObject?) {
@@ -65,7 +68,8 @@ object WebGql {
     /** Mutation (corps complet) avec le jeton d'intégrité. null : pas de
      *  jeton ou pas de réponse. */
     suspend fun mutation(body: String, token: String, tag: String, retried: Boolean = false): JSONObject? {
-        val signed = Integrity.get(token) ?: return null
+        // Gestes de l'utilisateur : jeton toujours essayé (Integrity.get).
+        val signed = Integrity.get(token, force = tag in EXPLICIT_TAGS) ?: return null
         val r = post(body, token, signed)
         val json = r.json
         if (json == null) {

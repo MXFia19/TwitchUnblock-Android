@@ -425,6 +425,7 @@
   "dl_start": "Inizio",
   "dl_summary": "{d} · circa {s}",
   "dl_ten_min": "Prossimi 10 min",
+  "dl_time_unreadable": "Orario illeggibile: scrivi per esempio 1:02:03, 1h02m03s o 45m.",
   "dl_title": "Scarica una parte",
   "dl_waiting_wifi": "in attesa del Wi-Fi",
   "dl_wifi_needed": "“Solo Wi-Fi” è attivo e stai usando i dati mobili: connettiti al Wi-Fi per scaricare.",

@@ -66,6 +66,25 @@ class ChannelFollow(private val scope: CoroutineScope) {
         failed = false
         val id = channelId
         if (onTwitch == null || id == null) {
+            // Session web active, statut Twitch pas encore lu (ou en échec) :
+            // relu d'abord, puis le suivi part sur le compte. Avant, le toucher
+            // suivait seulement sur l'appareil, sans rien dire.
+            if (WebSession.active) {
+                busy = true
+                scope.launch {
+                    val status = TwitchFollow.status(l)
+                    busy = false
+                    if (l != login) return@launch
+                    if (status == null) {
+                        failed = true
+                        return@launch
+                    }
+                    onTwitch = status.first
+                    channelId = status.second
+                    if (status.first != follow) set(follow)
+                }
+                return
+            }
             // Sans session web : suivi de l'appareil, comme la page de la chaîne.
             if (AppState.isFollowedLocally(l) != follow) AppState.toggleLocalFollow(l)
             Logger.info("FOLLOW", if (follow) "Chaîne suivie sur l'appareil" else "Chaîne retirée des suivis de l'appareil", l)

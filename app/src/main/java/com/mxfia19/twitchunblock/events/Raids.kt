@@ -49,6 +49,9 @@ class RaidWatcher(private val scope: CoroutineScope) {
         private set
     /** Raids déjà rejoints : un seul JoinRaid par raid. */
     private val joined = HashSet<String>()
+    /** Raids en cours de demande, et heure du dernier essai (voir joinRaid). */
+    private val joining = HashSet<String>()
+    private val joinTriedAt = HashMap<String, Long>()
 
     private var channelId = ""
     private var socket: WebSocket? = null
@@ -177,37 +180,52 @@ class RaidWatcher(private val scope: CoroutineScope) {
      *  Mutation signée du jeton d'intégrité (WebGql), lancée à part : le
      *  départ du raid ne l'attend jamais, un échec ne le bloque pas. */
     private fun joinRaid(raidId: String, target: String) {
-        if (!joined.add(raidId)) return
+        // Rejoint (ou sans session) : plus rien. Un échec (réseau, jeton
+        // d'intégrité) est retenté au message suivant du raid, au plus toutes
+        // les 10 s ; avant, il perdait le bonus de points.
+        if (raidId in joined || raidId in joining) return
+        val now = System.currentTimeMillis()
+        if (now - (joinTriedAt[raidId] ?: 0L) < 10_000) return
+        joinTriedAt[raidId] = now
         val token = WebSession.token?.takeIf { WebSession.active }
         if (token == null) {
+            joined.add(raidId)
             Logger.info("RAID", "Raid pas rejoint", "pas de session web, pas de bonus")
             return
         }
         val gen = generation
+        joining.add(raidId)
         scope.launch {
-            val vars = JSONObject().put("input", JSONObject().put("raidID", raidId))
-            var res = WebGql.mutation(WebGql.persisted("JoinRaid", vars, JOIN_RAID_HASH), token, "JoinRaid")
-            // Requête enregistrée inconnue de Twitch : la même, écrite en toutes lettres.
-            if (WebGql.errors(res).contains("PersistedQueryNotFound")) {
-                Logger.info("RAID", "JoinRaid inconnu de Twitch", "nouvel essai en requête écrite")
-                res = WebGql.mutation(JSONArray().put(JSONObject().put("operationName", "JoinRaid")
-                    .put("query", JOIN_RAID_QUERY).put("variables", vars)).toString(), token, "JoinRaid")
-            }
-            if (res == null) {
-                Logger.warn("RAID", "Raid pas rejoint", "réseau ou jeton d'intégrité")
-                return@launch
-            }
-            // Accepté : `joinRaid` est un objet, sans `error` ni erreur GQL.
-            val payload = res.obj("data")?.obj("joinRaid")
-            val refusal = payload?.obj("error")?.str("code")
-            val errors = WebGql.errors(res)
-            if (payload == null || refusal != null || errors.isNotEmpty()) {
-                Logger.warn("RAID", "Raid pas rejoint", "code : " + (refusal ?: errors.ifEmpty { "?" }))
-                return@launch
-            }
-            Logger.success("RAID", "Raid rejoint", "bonus de points → $target")
-            if (gen == generation || raid?.id == raidId) bonusRaidId = raidId
+            try { join(raidId, target, token, gen) } finally { joining.remove(raidId) }
         }
+    }
+
+    private suspend fun join(raidId: String, target: String, token: String, gen: Int) {
+        val vars = JSONObject().put("input", JSONObject().put("raidID", raidId))
+        var res = WebGql.mutation(WebGql.persisted("JoinRaid", vars, JOIN_RAID_HASH), token, "JoinRaid")
+        // Requête enregistrée inconnue de Twitch : la même, écrite en toutes lettres.
+        if (WebGql.errors(res).contains("PersistedQueryNotFound")) {
+            Logger.info("RAID", "JoinRaid inconnu de Twitch", "nouvel essai en requête écrite")
+            res = WebGql.mutation(JSONArray().put(JSONObject().put("operationName", "JoinRaid")
+                .put("query", JOIN_RAID_QUERY).put("variables", vars)).toString(), token, "JoinRaid")
+        }
+        if (res == null) {
+            Logger.warn("RAID", "Raid pas rejoint", "réseau ou jeton d'intégrité")
+            return
+        }
+        // Accepté : `joinRaid` est un objet, sans `error` ni erreur GQL.
+        val payload = res.obj("data")?.obj("joinRaid")
+        val refusal = payload?.obj("error")?.str("code")
+        val errors = WebGql.errors(res)
+        if (payload == null || refusal != null || errors.isNotEmpty()) {
+            Logger.warn("RAID", "Raid pas rejoint", "code : " + (refusal ?: errors.ifEmpty { "?" }))
+            // Refus de Twitch (déjà rejoint, raid fini…) : pas de nouvel essai.
+            if (refusal != null) joined.add(raidId)
+            return
+        }
+        joined.add(raidId)
+        Logger.success("RAID", "Raid rejoint", "bonus de points → $target")
+        if (gen == generation || raid?.id == raidId) bonusRaidId = raidId
     }
 
     private fun iso(): String {

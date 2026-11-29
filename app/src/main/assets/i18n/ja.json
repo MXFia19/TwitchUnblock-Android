@@ -424,6 +424,7 @@
   "dl_start": "開始",
   "dl_summary": "{d} · 約 {s}",
   "dl_ten_min": "次の 10 分",
+  "dl_time_unreadable": "時刻を読み取れません。例：1:02:03、1h02m03s、45m のように入力してください。",
   "dl_title": "一部をダウンロード",
   "dl_waiting_wifi": "Wi-Fi 待ち",
   "dl_wifi_needed": "「Wi-Fi 接続時のみダウンロード」がオンで、モバイルデータ通信に接続中です。ダウンロードするには Wi-Fi に接続してください。",

@@ -37,19 +37,25 @@ object DownloadExport {
 
     fun export(context: Context, item: Downloads.Item) {
         if (!item.completed || progress.containsKey(item.vodId)) return
+        // Pris tout de suite : un second toucher avant le choix du fichier
+        // lançait un 2e export. Rendu si rien n'est choisi.
+        progress[item.vodId] = 0f
         val app = context.applicationContext
         MediaFiles.scope.launch {
             val plan = withContext(Dispatchers.IO) { runCatching { plan(app, item.uri) }.getOrNull() }
             if (plan == null || plan.segments.isEmpty()) {
+                progress.remove(item.vodId)
                 Logger.warn("DOWNLOAD", "Export impossible : playlist illisible", item.vodId)
                 MediaFiles.toast(context, AppState.t("m6_export_failed"))
                 return@launch
             }
             val ext = if (plan.mp4) "mp4" else "ts"
             val name = MediaFiles.fileName(listOf(item.channel, item.title).filter { it.isNotEmpty() }.joinToString(" - ")) + ".$ext"
-            MediaFiles.saveAs(context, name, if (plan.mp4) "video/mp4" else "video/mp2t") { target ->
+            val shown = MediaFiles.saveAs(context, name, if (plan.mp4) "video/mp4" else "video/mp2t",
+                                          onCancel = { progress.remove(item.vodId) }) { target ->
                 MediaFiles.scope.launch { write(app, item, plan, target) }
             }
+            if (!shown) progress.remove(item.vodId)
         }
     }
 
@@ -74,6 +80,8 @@ object DownloadExport {
             }
         }
         progress.remove(item.vodId)
+        // Interrompu : le fichier partiel ne reste pas dans le dossier choisi.
+        if (!ok) withContext(Dispatchers.IO) { MediaFiles.discard(context, target) }
         if (ok) Logger.success("DOWNLOAD", "VOD exportée", item.vodId)
         MediaFiles.toast(context, AppState.t(if (ok) "export_done" else "m6_export_failed"))
     }

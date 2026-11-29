@@ -108,7 +108,17 @@ object Usage {
         val r = Http.postJson("$base/api/ping", body.toString(), headers, timeout = 15) ?: return
         QuotaPause.note(r)
         if (r.code == 200) {
-            AppState.prefs.edit().putLong(LAST, System.currentTimeMillis()).putString(PING_BASE, base).remove(EVENTS).apply()
+            // Seul ce qui est parti est retiré, sous le verrou de count() :
+            // une lecture comptée pendant l'envoi était effacée sans partir.
+            synchronized(this) {
+                val now = parseJson(AppState.prefs.getString(EVENTS, null)) ?: JSONObject()
+                if (events != null) for (k in events.keys()) {
+                    val left = (now.int(k) ?: 0) - (events.int(k) ?: 0)
+                    if (left > 0) now.put(k, left) else now.remove(k)
+                }
+                AppState.prefs.edit().putLong(LAST, System.currentTimeMillis()).putString(PING_BASE, base)
+                    .putString(EVENTS, now.toString()).apply()
+            }
             Logger.debug("USAGE", "Signal envoyé")
         } else {
             Logger.warn("USAGE", "Signal refusé", "HTTP ${r.code}")

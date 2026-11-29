@@ -88,6 +88,8 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
         private set
     val clips = mutableStateListOf<Clip>()
     var clipsLoading by mutableStateOf(false)
+    /** Chargement des clips en cours (annulé si la période change). */
+    private var clipsJob: kotlinx.coroutines.Job? = null
         private set
     /** Suite des clips : GQL sans compte, Helix avec le compte si Twitch refuse. */
     var clipsNext by mutableStateOf<ListCursor?>(null)
@@ -312,15 +314,23 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
     }
 
     fun loadClips(p: String = period) {
-        if (clipsLoading) return
+        // Autre période pendant un chargement : celui-ci est annulé et la
+        // nouvelle part (le changement était ignoré).
+        if (clipsLoading) {
+            if (p == period) return
+            clipsJob?.cancel()
+            clipsLoading = false
+        }
         if (p == clipsLoadedFor && clipsNext == null && clips.isNotEmpty()) return
         val fresh = p != clipsLoadedFor
         period = p
         clipsLoading = true
         clipsFailed = false
-        scope.launch {
+        clipsJob = scope.launch {
             if (fresh) {
                 val page = BrowseApi.clips(login, p, null)
+                // Période changée entre-temps : c'est le chargement suivant qui écrit.
+                if (p != period) return@launch
                 clips.clear()
                 // Rien de lu pour cette période tant que Twitch n'a pas répondu.
                 clipsLoadedFor = null

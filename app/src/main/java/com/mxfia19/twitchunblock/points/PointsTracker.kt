@@ -59,16 +59,30 @@ object PointsTracker {
         session(login) { it.copy(minutes = it.minutes + 1) }
     }
 
-    /** Hausse du solde : comptée, moins un gain de prédiction attendu. */
+    /** Dernière hausse comptée par chaîne (montant, heure) : un gain de
+     *  prédiction annoncé juste après en est retiré (voir expectPayout). */
+    private val lastGain = HashMap<String, Pair<Int, Long>>()
+
+    /** Hausse du solde : comptée, moins un gain de prédiction attendu. Seul
+     *  le montant couvert est retiré ; le reste attend la hausse suivante
+     *  (avant : tout le gain attendu partait, ou effaçait de vrais gains). */
     fun addGain(points: Int, login: String) {
         if (points <= 0) return
+        val l = login.lowercase()
         var gain = points
-        payouts.remove(login.lowercase())?.let { (expected, until) ->
-            if (until > System.currentTimeMillis()) gain = maxOf(0, points - expected)
+        payouts[l]?.let { (expected, until) ->
+            if (until > System.currentTimeMillis()) {
+                val covered = minOf(points, expected)
+                gain = points - covered
+                if (expected > covered) payouts[l] = Pair(expected - covered, until) else payouts.remove(l)
+            } else {
+                payouts.remove(l)
+            }
         }
         if (gain > 0) {
-            touch(login) { it.copy(points = it.points + gain) }
-            session(login) { it.copy(points = it.points + gain) }
+            lastGain[l] = Pair(gain, System.currentTimeMillis())
+            touch(l) { it.copy(points = it.points + gain) }
+            session(l) { it.copy(points = it.points + gain) }
         }
     }
 
@@ -83,6 +97,15 @@ object PointsTracker {
     fun expectPayout(points: Int, login: String) {
         val l = login.lowercase()
         if (points <= 0 || l.isEmpty()) return
+        // Solde relu avant l'annonce du résultat : le gain est déjà dans la
+        // dernière hausse (moins de 30 s avant), il en est retiré après coup.
+        val recent = lastGain[l]
+        if (recent != null && System.currentTimeMillis() - recent.second < 30_000 && recent.first >= points) {
+            lastGain.remove(l)
+            touch(l) { it.copy(points = maxOf(0, it.points - points)) }
+            session(l) { it.copy(points = maxOf(0, it.points - points)) }
+            return
+        }
         payouts[l] = Pair(points, System.currentTimeMillis() + 180_000)
     }
 

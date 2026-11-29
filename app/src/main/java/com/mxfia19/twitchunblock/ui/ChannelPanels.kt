@@ -73,7 +73,12 @@ class ChannelExtrasModel(val login: String, private val scope: CoroutineScope) {
     fun loadSchedule(channelId: String?) {
         if (scheduleAsked) return
         scheduleAsked = true
-        scope.launch { schedule = ChannelExtras.schedule(login, channelId) }
+        scope.launch {
+            val s = ChannelExtras.schedule(login, channelId)
+            schedule = s
+            // Sans réponse : redemandé à la prochaine ouverture (jamais relu sinon).
+            if (s == null) scheduleAsked = false
+        }
     }
 
     val hasSchedule: Boolean get() = schedule?.isEmpty() == false

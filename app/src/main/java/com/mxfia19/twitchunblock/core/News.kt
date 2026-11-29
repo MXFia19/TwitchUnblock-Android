@@ -41,7 +41,11 @@ object News {
         if (QuotaPause.active) return
         val r = Http.get("${CustomWorker.base}/api/announcement", timeout = 10)
         QuotaPause.note(r)
-        val a = parseJson(r?.body)?.obj("announcement")
+        // Seulement sur une réponse lisible : une panne (réseau, 5xx) effaçait
+        // l'annonce et le sondage de l'accueil.
+        val root = if (r?.code == 200) parseJson(r.body) else null
+        if (root == null) return
+        val a = root.obj("announcement")
         announcement = a?.let {
             val id = it.str("id") ?: return@let null
             if (AppState.prefs.getString(DISMISSED, null) == id) return@let null
@@ -55,7 +59,9 @@ object News {
         if (QuotaPause.active) return
         val r = Http.postJson("${CustomWorker.base}/api/poll", JSONObject().put("device", AppState.installId).toString(), timeout = 10)
         QuotaPause.note(r)
-        poll = parsePoll(parseJson(r?.body))
+        val root = if (r?.code == 200) parseJson(r.body) else null
+        if (root == null) return
+        poll = parsePoll(root)
     }
 
     private fun parsePoll(j: JSONObject?): Poll? {

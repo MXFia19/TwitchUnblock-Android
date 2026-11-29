@@ -57,9 +57,26 @@ fun vodLengthSeconds(session: PlaybackSession): Int {
     return if (d > 0) (d / 1000).toInt() else 0
 }
 
-/** « 1:02:03 », « 1h02m03 », « 2.03 » ou « 45 » en secondes ; null si illisible. */
+/** « 1:02:03 », « 1h02m03 », « 10m », « 2.03 » ou « 45 » en secondes ; null si illisible. */
 private fun parseClock(text: String): Int? {
-    val parts = text.trim().lowercase().split(Regex("[:.,hms\\s]+")).filter { it.isNotEmpty() }
+    val t = text.trim().lowercase()
+    // Avec unités : chaque nombre avec la sienne ; un nombre final sans unité
+    // suit la précédente (« 1h30 » = 1 h 30 min). Avant, « 10m » valait 10 s
+    // et « 1h30 » 1 min 30.
+    if (Regex("[hms]").containsMatchIn(t)) {
+        val tokens = Regex("(\\d+)\\s*([hms]?)").findAll(t).toList()
+        if (tokens.isEmpty() || tokens.joinToString("") { it.value }.replace(" ", "") != t.replace(" ", "")) return null
+        var total = 0
+        var last = ' '
+        for (tk in tokens) {
+            val n = tk.groupValues[1].toIntOrNull() ?: return null
+            val unit = tk.groupValues[2].firstOrNull() ?: if (last == 'h') 'm' else 's'
+            total += when (unit) { 'h' -> n * 3600; 'm' -> n * 60; else -> n }
+            last = unit
+        }
+        return total
+    }
+    val parts = t.split(Regex("[:.,\\s]+")).filter { it.isNotEmpty() }
     if (parts.isEmpty() || parts.size > 3) return null
     var total = 0
     for (p in parts) {
@@ -221,6 +238,12 @@ fun DownloadDialog(session: PlaybackSession, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
+                // Début ou fin tapés illisibles : refusé, au lieu de partir sur
+                // l'ancienne plage sans rien dire.
+                if (mode == "custom" && (parseClock(startText) == null || parseClock(endText) == null)) {
+                    error = AppState.t("dl_time_unreadable")
+                    return@TextButton
+                }
                 if (length > 0 && to <= from) {
                     error = AppState.t("m6_dl_range_bad")
                     return@TextButton

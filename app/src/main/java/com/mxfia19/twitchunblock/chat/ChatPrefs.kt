@@ -56,8 +56,9 @@ object ChatPrefs {
 object ChatClock {
     private val h24 = SimpleDateFormat("HH:mm", Locale.US)
     private val h12 = SimpleDateFormat("h:mm a", Locale.US)
-    /** Réglage de l'appareil, lu une fois. */
-    private val device12h by lazy { !android.text.format.DateFormat.is24HourFormat(App.instance) }
+    /** Réglage de l'appareil, relu à chaque fois : changé pendant que l'app
+     *  tournait, il n'était pas suivi (lu une seule fois au lancement). */
+    private val device12h: Boolean get() = !android.text.format.DateFormat.is24HourFormat(App.instance)
 
     fun twelve(): Boolean = when (ChatPrefs.timeFormat.value) {
         "12" -> true

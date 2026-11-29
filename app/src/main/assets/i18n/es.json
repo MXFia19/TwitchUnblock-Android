@@ -425,6 +425,7 @@
   "dl_start": "Inicio",
   "dl_summary": "{d} · unos {s}",
   "dl_ten_min": "10 min desde aquí",
+  "dl_time_unreadable": "Hora ilegible: escribe por ejemplo 1:02:03, 1h02m03s o 45m.",
   "dl_title": "Descargar un fragmento",
   "dl_waiting_wifi": "esperando el Wi-Fi",
   "dl_wifi_needed": "«Solo con Wi-Fi» está activado y estás con datos móviles: conéctate a una red Wi-Fi para descargar.",

@@ -168,9 +168,11 @@ fun LiveExtras(
     val ends = NoticeEnds(poll = poll?.takeIf { it.isActive }?.endsAt,
                           prediction = pred?.takeIf { !it.locked && it.winnerId == null }?.closesAt,
                           hype = hype?.endsAt)
-    val reopen = {
+    // `withPin` faux : la pastille des bandeaux fermés (sondage, prédiction,
+    // hype) ; l'épinglé a la sienne, elle le rouvrait aussi.
+    val reopen = { withPin: Boolean ->
         events.closed = events.closed.filterNot { k ->
-            k.startsWith("poll:") || k.startsWith("pred:") || k.startsWith("hype") || k.startsWith("pin:")
+            k.startsWith("poll:") || k.startsWith("pred:") || k.startsWith("hype") || (withPin && k.startsWith("pin:"))
         }.toSet()
     }
     val folded = landscape && ChatOptions.landscapeNoticesHidden.value && active.isNotEmpty()
@@ -181,7 +183,7 @@ fun LiveExtras(
         Column(Modifier.fillMaxWidth().heightIn(max = cap).verticalScroll(rememberScrollState())) {
             if (folded) {
                 CollapsedNoticesBar(active, ends, now) {
-                    reopen()
+                    reopen(true)
                     ChatOptions.landscapeNoticesHidden.set(false)
                 }
             } else {
@@ -215,7 +217,7 @@ fun LiveExtras(
                 // Repliés, tout se rouvre d'un toucher : pas de pastilles.
                 if (!folded) {
                     if (pinTucked) PinnedChip { if (pin != null) events.closed = events.closed - "pin:${pin.id}" }
-                    if (closedKinds.isNotEmpty()) ClosedNoticesChip(closedKinds, ends, now) { reopen() }
+                    if (closedKinds.isNotEmpty()) ClosedNoticesChip(closedKinds, ends, now) { reopen(false) }
                 }
             }
         }

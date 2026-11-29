@@ -118,7 +118,14 @@ object CloudSync {
 
         val vodIds = merged.filter { it.type == "vod" }.map { it.term }.toHashSet()
         val sent = progress.filter { it.key in vodIds && it.value.isFinite() }.mapValues { Math.round(it.value).toDouble() }
+        // Date et infos aussi : revoir un élément (addedAt plus récent) ne
+        // partait pas, et l'ordre restait l'ancien sur les autres appareils.
+        val remoteByKey = remoteHistory.associateBy { it.key }
         val changed = merged.map { it.key }.toSet() != remoteHistory.map { it.key }.toSet() ||
+            merged.any { m ->
+                val r = remoteByKey[m.key]
+                r == null || r.addedAt != m.addedAt || r.display != m.display || r.thumb != m.thumb
+            } ||
             sent.any { it.value > (remoteProgress[it.key] ?: 0.0) }
         if (!push || !changed) {
             if (live) {

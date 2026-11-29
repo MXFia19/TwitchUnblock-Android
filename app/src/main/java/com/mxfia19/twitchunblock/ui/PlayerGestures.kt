@@ -202,12 +202,19 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
                 // qu'un double-tap.
                 val window = if (streak) 700L else doubleTapMs
                 val quick = !downOnControl && tapAt > 0 && side == tapSide && ev.eventTime - tapAt < window
-                if (quick && seekTap(side)) {
-                    if (!streak) {
-                        streak = true
-                        if (controlsBefore) showController() else hideController()
+                if (quick) {
+                    if (seekTap(side)) {
+                        if (!streak) {
+                            streak = true
+                            if (controlsBefore) showController() else hideController()
+                        }
+                        seekGesture = true
+                        swallow = true
+                        return true
                     }
-                    seekGesture = true
+                    // Saut refusé (bord du direct, fin de VOD) : le toucher
+                    // est avalé ; pris pour un toucher simple, il faisait
+                    // clignoter les commandes.
                     swallow = true
                     return true
                 }

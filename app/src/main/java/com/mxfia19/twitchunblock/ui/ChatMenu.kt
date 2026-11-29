@@ -256,11 +256,14 @@ fun BotCommandsSheet(login: String, onDismiss: () -> Unit, onUse: ((String) -> U
 private fun linkified(text: String): AnnotatedString = buildAnnotatedString {
     var last = 0
     for (m in Regex("https?://\\S+").findAll(text)) {
+        // Ponctuation finale (« …/abc. », « …/a) ») : hors du lien, laissée
+        // en texte (le lien ouvert la gardait : invitation invalide, 404).
+        val url = m.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '\'', '"')
         append(text.substring(last, m.range.first))
-        withLink(LinkAnnotation.Url(m.value, TextLinkStyles(SpanStyle(color = TU.primary, textDecoration = TextDecoration.Underline)))) {
-            append(m.value)
+        withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = TU.primary, textDecoration = TextDecoration.Underline)))) {
+            append(url)
         }
-        last = m.range.last + 1
+        last = m.range.first + url.length
     }
     append(text.substring(last))
 }

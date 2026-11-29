@@ -198,6 +198,9 @@ object LiveLatency {
             aligned = false
             floorBehind = 0L
             playingSince = 0L
+            // Le chargement qui suit n'est pas un calage (+4 s de marge à
+            // chaque changement de qualité, +8 s avec le son seul).
+            wasReady = false
         }
 
         /** Une fois par seconde, lecture principale d'un direct. */

@@ -71,7 +71,12 @@ fun TvPlayer(request: PlayRequest, onMulti: (String) -> Unit = {}, onChannel: (S
     // Commandes du lecteur affichées : le chat posé en bas leur laisse la place.
     var controls by remember { mutableStateOf(false) }
     LaunchedEffect(request) { session.open(request) }
-    LaunchedEffect(Unit) {
+    // Encart titre/aide : 6 s une fois la vidéo prête. Compté dès l'ouverture,
+    // il avait disparu quand le direct mettait plus de 6 s à démarrer.
+    val ready = session.state is PlaybackSession.State.Ready
+    LaunchedEffect(request, ready) {
+        if (!ready) return@LaunchedEffect
+        hint = true
         delay(6000)
         hint = false
     }

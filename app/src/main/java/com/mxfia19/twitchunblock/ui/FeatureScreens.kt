@@ -279,7 +279,8 @@ fun HiddenScreen(nav: Navigator) {
         PageHeader(AppState.t("hidden_title"), nav)
         Text(AppState.t("hidden_sub"), color = TU.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         HiddenTagsField()
-        if (Hidden.isEmpty) MessageBox(AppState.t("hidden_empty")) else HiddenList()
+        // Des tags seuls (champ ci-dessus) ne font pas « rien de masqué ».
+        if (!Hidden.isEmpty) HiddenList() else if (Hidden.tags.isEmpty()) MessageBox(AppState.t("hidden_empty"))
     }
 }
 

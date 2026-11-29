@@ -54,7 +54,9 @@ fun PlayQueueEffect(session: PlaybackSession?, nav: Navigator) {
                 // Tout de suite, même app en arrière-plan (la composition y est en
                 // pause) ; la pile suit, et PhoneApp ne relit pas ce qui est ouvert.
                 s.open(next)
-                nav.play(next)
+                // Lecteur réduit (mini-lecteur) : il le reste, seul son contenu
+                // change (la VOD suivante le rouvrait en grand).
+                if (nav.mini != null) nav.mini = Screen.Player(next) else nav.play(next)
             }
         }
         s?.player?.addListener(listener)

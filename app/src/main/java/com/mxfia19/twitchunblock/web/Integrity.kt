@@ -45,15 +45,28 @@ object Integrity {
         cached = null
     }
 
-    /** Jeton valide pour cette session web (fabriqué si besoin), ou null. */
-    suspend fun get(webToken: String): Token? = mutex.withLock {
+    /** Dernier échec, et pour quelle session web (voir get). */
+    @Volatile
+    private var failedAt = 0L
+    @Volatile
+    private var failedFor: String? = null
+
+    /** Jeton valide pour cette session web (fabriqué si besoin), ou null.
+     *  `force` : geste de l'utilisateur (pari, vote, rachat, clip), toujours
+     *  essayé. Sans lui (drops, coffres, lecture par le compte), pas de
+     *  nouvelle page pendant 2 min après un échec pour la même session :
+     *  Twitch qui refuse l'environnement en faisait relancer une (15 à 30 s)
+     *  à chaque essai. */
+    suspend fun get(webToken: String, force: Boolean = false): Token? = mutex.withLock {
         cached?.let { c ->
             if (c.forToken == webToken && c.expiry > System.currentTimeMillis() + 60_000) return@withLock c
         }
+        if (!force && failedFor == webToken && System.currentTimeMillis() - failedAt < 120_000) return@withLock null
         Logger.info("INTEGRITY", "Jeton d'intégrité…", "page twitch.tv cachée, quelques secondes")
         val fresh = withTimeoutOrNull(30_000) { mint(webToken) }
         if (fresh == null) Logger.warn("INTEGRITY", "Jeton d'intégrité indisponible")
         else Logger.success("INTEGRITY", "Jeton d'intégrité obtenu")
+        if (fresh == null) { failedAt = System.currentTimeMillis(); failedFor = webToken } else failedFor = null
         cached = fresh
         fresh
     }

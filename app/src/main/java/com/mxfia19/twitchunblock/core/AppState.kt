@@ -194,9 +194,13 @@ object AppState {
         if (durationMs > 0 && positionMs > durationMs - 60_000) all.remove(id)
         else if (positionMs > 30_000) all.put(id, positionMs)
         else all.remove(id)
+        // Au-delà de 300 : la VOD la plus ancienne (plus petit identifiant)
+        // part, jamais celle qu'on vient de regarder. La première clé, après
+        // une synchro, était la plus récente (et la synchro y voyait un retrait).
         while (all.length() > 300) {
-            val first = all.keys().next()
-            all.remove(first)
+            val oldest = all.keys().asSequence().filter { it != id }
+                .minByOrNull { it.toLongOrNull() ?: Long.MAX_VALUE } ?: break
+            all.remove(oldest)
         }
         sp.edit().putString("vod_progress", all.toString()).apply()
     }

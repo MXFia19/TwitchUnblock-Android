@@ -7,5 +7,14 @@
     "it": "chat non salvata",
     "ja": "チャットは保存されませんでした",
     "zh-Hant": "聊天未保存"
+  },
+  "dl_time_unreadable": {
+    "fr": "Heure illisible : écris par exemple 1:02:03, 1h02m03s ou 45m.",
+    "en": "Unreadable time: write for example 1:02:03, 1h02m03s or 45m.",
+    "es": "Hora ilegible: escribe por ejemplo 1:02:03, 1h02m03s o 45m.",
+    "ru": "Время не распознано: напишите, например, 1:02:03, 1h02m03s или 45m.",
+    "it": "Orario illeggibile: scrivi per esempio 1:02:03, 1h02m03s o 45m.",
+    "ja": "時刻を読み取れません。例：1:02:03、1h02m03s、45m のように入力してください。",
+    "zh-Hant": "無法辨識的時間：請輸入例如 1:02:03、1h02m03s 或 45m。"
   }
 }

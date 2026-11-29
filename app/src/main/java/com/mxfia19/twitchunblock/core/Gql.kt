@@ -33,19 +33,25 @@ object Gql {
      *  `deviceId` faux : sans en-tête Device-ID (jeton du direct, voir
      *  LiveApi.accessToken). `via` : par Mon proxy (MyProxy.kt). */
     suspend fun raw(query: String, variables: JSONObject? = null, timeout: Long = 10, deviceId: Boolean = true,
-                    via: OkHttpClient? = null): JSONObject? {
+                    via: OkHttpClient? = null): JSONObject? = post(query, variables, timeout, deviceId, via).second
+
+    /** Code HTTP (0 sans réponse) et réponse lue (200 seulement). */
+    private suspend fun post(query: String, variables: JSONObject?, timeout: Long, deviceId: Boolean,
+                             via: OkHttpClient?): Pair<Int, JSONObject?> {
         val body = JSONObject().put("query", query)
         if (variables != null) body.put("variables", variables)
-        val r = Http.postJson(URL, body.toString(), headers(Config.GQL_CLIENT_ID, deviceId), timeout, via) ?: return null
-        if (r.code != 200) return null
-        return parseJson(r.body)
+        val r = Http.postJson(URL, body.toString(), headers(Config.GQL_CLIENT_ID, deviceId), timeout, via)
+            ?: return Pair(0, null)
+        return Pair(r.code, if (r.code == 200) parseJson(r.body) else null)
     }
 
-    /** `data` d'une requête avec variables ; null sans réponse (réseau). */
+    /** `data` d'une requête avec variables ; null sans réponse (réseau) ou
+     *  refusée (le code HTTP au journal : 429, 5xx passaient pour le réseau). */
     suspend fun request(query: String, variables: JSONObject = JSONObject()): JSONObject? {
-        val json = raw(query, variables, timeout = 15)
+        val (code, json) = post(query, variables, 15, true, null)
         if (json == null) {
-            Logger.warn("GQL", "Requête sans réponse (réseau)", query.take(60))
+            if (code == 0) Logger.warn("GQL", "Requête sans réponse (réseau)", query.take(60))
+            else Logger.warn("GQL", "Requête refusée", "HTTP $code · ${query.take(60)}")
             return null
         }
         if (json.has("errors")) Logger.warn("GQL", "Requête refusée", errorSummary(json))

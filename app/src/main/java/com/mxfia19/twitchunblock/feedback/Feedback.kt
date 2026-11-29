@@ -158,8 +158,23 @@ object Feedback {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1600) sample *= 2
-        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: return null
+        // Orientation EXIF (photo prise en portrait) appliquée : elle partait couchée.
+        val degrees = try {
+            when (android.media.ExifInterface(bytes.inputStream()).getAttributeInt(
+                android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)) {
+                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        } catch (e: Exception) {
+            0f
+        }
+        val bmp = if (degrees == 0f) decoded
+                  else Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height,
+                                           android.graphics.Matrix().apply { postRotate(degrees) }, true)
         var side = 1600
         var quality = 80
         var out: ByteArray
