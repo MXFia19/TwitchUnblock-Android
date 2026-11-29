@@ -60,8 +60,38 @@ object CloudSync {
     }
 
     /** Données d'ici prises au moment de la déconnexion (dernier envoi). */
-    private class Snapshot(val history: List<HistoryItem>, val progress: Map<String, Double>,
-                           val base: Pair<Map<String, Double>, Map<String, Double>>?)
+    private class Snapshot(val history: List<HistoryItem>, val progress: Map<String, Double>, val base: Base?)
+
+    /** Ce que le serveur avait au dernier échange : dates des éléments,
+     *  positions, et génération des VODs effacées (WEB-2). */
+    private class Base(val history: Map<String, Double>, val progress: Map<String, Double>, val gens: Map<String, Int>)
+
+    /** « Retirer de la liste » (Continuer à regarder) : la position est aussi
+     *  effacée sur le compte au prochain envoi. Sans ça, le Worker gardait la
+     *  plus avancée, et un autre appareil la renvoyait (WEB-2). */
+    fun queueReset(vodId: String) {
+        val user = AppState.user?.id ?: return
+        if (!enabled) return
+        val ids = pendingResets(user).toMutableList()
+        if (vodId !in ids) ids.add(vodId)
+        savePendingResets(user, ids.takeLast(50))
+        scheduleSoon()
+    }
+
+    /** Effacements demandés ici pas encore partis, au nom du compte. */
+    private fun pendingResets(userId: String): List<String> {
+        val o = parseJson(AppState.prefs.getString("sync_resets", null)) ?: return emptyList()
+        if (o.str("user") != userId) return emptyList()
+        val arr = o.optJSONArray("ids") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotEmpty() } }
+    }
+
+    private fun savePendingResets(userId: String, ids: List<String>) {
+        val e = AppState.prefs.edit()
+        if (ids.isEmpty()) e.remove("sync_resets")
+        else e.putString("sync_resets", JSONObject().put("user", userId).put("ids", JSONArray(ids)).toString())
+        e.apply()
+    }
 
     /** Déconnexion (Auth.logout) : ce qui attendait part sur le compte qui
      *  s'en va, avec son jeton et les données d'ici prises maintenant ; rien
@@ -101,17 +131,40 @@ object CloudSync {
                 if (v.isFinite() && v > 0) remoteProgress[id] = minOf(v, 7 * 24 * 3600.0)
             }
         }
+        // Génération des VODs effacées (WEB-2) ; absente d'un Worker d'avant.
+        val remoteGens = HashMap<String, Int>()
+        json.obj("gens")?.let { g ->
+            val keys = g.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val n = (g.opt(id) as? Number)?.toInt() ?: continue
+                if (n > 0) remoteGens[id] = n
+            }
+        }
         val base = if (snapshot != null) snapshot.base else loadBase(user.id, api)
-        val merged = mergeHistory(snapshot?.history ?: History.items.toList(), remoteHistory, base?.first)
-        val localProgress = snapshot?.progress ?: AppState.vodPositions().mapValues { it.value / 1000.0 }
-        val progress = mergeProgress(localProgress, remoteProgress, base?.second)
+        val merged = mergeHistory(snapshot?.history ?: History.items.toList(), remoteHistory, base?.history)
+        val localProgress = HashMap(snapshot?.progress ?: AppState.vodPositions().mapValues { it.value / 1000.0 })
+        // Effacée sur un autre appareil (génération plus haute que celle de la
+        // base) : la position d'ici date d'avant, celle du serveur la remplace
+        // — même plus basse, ou aucune. Sauf un effacement d'ici pas encore
+        // parti : la position d'avant du serveur ne revient pas.
+        val pending: Set<String> = if (live) pendingResets(user.id).toHashSet() else emptySet()
+        val gens = HashMap(base?.gens ?: emptyMap())
+        for ((id, g) in remoteGens) {
+            if (g <= (gens[id] ?: 0)) continue
+            gens[id] = g
+            if (id in pending) continue
+            val r = remoteProgress[id]
+            if (r != null) localProgress[id] = r else localProgress.remove(id)
+        }
+        val progress = mergeProgress(localProgress, remoteProgress.filterKeys { it !in pending }, base?.progress)
 
         val revision = History.revision
         if (live) {
             val known = History.items.map { it.key }.toHashSet()
             History.replace(merged)
             AppState.replaceVodPositions(progress.mapValues { (it.value * 1000).toLong() })
-            saveBase(user.id, remoteHistory, remoteProgress, api)
+            saveBase(user.id, remoteHistory, remoteProgress, gens, api)
             val added = merged.count { it.key !in known }
             if (added > 0) Logger.info("SYNC", "Historique relu", "+$added")
         }
@@ -126,7 +179,8 @@ object CloudSync {
                 val r = remoteByKey[m.key]
                 r == null || r.addedAt != m.addedAt || r.display != m.display || r.thumb != m.thumb
             } ||
-            sent.any { it.value > (remoteProgress[it.key] ?: 0.0) }
+            sent.any { it.value > (remoteProgress[it.key] ?: 0.0) } ||
+            pending.isNotEmpty()
         if (!push || !changed) {
             if (live) {
                 lastSync = System.currentTimeMillis()
@@ -138,7 +192,14 @@ object CloudSync {
         merged.forEach { hist.put(it.toJson()) }
         val prog = JSONObject()
         sent.forEach { (id, t) -> prog.put(id, t) }
-        val body = JSONObject().put("userId", user.id).put("data", JSONObject().put("history", hist).put("progress", prog))
+        // Générations connues (même vides : le Worker sait alors que l'app les
+        // suit) et VODs effacées ici (WEB-2).
+        val resets = pending.toList()
+        val gensJson = JSONObject()
+        gens.forEach { (id, g) -> gensJson.put(id, g) }
+        val data = JSONObject().put("history", hist).put("progress", prog).put("gens", gensJson)
+        if (resets.isNotEmpty()) data.put("reset", JSONArray(resets))
+        val body = JSONObject().put("userId", user.id).put("data", data)
         val post = Http.postJson("$api/api/sync/post", body.toString(), headers, timeout = 20)
         if (post == null || post.code !in 200..299) {
             Logger.warn("SYNC", "Envoi refusé", post?.code?.let { "HTTP $it" } ?: "réseau")
@@ -148,15 +209,28 @@ object CloudSync {
         // Le serveur a maintenant cette liste ; la progression, il garde la plus avancée.
         val nextProgress = HashMap(remoteProgress)
         sent.forEach { (id, t) -> nextProgress[id] = maxOf(nextProgress[id] ?: 0.0, t) }
+        // VODs effacées par cet envoi : plus de position au serveur, et leur
+        // nouvelle génération. Celle d'une VOD effacée ailleurs attend la
+        // relecture, qui remplace d'abord la position d'ici (sinon elle
+        // repartirait comme neuve).
+        if (resets.isNotEmpty()) {
+            val got = parseJson(post.body)?.obj("gens")
+            for (id in resets) {
+                nextProgress.remove(id)
+                val g = (got?.opt(id) as? Number)?.toInt() ?: continue
+                if (g > (gens[id] ?: 0)) gens[id] = g
+            }
+            savePendingResets(user.id, pendingResets(user.id).filter { it !in resets })
+        }
         Logger.success("SYNC", "Historique envoyé", "${merged.size} éléments")
         if (!live) {
             // Toujours déconnecté : sa base suit ce dernier envoi (reprise s'il revient).
             if (AppState.token == null && parseJson(AppState.prefs.getString("sync_base", null))?.str("user") == user.id) {
-                saveBase(user.id, merged, nextProgress, api)
+                saveBase(user.id, merged, nextProgress, gens, api)
             }
             return true
         }
-        saveBase(user.id, merged, nextProgress, api)
+        saveBase(user.id, merged, nextProgress, gens, api)
         if (History.revision != revision) scheduleSoon()
         lastSync = System.currentTimeMillis()
         failed = false
@@ -201,7 +275,7 @@ object CloudSync {
     /** Ce que le serveur avait au dernier échange de ce compte : dates des
      *  éléments, progression. Celle d'un autre Worker ne vaut rien ici (sans
      *  « worker » : le principal, seul utilisé avant) : réunion simple. */
-    private fun loadBase(userId: String, api: String): Pair<Map<String, Double>, Map<String, Double>>? {
+    private fun loadBase(userId: String, api: String): Base? {
         val o = parseJson(AppState.prefs.getString("sync_base", null)) ?: return null
         if (o.str("user") != userId) return null
         if ((o.str("worker") ?: Config.API_URL) != api) return null
@@ -215,16 +289,19 @@ object CloudSync {
             }
             return m
         }
-        return Pair(map("history"), map("progress"))
+        return Base(map("history"), map("progress"), map("gens").mapValues { it.value.toInt() })
     }
 
-    private fun saveBase(userId: String, history: List<HistoryItem>, progress: Map<String, Double>, api: String) {
+    private fun saveBase(userId: String, history: List<HistoryItem>, progress: Map<String, Double>,
+                         gens: Map<String, Int>, api: String) {
         val h = JSONObject()
         history.forEach { h.put(it.key, it.addedAt) }
         val p = JSONObject()
         progress.forEach { (k, v) -> p.put(k, v) }
+        val g = JSONObject()
+        gens.forEach { (k, v) -> g.put(k, v) }
         AppState.prefs.edit().putString("sync_base", JSONObject().put("user", userId).put("worker", api)
-            .put("history", h).put("progress", p).toString()).apply()
+            .put("history", h).put("progress", p).put("gens", g).toString()).apply()
     }
 
     /** « Reprendre les VODs » rallumé : la base oublie les positions, pour

@@ -106,7 +106,7 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     identité dans le chat (Réglages → Chat, session web) : le badge montré à côté de son nom, sur Twitch aussi — le
     global, et celui de la chaîne en lecture (abonnement, bits…), qui le remplace sur cette chaîne.
   - *Navigation* : chaînes épinglées en tête des suivies (appui long, menu ⋮ de la chaîne) ; lives en liste ou en
-    grille avec la durée du direct ; « Continuer à regarder » (appui long : reprendre, retirer) ; retour en haut en
+    grille avec la durée du direct ; « Continuer à regarder » (appui long : reprendre, retirer — la position est aussi oubliée sur le compte, les autres appareils ne la ramènent plus) ; retour en haut en
     touchant l'onglet affiché ; catégories suivies (♡ sur leur page, rangée de l'accueil avec celles du compte
     Twitch) ; page d'une chaîne : Planning et À propos ; onglet Découvrir (un direct ou un clip par écran, aperçu
     muet, son au toucher) ; Personnaliser l'app (ordre et onglets masqués, onglet au lancement, parties de

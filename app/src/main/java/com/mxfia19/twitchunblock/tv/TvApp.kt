@@ -54,6 +54,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.BrowseRules
 import com.mxfia19.twitchunblock.core.Category
+import com.mxfia19.twitchunblock.core.CloudSync
 import com.mxfia19.twitchunblock.core.ContinueWatching
 import com.mxfia19.twitchunblock.core.Hidden
 import com.mxfia19.twitchunblock.core.History
@@ -306,6 +307,8 @@ private fun LazyListScope.resumeRow(resume: List<ContinueWatching.Entry>, nav: T
                         TvAction(AppState.t("tv_resume_play")) { play() },
                         TvAction(AppState.t("tv_resume_remove"), removesCard = true) {
                             AppState.saveVodPosition(e.id, 0, 0)
+                            // Effacée aussi sur le compte (WEB-2).
+                            CloudSync.queueReset(e.id)
                             onRemove(e.id)
                         },
                     ))

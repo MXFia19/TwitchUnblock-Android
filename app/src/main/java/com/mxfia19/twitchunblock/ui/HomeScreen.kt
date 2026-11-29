@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.AuthExpiredException
 import com.mxfia19.twitchunblock.core.BrowseApi
+import com.mxfia19.twitchunblock.core.CloudSync
 import com.mxfia19.twitchunblock.core.ContinueWatching
 import com.mxfia19.twitchunblock.core.Features
 import com.mxfia19.twitchunblock.core.History
@@ -294,9 +295,11 @@ fun HomeScreen(model: HomeModel, nav: Navigator) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(resume, key = { "cw-" + it.id }) { e ->
-                                // Retirer : la position de reprise est oubliée (la VOD reste dans Mes VODs).
+                                // Retirer : la position de reprise est oubliée (la VOD reste dans Mes VODs),
+                                // ici et sur le compte (WEB-2).
                                 ContinueItem(e, Modifier.width(220.dp), onRemove = {
                                     AppState.saveVodPosition(e.id, 0, 0)
+                                    CloudSync.queueReset(e.id)
                                     removed = removed + e.id
                                 }) {
                                     nav.play(PlayRequest.Vod(e.id, e.title, e.channel))
