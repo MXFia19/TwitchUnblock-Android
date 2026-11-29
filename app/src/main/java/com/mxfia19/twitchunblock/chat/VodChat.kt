@@ -268,13 +268,18 @@ class VodChat(private val videoId: String, private val scope: CoroutineScope, pr
                 var position = from.toInt()
                 var pages = 0
                 var failures = 0
+                var interrupted = false
                 val end = if (lengthSeconds > 0) lengthSeconds else Double.MAX_VALUE
                 while (pages < 20_000 && position <= end) {
                     val page = page(videoId, position)
                     if (page == null) {
+                        // Coupure : nouvel essai à la même position après 2 s,
+                        // 4 s, puis 30 s, 60 s, 120 s et 240 s (réseau coupé,
+                        // 429, app suspendue). Avant : au 3e échec, tout ce qui
+                        // avait été lu était jeté.
                         failures++
-                        if (failures > 2) return@withContext null
-                        delay(failures * 2000L)
+                        if (failures > 6) { interrupted = true; break }
+                        delay(if (failures <= 2) failures * 2000L else 30_000L shl (failures - 3))
                         continue
                     }
                     failures = 0
@@ -301,9 +306,13 @@ class VodChat(private val videoId: String, private val scope: CoroutineScope, pr
                         seen.putAll(keep)
                     }
                 }
+                // La suite n'est jamais venue : ce qui est lu est gardé (chat
+                // partiel) ; rien du tout : échec, « Réessayer » le relance.
+                if (interrupted && writer.count == 0) return@withContext null
                 writer.finish(channelId)
                 done = true
-                Logger.success("DOWNLOAD", "Chat gardé", "$videoId · ${writer.count} messages")
+                if (interrupted) Logger.warn("DOWNLOAD", "Chat gardé en partie", "$videoId · ${writer.count} messages")
+                else Logger.success("DOWNLOAD", "Chat gardé", "$videoId · ${writer.count} messages")
                 writer.count
             } catch (e: java.io.IOException) {
                 Logger.warn("DOWNLOAD", "Chat non gardé", "$videoId — ${e.message}")

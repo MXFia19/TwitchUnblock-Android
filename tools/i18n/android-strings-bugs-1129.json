@@ -1,0 +1,11 @@
+{
+  "dl_chat_failed": {
+    "fr": "chat non gardé",
+    "en": "chat not kept",
+    "es": "chat no guardado",
+    "ru": "чат не сохранён",
+    "it": "chat non salvata",
+    "ja": "チャットは保存されませんでした",
+    "zh-Hant": "聊天未保存"
+  }
+}

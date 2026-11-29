@@ -287,10 +287,24 @@ object Downloads {
     private fun keepChat(vodId: String, end: Double, from: Double = 0.0) {
         if (chatFile(vodId).exists() || chatCounts[vodId] == -1) return
         chatCounts[vodId] = -1
-        scope.launch {
+        chatJobs[vodId] = scope.launch {
             val n = VodChat.archive(vodId, end, chatFile(vodId), from)
-            if (n == null) chatCounts.remove(vodId) else chatCounts[vodId] = n
+            chatJobs.remove(vodId)
+            // Pas de chat du tout : « chat non gardé · Réessayer » (la ligne
+            // disparaissait, sans moyen de le relancer).
+            chatCounts[vodId] = n ?: CHAT_FAILED
         }
+    }
+
+    /** chatCounts : chat pas gardé (session en cours), à relancer à la main. */
+    const val CHAT_FAILED = -2
+    /** Chats en cours d'enregistrement : arrêtés si le téléchargement est supprimé. */
+    private val chatJobs = HashMap<String, Job>()
+
+    /** « Réessayer » sous un chat non gardé. */
+    fun retryChat(vodId: String) {
+        val d = find(vodId) ?: return
+        if (chatCounts[vodId] == CHAT_FAILED) keepChat(vodId, d.from + d.lengthSeconds, d.from)
     }
 
     /** Reprend un téléchargement en pause (sa raison d'arrêt levée), et le
@@ -314,6 +328,8 @@ object Downloads {
 
     fun remove(context: Context, vodId: String) {
         DownloadService.sendRemoveDownload(context, VodDownloadService::class.java, vodId, false)
+        // Chat en cours arrêté d'abord : fini plus tard, il recréait le fichier.
+        chatJobs.remove(vodId)?.cancel()
         chatFile(vodId).delete()
         chatCounts.remove(vodId)
         Logger.info("DOWNLOAD", "Téléchargement supprimé", vodId)

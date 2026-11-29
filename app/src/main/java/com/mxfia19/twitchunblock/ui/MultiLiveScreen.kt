@@ -327,9 +327,30 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
         return TileSound(key in sound.on, sound.volume(key), { toggleSound(index) }, { setVolume(index, it) })
     }
 
-    fun pauseAll() = tiles.forEach { it.session.player.pause() }
+    /** Tuiles qui jouaient quand l'app est passée en arrière-plan (ou sous un
+     *  autre écran) : seules celles-là repartent au retour. null : rien à
+     *  reprendre (minuterie écoulée, ou pas de mise de côté). */
+    private var resumeKeys: Set<String>? = null
 
-    fun playAll() = tiles.forEach { it.session.player.play() }
+    /** Minuterie, ou toute pause voulue : rien ne repart seul au retour. */
+    fun pauseAll() {
+        resumeKeys = null
+        tiles.forEach { it.session.player.pause() }
+    }
+
+    /** Arrière-plan, autre écran : celles qui jouaient sont retenues. */
+    fun suspendAll() {
+        if (resumeKeys == null) resumeKeys = tiles.filter { it.session.player.playWhenReady }.map { it.key }.toSet()
+        tiles.forEach { it.session.player.pause() }
+    }
+
+    /** Retour : seules les tuiles retenues repartent, pas celles mises en
+     *  pause à la main ni après la minuterie (avant : toutes, avec le son). */
+    fun resumeAll() {
+        val keys = resumeKeys ?: return
+        resumeKeys = null
+        tiles.forEach { if (it.key in keys) it.session.player.play() }
+    }
 
     suspend fun loadSuggestions() {
         val account = if (AppState.user != null) {
@@ -483,8 +504,8 @@ fun PauseInBackground(model: MultiLiveModel) {
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> model.pauseAll()
-                Lifecycle.Event.ON_START -> model.playAll()
+                Lifecycle.Event.ON_STOP -> model.suspendAll()
+                Lifecycle.Event.ON_START -> model.resumeAll()
                 else -> {}
             }
         }
@@ -512,10 +533,11 @@ fun MultiLiveScreen(model: MultiLiveModel, initial: String?, nav: Navigator) {
         // La mosaïque tient la sélection à jour (barre du bas, prochaine ouverture).
         snapshotFlow { model.tiles.map { it.current() } }.collect { if (!model.released) MultiPicks.replace(it) }
     }
-    // Tuiles en pause sous un autre écran (connexion), reprises au retour.
+    // Tuiles en pause sous un autre écran (connexion), reprises au retour
+    // (celles qui jouaient seulement).
     DisposableEffect(model) {
-        model.playAll()
-        onDispose { model.pauseAll() }
+        model.resumeAll()
+        onDispose { model.suspendAll() }
     }
     PauseInBackground(model)
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE

@@ -80,12 +80,14 @@ private fun HiddenGroup(anchor: FocusRequester) {
     // La ligne réaffichée disparaît : le focus passe d'abord à une voisine,
     // ou au-dessus du groupe pour la dernière (la liste disparaît avec elle).
     fun leave() {
-        if (Hidden.channels.size + Hidden.categories.size <= 1) runCatching { anchor.requestFocus() }
+        if (Hidden.channels.size + Hidden.categories.size + Hidden.tags.size <= 1) runCatching { anchor.requestFocus() }
         else if (!focus.moveFocus(FocusDirection.Down)) focus.moveFocus(FocusDirection.Up)
     }
     Group(AppState.t("hidden_title")) {
         Text(AppState.t("hidden_sub"), color = TU.muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
-        if (Hidden.isEmpty) {
+        // Tags compris : masqués d'un appui long sur la TV, ils ne pouvaient
+        // pas y être réaffichés (« rien de masqué » avec des tags seuls).
+        if (Hidden.isEmpty && Hidden.tags.isEmpty()) {
             Text(AppState.t("tv_hidden_hint"), color = TU.muted, fontSize = 13.sp,
                  modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
         } else {
@@ -114,10 +116,20 @@ private fun HiddenList(leave: () -> Unit, anchor: FocusRequester) {
             }
         }
     }
+    if (Hidden.tags.isNotEmpty()) {
+        Label(AppState.t("hidden_tags") + " (${Hidden.tags.size})")
+        Hidden.tags.toList().forEach { t ->
+            UnhideRow("#$t") {
+                leave()
+                Hidden.replaceTags(Hidden.tags.toList() - t)
+            }
+        }
+    }
     LinkRow(AppState.t("unhide_all")) {
         runCatching { anchor.requestFocus() }
         Hidden.channels.map { it.login }.forEach { Hidden.unhideChannel(it) }
         Hidden.categories.map { it.id }.forEach { Hidden.unhideCategory(it) }
+        Hidden.replaceTags(emptyList())
     }
 }
 

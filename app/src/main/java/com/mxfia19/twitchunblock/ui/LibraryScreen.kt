@@ -2,6 +2,7 @@ package com.mxfia19.twitchunblock.ui
 
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -155,7 +156,10 @@ fun LibraryScreen(nav: Navigator) {
                         }
                     }
                     val chat = Downloads.chatCounts[d.vodId]
-                    if (chat != null) {
+                    if (chat == Downloads.CHAT_FAILED) {
+                        Text(AppState.t("dl_chat_failed") + " · " + AppState.t("retry"), color = TU.primary, fontSize = 12.sp,
+                             modifier = Modifier.clickable { Downloads.retryChat(d.vodId) })
+                    } else if (chat != null) {
                         Text(if (chat < 0) AppState.t("dl_chat_pending")
                              else AppState.tn("dl_chat_count", chat).replace("{n}", chat.toString()),
                              color = TU.muted, fontSize = 12.sp)

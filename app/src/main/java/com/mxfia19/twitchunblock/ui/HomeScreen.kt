@@ -250,9 +250,11 @@ fun HomeScreen(model: HomeModel, nav: Navigator) {
     val list = BrowsePrefs.homeList.value
     // Épinglées en tête des suivies ; le widget reprend la même liste.
     val followed = Pins.sortStreams(model.followed)
-    // Seulement une liste lue (pas celle, vide, d'avant le chargement ou d'un échec).
+    // Seulement une liste lue (pas celle, vide, d'avant le chargement ou d'un
+    // échec des suivis). Un top en échec ne compte pas : le widget n'était
+    // alors plus mis à jour.
     LaunchedEffect(model.followed, model.loading) {
-        if (!model.loading && !model.failed && !model.followedFailed) com.mxfia19.twitchunblock.widget.LiveWidget.save(context, model.followed)
+        if (!model.loading && !model.followedFailed) com.mxfia19.twitchunblock.widget.LiveWidget.save(context, model.followed)
     }
     val followedLogins = model.followed.map { it.login.lowercase() }.toHashSet()
     val grid = rememberLazyGridState()

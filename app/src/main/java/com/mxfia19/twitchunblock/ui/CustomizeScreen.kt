@@ -67,9 +67,11 @@ fun CustomizeScreen(nav: Navigator) {
             // Accueil : les cartes du haut (masquables), puis les parties à ranger.
             Group(AppState.t("cust_home_cards")) {
                 for (part in BrowsePrefs.homeParts.filter { it !in BrowsePrefs.homeMovable }) {
-                    // Cartes de connexion : déjà masquées avec « Sans compte Twitch ».
+                    // Cartes de connexion : déjà masquées avec « Sans compte Twitch »,
+                    // et on le dit (l'interrupteur éteint restait inerte sans raison).
                     val locked = part != "announcement" && com.mxfia19.twitchunblock.core.NoAccount.active
-                    Toggle(AppState.t(homePartKey(part)), null, BrowsePrefs.showsHome(part) && !locked) {
+                    Toggle(AppState.t(homePartKey(part)), if (locked) AppState.t("cust_hidden_no_account") else null,
+                           BrowsePrefs.showsHome(part) && !locked) {
                         if (!locked) BrowsePrefs.setHomeShown(part, it)
                     }
                 }

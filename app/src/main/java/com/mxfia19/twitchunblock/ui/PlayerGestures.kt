@@ -372,10 +372,13 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
      *  rendue en quittant le lecteur (resetPlayerBrightness). */
     private fun setBrightness(v: Float) {
         val window = activity()?.window ?: return
+        // Bornée une fois : l'indicateur montre la valeur appliquée (il
+        // affichait 0 % alors que le minimum est 1 %).
+        val level = v.coerceIn(0.01f, 1f)
         val attrs = window.attributes
-        attrs.screenBrightness = v.coerceIn(0.01f, 1f)
+        attrs.screenBrightness = level
         window.attributes = attrs
-        PlayerUi.showLevel(false, v)
+        PlayerUi.showLevel(false, level)
     }
 
     private fun activity(): Activity? {

@@ -174,14 +174,21 @@ object EmoteLists {
  *  la chaîne les change. Comme ChatRules (iOS). */
 object ChatRules {
     private const val KEY = "chat_rules_ok"
+    private const val LIMIT = 300
 
     fun accepted(channel: String, rules: List<String>): Boolean =
         parseJson(AppState.prefs.getString(KEY, null))?.str(channel.lowercase()) == rules.joinToString("\n")
 
     fun accept(channel: String, rules: List<String>) {
-        var saved = parseJson(AppState.prefs.getString(KEY, null)) ?: JSONObject()
-        if (saved.length() > 300) saved = JSONObject()
-        saved.put(channel.lowercase(), rules.joinToString("\n"))
+        val saved = parseJson(AppState.prefs.getString(KEY, null)) ?: JSONObject()
+        val ch = channel.lowercase()
+        // Ordre d'acceptation (le JSONObject d'Android le garde) : la chaîne
+        // passe en dernier, et au-delà de la limite seules les plus anciennes
+        // sont oubliées (avant : tout était vidé, règles redemandées partout).
+        saved.remove(ch)
+        saved.put(ch, rules.joinToString("\n"))
+        val extra = saved.length() - LIMIT
+        if (extra > 0) saved.keys().asSequence().take(extra).toList().forEach { saved.remove(it) }
         AppState.prefs.edit().putString(KEY, saved.toString()).apply()
     }
 }

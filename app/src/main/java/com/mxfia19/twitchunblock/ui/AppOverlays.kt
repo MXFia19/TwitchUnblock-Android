@@ -132,7 +132,11 @@ private fun NoticeBanner(notice: InAppNotice, nav: Navigator) {
                 InAppNotices.dismiss()
                 when (notice.kind) {
                     InAppNotice.Kind.FEEDBACK -> if (nav.current !is Screen.Feedback) nav.push(Screen.Feedback)
-                    else -> if (nav.current !is Screen.Drops) nav.push(Screen.Drops)
+                    InAppNotice.Kind.DROP_READY, InAppNotice.Kind.DROP_CLAIMED ->
+                        if (nav.current !is Screen.Drops) nav.push(Screen.Drops)
+                    // Avis d'information (délai de la chaîne, relais bloqué…) :
+                    // toucher le ferme seulement (il ouvrait « Mes drops »).
+                    InAppNotice.Kind.INFO -> Unit
                 }
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),

@@ -151,7 +151,9 @@ class LiveEvents(private val scope: CoroutineScope) {
         hypeRead = false
         jobs.add(scope.launch {
             while (isActive && gen == hypeGen) {
-                if (Features.showLiveEvents.value) fetchHype(gen) else hype = null
+                // Événements coupés : au retour, le premier relevé est repris
+                // tel quel (un train déjà en route était annoncé « parti »).
+                if (Features.showLiveEvents.value) fetchHype(gen) else { hype = null; hypeRead = false }
                 delay(if (hype?.approaching == true) 5_000L else 15_000L)
             }
         })
@@ -199,13 +201,18 @@ class LiveEvents(private val scope: CoroutineScope) {
                 .put("tokens", JSONObject.NULL)
             val res = WebGql.mutation(WebGql.persisted("ChannelPollContext_VoteInPoll", JSONObject().put("input", input), VOTE_POLL),
                                       tok, "vote")
-            val ok = res?.obj("data")?.has("voteInPoll") == true && WebGql.errors(res).isEmpty()
+            val result = res?.obj("data")?.obj("voteInPoll")
+            // Sondage fini, déjà voté… : Twitch répond sans erreur GQL mais avec
+            // voteInPoll.error.code ; le choix s'affichait « voté » quand même.
+            val refusal = result?.obj("error")?.str("code")
+            val ok = result != null && refusal == null && WebGql.errors(res).isEmpty()
             if (ok) {
                 votedChoiceIds = votedChoiceIds + choiceId
                 Logger.success("EVENTS", "Vote enregistré", p.title)
                 fetchPoll()
             } else {
                 voteError = if (WebGql.errors(res).lowercase().contains("unauthenticated")) "NO_SESSION" else "REFUSED"
+                if (refusal != null) Logger.warn("EVENTS", "Vote refusé par Twitch", refusal)
             }
         } finally {
             voting = false

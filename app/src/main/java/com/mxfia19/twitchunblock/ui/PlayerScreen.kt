@@ -250,7 +250,9 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
     val events = remember { LiveEvents(scope) }
     val pinned = remember { PinnedWatcher(scope) }
     val raids = remember { RaidWatcher(scope) }
-    var rewardsOpen by remember { mutableStateOf(false) }
+    // Refermé au changement de chaîne (raid, autre direct) : le nouveau direct
+    // s'ouvrait sur les récompenses de l'ancienne.
+    var rewardsOpen by remember(chatLogin) { mutableStateOf(false) }
     val liveLogin = if (session.isLive && session.state is PlaybackSession.State.Ready) session.channelLogin else null
     val liveId = if (liveLogin != null) session.channelId else null
     DisposableEffect(liveLogin, liveId, WebSession.generation) {
@@ -324,7 +326,9 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
         ) { chatModifier, overlay ->
             if (chat != null) {
                 Column(chatModifier) {
-                    if (rewardsOpen) {
+                    // Même condition qu'en portrait : pas de récompenses tant que
+                    // le direct n'est pas prêt (celles de l'ancienne chaîne).
+                    if (rewardsOpen && liveLogin != null) {
                         RewardsPanel(points, Modifier.weight(1f), onClose = { rewardsOpen = false }) { nav.push(Screen.WebLogin) }
                     } else {
                         extras()
