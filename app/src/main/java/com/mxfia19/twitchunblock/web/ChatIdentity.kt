@@ -26,12 +26,14 @@ data class ChannelBadges(val channelId: String, val available: List<ChatBadgeCho
  * Champs et mutations vérifiés le 24/11 par une sonde publique sans session
  * (validation du schéma ; voir ChatIdentity.swift de l'app iPhone).
  */
+// Session expirée : rien n'est demandé avec (refusée d'office), la rangée
+// propose de la rétablir (ChatIdentityRow).
 object ChatIdentity {
     private const val BADGE_FIELDS = "availableBadges { setID version title imageURL } selectedBadge { setID version }"
 
     /** Badges globaux du compte et celui choisi ; null : session refusée ou réseau. */
     suspend fun globalBadges(): Pair<List<ChatBadgeChoice>, String?>? {
-        val token = WebSession.token ?: return null
+        val token = WebSession.token?.takeIf { !WebSession.expired } ?: return null
         val r = WebGql.raw("query { currentUser { id $BADGE_FIELDS } }", token = token)
         val user = r.data?.obj("currentUser")
         if (user == null) {
@@ -43,7 +45,7 @@ object ChatIdentity {
 
     /** Badges de la chaîne `login` ; null : chaîne inconnue, session refusée ou réseau. */
     suspend fun channelBadges(login: String): ChannelBadges? {
-        val token = WebSession.token ?: return null
+        val token = WebSession.token?.takeIf { !WebSession.expired } ?: return null
         val r = WebGql.raw("query(\$l: String!) { user(login: \$l) { id self { $BADGE_FIELDS } } }",
                            JSONObject().put("l", login), token = token)
         val user = r.data?.obj("user")
@@ -73,7 +75,7 @@ object ChatIdentity {
     /** Mutation de l'app, valeurs écrites dans la requête ; réussie si son
      *  champ rend un `user`, sans erreur. */
     private suspend fun select(tag: String, field: String, input: String, what: String): Boolean {
-        val token = WebSession.token ?: return false
+        val token = WebSession.token?.takeIf { !WebSession.expired } ?: return false
         val res = WebGql.mutation(WebGql.written("mutation { $field(input: { $input }) { user { id } } }"), token, tag)
         val errors = WebGql.errors(res)
         val ok = res?.obj("data")?.obj(field)?.obj("user") != null && errors.isEmpty()

@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,6 +83,16 @@ fun rememberLinkOpener(): (String) -> Unit {
             shown = link
             Logger.warn("APP", "Aucune app pour ouvrir le lien", link)
         }
+    }
+}
+
+/** Comme LocalUriHandler, avec le repli de rememberLinkOpener : un lien sans
+ *  app pour l'ouvrir (téléphone sans navigateur, TV) plantait l'app. */
+@Composable
+fun rememberSafeUriHandler(): UriHandler {
+    val open = rememberLinkOpener()
+    return object : UriHandler {
+        override fun openUri(uri: String) = open(uri)
     }
 }
 
@@ -234,7 +245,7 @@ private fun openNotificationSettings(context: android.content.Context) {
 fun NotificationSettings() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val uri = LocalUriHandler.current
+    val uri = rememberSafeUriHandler()
     var ntfyResult by remember { mutableStateOf<String?>(null) }
     var channelsOpen by remember { mutableStateOf(false) }
     // Notifications de l'app permises par Android : relu au retour dans

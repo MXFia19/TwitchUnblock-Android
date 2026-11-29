@@ -280,7 +280,11 @@ class LiveEvents(private val scope: CoroutineScope) {
         if (!tokenRefused && tok != null) {
             val r = WebGql.query(op, variables, hash, tok)
             if (r.data != null) return r.data
-            tokenRefused = true
+            // Mise de côté seulement sur un refus (401, 403, erreur
+            // d'authentification) : une coupure réseau l'écartait jusqu'au
+            // prochain direct. Sinon, cette lecture se refait sans elle.
+            val errors = r.json?.optJSONArray("errors")?.toString()?.lowercase() ?: ""
+            if (r.code == 401 || r.code == 403 || "unauthenticated" in errors || "unauthorized" in errors) tokenRefused = true
         }
         return WebGql.query(op, variables, hash, null).data
     }

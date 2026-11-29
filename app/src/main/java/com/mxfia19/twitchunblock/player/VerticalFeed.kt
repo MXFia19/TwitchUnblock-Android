@@ -28,6 +28,15 @@ class VerticalFeed(private val session: PlaybackSession, private val scope: Coro
 
     /** Message bref au départ automatique sur l'image verticale (lu puis effacé par l'écran). */
     var notice by mutableStateOf<String?>(null)
+        private set
+    /** Numéro de l'avis : le même texte reposé relance ses 3 s (clé de l'écran). */
+    var noticeSeq by mutableStateOf(0)
+        private set
+
+    fun showNotice(text: String?) {
+        notice = text
+        if (text != null) noticeSeq++
+    }
 
     /** Le direct en cours a une image verticale. */
     val available: Boolean
@@ -51,7 +60,7 @@ class VerticalFeed(private val session: PlaybackSession, private val scope: Coro
             portrait = m
             if (StreamPrefs.preferVertical.value) {
                 set(true)
-                if (on) notice = AppState.t("vertical_on")
+                if (on) showNotice(AppState.t("vertical_on"))
             }
         }
     }

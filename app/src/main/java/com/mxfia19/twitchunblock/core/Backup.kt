@@ -33,7 +33,17 @@ object Backup {
      *  document Drive peut faire attendre. false : écriture impossible. */
     suspend fun writeTo(context: Context, target: Uri, text: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            context.contentResolver.openOutputStream(target)?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+            // « wt » : fichier tronqué. En « w », certains fournisseurs
+            // gardaient la fin d'un ancien fichier plus long, et l'import
+            // refusait ensuite la sauvegarde. Mode refusé : « w » en repli.
+            val out = try {
+                context.contentResolver.openOutputStream(target, "wt")
+            } catch (e: IllegalArgumentException) {
+                context.contentResolver.openOutputStream(target)
+            } catch (e: java.io.FileNotFoundException) {
+                context.contentResolver.openOutputStream(target)
+            }
+            out?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
         } catch (e: Exception) {
             Logger.warn("BACKUP", "Export impossible", e.message)
             false

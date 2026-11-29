@@ -172,18 +172,25 @@ fun CustomWorkerField() {
     }
     if (current != null) {
         Toggle(AppState.t("expert_all"), AppState.t("expert_all_sub"), CustomWorker.all.value) { on ->
-            CustomWorker.all.set(on)
             noDatabase = false
-            Logger.info("SETTINGS", "Tout passer par le Worker personnel", if (on) "oui" else "non")
-            if (!on) return@Toggle
-            // Sans base D1, sauvegarde, retours et annonces y échoueraient en
-            // silence : l'option reste coupée.
+            if (!on) {
+                CustomWorker.all.set(false)
+                Logger.info("SETTINGS", "Tout passer par le Worker personnel", "non")
+                return@Toggle
+            }
+            // Base D1 vérifiée d'abord, l'option activée ensuite : sans elle,
+            // sauvegarde, retours et annonces y échouaient en silence pendant
+            // la vérification. Réponse inconnue (réseau) : activée.
             scope.launch {
-                if (CustomWorker.hasDatabase(current) == false && CustomWorker.all.value && AppState.customWorker == current) {
-                    CustomWorker.all.set(false)
+                val db = CustomWorker.hasDatabase(current)
+                if (AppState.customWorker != current) return@launch
+                if (db == false) {
                     noDatabase = true
                     Logger.warn("SETTINGS", "Worker personnel sans base D1", current)
+                    return@launch
                 }
+                CustomWorker.all.set(true)
+                Logger.info("SETTINGS", "Tout passer par le Worker personnel", "oui")
             }
         }
         if (noDatabase) {
@@ -260,7 +267,11 @@ fun BackupRows() {
         if (it) CloudSync.syncNow()
     }
     CloudSync.lastSync?.let { at ->
-        Text(AppState.t("cloud_sync_last").replace("{t}", SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))),
+        // L'heure seule aujourd'hui ; sinon la date avec (l'heure seule
+        // laissait croire à une synchro du jour).
+        val stamp = if (android.text.format.DateUtils.isToday(at)) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
+                    else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(Date(at))
+        Text(AppState.t("cloud_sync_last").replace("{t}", stamp),
              color = TU.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
     }
 

@@ -72,12 +72,29 @@ fun parseMaster(content: String, baseUrl: String? = null): Master {
         }
     }
     if (links.isEmpty()) return Master()
-    // Le texte, adresses rendues absolues : lu par ExoPlayer depuis une
-    // adresse data: (qualité Auto), sans redemander la liste à la source.
-    val absolute = lines.joinToString("\n") { l ->
+    // Le texte, adresses rendues absolues (lignes d'adresse, et attributs
+    // URI="…" des balises : pistes audio, images clés) : lu par ExoPlayer
+    // depuis une adresse data: (qualité Auto), sans redemander la liste à la
+    // source. Les variantes portrait seules (Dual Format) en sont retirées,
+    // comme des qualités : Auto pouvait passer sur l'image verticale.
+    val uriAttr = Regex("URI=\"([^\"]*)\"")
+    val kept = ArrayList<String>(lines.size)
+    var skipUri = false
+    for (l in lines) {
         val t = l.trim()
-        if (t.isNotEmpty() && !t.startsWith("#")) resolve(baseUrl, t) else l
+        if (skipUri && t.isNotEmpty() && !t.startsWith("#")) { skipUri = false; continue }
+        if (t.startsWith("#EXT-X-STREAM-INF")) {
+            val g = (attr(t, "IVS-GROUPS") ?: "").lowercase().split(',')
+            if ("portrait" in g && "landscape" !in g) { skipUri = true; continue }
+        }
+        kept += when {
+            t.isNotEmpty() && !t.startsWith("#") -> resolve(baseUrl, t)
+            t.startsWith("#") && t.contains("URI=\"") ->
+                uriAttr.replace(l) { m -> "URI=\"" + resolve(baseUrl, m.groupValues[1]) + "\"" }
+            else -> l
+        }
     }
+    val absolute = kept.joinToString("\n")
     return Master(links, variants, absolute)
 }
 

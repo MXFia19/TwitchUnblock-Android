@@ -253,12 +253,20 @@ object CastManager {
 
         override fun onSessionEnded(session: CastSession, error: Int) = ended()
 
-        override fun onSessionResuming(session: CastSession, sessionId: String) {}
+        override fun onSessionResuming(session: CastSession, sessionId: String) {
+            connecting = true
+        }
 
         override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = attach(session)
 
         override fun onSessionResumeFailed(session: CastSession, error: Int) = ended()
 
-        override fun onSessionSuspended(session: CastSession, reason: Int) {}
+        // Liaison perdue un moment (réseau, appareil en veille) : l'écran
+        // dit « connexion… » au lieu de rester figé sur « diffusion ».
+        override fun onSessionSuspended(session: CastSession, reason: Int) {
+            connecting = true
+            remotePlaying = false
+            Logger.warn("CAST", "Connexion à l'appareil perdue", reason.toString())
+        }
     }
 }

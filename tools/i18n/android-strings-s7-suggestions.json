@@ -30,13 +30,13 @@
     "zh-Hant": "我的代理伺服器"
   },
   "s7_myproxy_sub": {
-    "fr": "Un proxy HTTP(S) à toi (hôte:port) : quand il sert, le jeton, la liste maîtresse et les playlists de la vidéo passent par lui ; les segments restent en direct. Il prend place en tête de l'ordre ci-dessus. Vide : pas de proxy.",
-    "en": "Your own HTTP(S) proxy (host:port): when it's used, the token, the master playlist and the video playlists go through it; the segments still come directly. It goes to the top of the order above. Empty: no proxy.",
-    "es": "Tu propio proxy HTTP(S) (host:puerto): cuando se usa, el token, la lista maestra y las listas del vídeo pasan por él; los segmentos siguen llegando directamente. Se coloca al principio del orden de arriba. Vacío: sin proxy.",
-    "ru": "Ваш собственный HTTP(S)-прокси (хост:порт): когда он используется, токен, мастер-плейлист и плейлисты видео идут через него, а сегменты по-прежнему загружаются напрямую. Он встаёт в начало порядка выше. Пусто — без прокси.",
-    "it": "Il tuo proxy HTTP(S) (host:porta): quando viene usato, il token, la playlist principale e le playlist del video passano da lui; i segmenti arrivano comunque direttamente. Va in cima all'ordine qui sopra. Vuoto: nessun proxy.",
-    "ja": "自分の HTTP(S) プロキシ（ホスト:ポート）。使用時はトークン、マスタープレイリスト、動画のプレイリストがプロキシを経由し、セグメントは引き続き直接読み込まれます。上の順番の先頭に入ります。空欄ならプロキシはありません。",
-    "zh-Hant": "你自己的 HTTP(S) 代理伺服器（主機:連接埠）：使用時，權杖、主播放清單與影片的播放清單都會經過它，影片片段仍直接下載。會排在上方順序的最前面。留空：不使用代理。"
+    "fr": "Un proxy HTTP à toi (hôte:port) : quand il sert, le jeton, la liste maîtresse et les playlists de la vidéo passent par lui ; les segments restent en direct. Il prend place en tête de l'ordre ci-dessus. Vide : pas de proxy.",
+    "en": "Your own HTTP proxy (host:port): when it's used, the token, the master playlist and the video playlists go through it; the segments still come directly. It goes to the top of the order above. Empty: no proxy.",
+    "es": "Tu propio proxy HTTP (host:puerto): cuando se usa, el token, la lista maestra y las listas del vídeo pasan por él; los segmentos siguen llegando directamente. Se coloca al principio del orden de arriba. Vacío: sin proxy.",
+    "ru": "Ваш собственный HTTP-прокси (хост:порт): когда он используется, токен, мастер-плейлист и плейлисты видео идут через него, а сегменты по-прежнему загружаются напрямую. Он встаёт в начало порядка выше. Пусто — без прокси.",
+    "it": "Il tuo proxy HTTP (host:porta): quando viene usato, il token, la playlist principale e le playlist del video passano da lui; i segmenti arrivano comunque direttamente. Va in cima all'ordine qui sopra. Vuoto: nessun proxy.",
+    "ja": "自分の HTTP プロキシ（ホスト:ポート）。使用時はトークン、マスタープレイリスト、動画のプレイリストがプロキシを経由し、セグメントは引き続き直接読み込まれます。上の順番の先頭に入ります。空欄ならプロキシはありません。",
+    "zh-Hant": "你自己的 HTTP 代理伺服器（主機:連接埠）：使用時，權杖、主播放清單與影片的播放清單都會經過它，影片片段仍直接下載。會排在上方順序的最前面。留空：不使用代理。"
   },
   "s7_myproxy_ph": {
     "fr": "hôte:port",

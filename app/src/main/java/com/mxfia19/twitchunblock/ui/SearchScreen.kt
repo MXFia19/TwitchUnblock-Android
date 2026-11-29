@@ -154,7 +154,7 @@ class SearchModel(private val scope: CoroutineScope) {
                     var lives = found.await()
                     if (lives.isNullOrEmpty() && users != null) {
                         val logins = users.filter { it.isLive }.map { it.login }
-                        if (logins.isNotEmpty()) BrowseApi.liveByLogins(logins)?.let { lives = it }
+                        if (logins.isNotEmpty()) BrowseApi.liveByLogins(logins, partial = true)?.let { lives = it }
                         else if (lives == null) lives = emptyList()
                     }
                     if (g != gen) return@launch

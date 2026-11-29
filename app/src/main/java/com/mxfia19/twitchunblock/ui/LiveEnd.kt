@@ -97,7 +97,10 @@ fun LiveEndWatcher(session: PlaybackSession) {
                 com.mxfia19.twitchunblock.drops.DropsHeartbeat.stop()
                 return@LaunchedEffect
             }
-            if (error && stats.second != session.startedAt) {
+            // Heure de début inconnue (lecture ratée avant de la lire) :
+            // toute réponse semblait « relancée », et la lecture repartait
+            // en boucle sur un réseau instable.
+            if (error && session.startedAt != null && stats.second != session.startedAt) {
                 Logger.info("PLAYER", "Direct relancé par la chaîne : lecture reprise", login)
                 session.retry()
                 return@LaunchedEffect

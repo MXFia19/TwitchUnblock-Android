@@ -120,7 +120,7 @@ object LiveWidget {
         }
         val known = out.map { it.login.lowercase() }.toHashSet()
         val local = AppState.localFollows.filter { it !in known }
-        if (local.isNotEmpty()) out += BrowseApi.liveByLogins(local) ?: return null
+        if (local.isNotEmpty()) out += BrowseApi.liveByLogins(local, partial = true) ?: return null
         return out.distinctBy { it.login.lowercase() }
     }
 

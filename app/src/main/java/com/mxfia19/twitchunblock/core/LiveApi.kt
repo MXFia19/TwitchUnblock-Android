@@ -43,7 +43,7 @@ object LiveApi {
         // d'autre qu'un pseudo Twitch (ni « ? », ni « & », ni « / »).
         if (!Links.isValidLogin(login)) return@coroutineScope LiveResult(LiveInfo(login, error = "not_found"))
         Logger.info("LIVE", "Lancement du direct", login)
-        val q = "query { user(login: \"${Gql.str(login)}\") { id profileImageURL(width: 70) " +
+        val q = "query { user(login: \"${Gql.str(login)}\") { id displayName profileImageURL(width: 70) " +
             "stream { title game { name } previewImageURL(width: 320, height: 180) viewersCount createdAt archiveVideo { id } } } }"
         val gqlTask = async { Gql.raw(q) }
         val tokenTask = async { accessToken(login, live = true) }
@@ -136,9 +136,14 @@ object LiveApi {
         }
         // Aucune source : le réseau si Twitch non plus n'a pas répondu, le pays
         // si Twitch l'a dit (« geo_blocked » dans son app), sinon les sources.
+        // Twitch qui répond par un refus (erreurs GQL, sans « user ») n'est
+        // pas une panne du réseau : son refus va au journal.
+        if (found.isEmpty && user == null && gql != null) {
+            Logger.warn("LIVE", "Twitch a refusé la lecture de la chaîne", Gql.errorSummary(gql))
+        }
         val error = when {
             !found.isEmpty -> null
-            user == null -> "network"
+            user == null && gql == null -> "network"
             geo.reason != null -> "geo_blocked"
             else -> "no_source"
         }
@@ -149,7 +154,8 @@ object LiveApi {
         }, login)
         LiveResult(
             info = LiveInfo(login, title, game, thumbnail, shownAvatar, userId,
-                            stream?.int("viewersCount") ?: 0, stream?.str("createdAt"), error = error),
+                            stream?.int("viewersCount") ?: 0, stream?.str("createdAt"), error = error,
+                            displayName = user?.str("displayName")),
             master = found,
             source = used,
             dvrVideoId = stream?.obj("archiveVideo")?.str("id"),

@@ -64,8 +64,11 @@ object Auth {
             val access = j?.str("access_token")
             if (access != null) {
                 // Un autre compte que celui en place le garde de côté
-                // (changement de compte) au lieu de l'oublier.
-                Accounts.adoptLogin(access, j.str("refresh_token"))
+                // (changement de compte) au lieu de l'oublier. Mené à terme
+                // même si l'écran de connexion se ferme entre-temps : le code
+                // est déjà consommé, la connexion était perdue.
+                val refresh = j.str("refresh_token")
+                withContext(NonCancellable) { Accounts.adoptLogin(access, refresh) }
                 Logger.success("AUTH", "Connecté par code", AppState.user?.login)
                 return true
             }

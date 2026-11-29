@@ -86,9 +86,9 @@ fun BoxScope.StreamVideoOverlay(session: PlaybackSession) {
             }
         }
         vertical.notice?.let { text ->
-            LaunchedEffect(text) {
+            LaunchedEffect(vertical.noticeSeq) {
                 delay(3_000)
-                vertical.notice = null
+                vertical.showNotice(null)
             }
             Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                  modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp).clip(RoundedCornerShape(16.dp))

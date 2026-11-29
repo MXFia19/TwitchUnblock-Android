@@ -87,7 +87,7 @@ fun BoxScope.CastOverlay(session: PlaybackSession) {
     if ((device == null && !CastManager.connecting) || phoneOnly) return
     Box(Modifier.matchParentSize().background(Color(0xD9000000)).clickable(enabled = false) {}) {
         Column(Modifier.align(Alignment.Center).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("📺 " + if (device != null) AppState.t("st_cast_playing").replace("{d}", device) else AppState.t("st_cast_connecting"),
+            Text("📺 " + if (device != null && !CastManager.connecting) AppState.t("st_cast_playing").replace("{d}", device) else AppState.t("st_cast_connecting"),
                  color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             if (CastManager.failed) {
                 Text(AppState.t("st_cast_failed"), color = TU.danger, fontSize = 12.sp, textAlign = TextAlign.Center,

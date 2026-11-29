@@ -107,6 +107,21 @@ class RaidWatcher(private val scope: CoroutineScope) {
                     scheduleReconnect()
                 }
             }
+
+            // Fermeture propre par Twitch (maintenance) : la reconnexion
+            // n'attendait que le chien de garde (~35 s), raid manqué.
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(1000, null)
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                scope.launch {
+                    // Fermée par l'app (arrêt, nouvel essai) : rien à refaire.
+                    if (gen != generation || webSocket !== socket) return@launch
+                    Logger.warn("RAID", "Connexion perdue", "code $code")
+                    scheduleReconnect()
+                }
+            }
         })
     }
 

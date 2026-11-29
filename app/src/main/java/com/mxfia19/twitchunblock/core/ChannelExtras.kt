@@ -273,6 +273,11 @@ object ChannelExtras {
         return ChannelSchedule(segments.sortedBy { it.start })
     }
 
+    private val WEEKDAYS = mapOf(
+        "MO" to Calendar.MONDAY, "TU" to Calendar.TUESDAY, "WE" to Calendar.WEDNESDAY,
+        "TH" to Calendar.THURSDAY, "FR" to Calendar.FRIDAY, "SA" to Calendar.SATURDAY, "SU" to Calendar.SUNDAY,
+    )
+
     private fun occurrences(e: Map<String, Prop>, exdates: List<Long>, from: Long, to: Long): List<ScheduleSegment> {
         val startProp = e["DTSTART"] ?: return emptyList()
         val start = icalDate(startProp.value, startProp.params["TZID"]) ?: return emptyList()
@@ -300,6 +305,37 @@ object ChannelExtras {
         val count = rule["COUNT"]?.toIntOrNull()
         val until = rule["UNTIL"]?.let { icalDate(it, startProp.params["TZID"]) }
         val cal = Calendar.getInstance(icalZone(startProp.params["TZID"], startProp.value))
+        // Hebdomadaire sur plusieurs jours (BYDAY=MO,WE,FR) : chaque jour de
+        // chaque semaine. Seul le jour de DTSTART revenait.
+        val monFirst = { d: Int -> (d - Calendar.MONDAY + 7) % 7 }
+        val days = if (stepDays == 7) (rule["BYDAY"] ?: "").split(',')
+            .mapNotNull { WEEKDAYS[it.trim().takeLast(2).uppercase()] }.distinct().sortedBy(monFirst)
+        else emptyList()
+        if (days.isNotEmpty()) {
+            cal.timeInMillis = start
+            val toMonday = monFirst(cal.get(Calendar.DAY_OF_WEEK))
+            // COUNT : compté depuis le début, donc sans sauter de semaines.
+            var week = if (count == null) maxOf(0L, (from - start) / (step * 86_400_000L) - 1).toInt() else 0
+            var seen = 0
+            var turns = 0
+            val out = mutableListOf<ScheduleSegment>()
+            weeks@ while (out.size < 60 && turns++ < 2000) {
+                for (d in days) {
+                    cal.timeInMillis = start
+                    cal.add(Calendar.DAY_OF_MONTH, week * step - toMonday + monFirst(d))
+                    val at = cal.timeInMillis
+                    if (at < start) continue
+                    if (count != null && seen >= count) break@weeks
+                    seen++
+                    if (at >= to) break@weeks
+                    if (until != null && at > until) break@weeks
+                    val last = duration?.let { at + it } ?: (at + 3_600_000)
+                    if (last > from && exdates.none { kotlin.math.abs(it - at) < 60_000 }) out += segment(at, true)
+                }
+                week++
+            }
+            return out
+        }
         // Droit vers la fenêtre, sans parcourir des années de répétitions.
         var k = maxOf(0L, (from - start) / (step * 86_400_000L) - 1).toInt()
         val out = mutableListOf<ScheduleSegment>()

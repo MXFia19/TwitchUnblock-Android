@@ -185,7 +185,7 @@ class HomeModel(private val scope: CoroutineScope) {
     private suspend fun withLocal(account: List<TwitchStream>): List<TwitchStream>? {
         val known = account.map { it.login.lowercase() }.toHashSet()
         val local = AppState.localFollows.filter { it !in known }
-        val extra = if (local.isEmpty()) emptyList() else BrowseApi.liveByLogins(local) ?: return null
+        val extra = if (local.isEmpty()) emptyList() else BrowseApi.liveByLogins(local, partial = true) ?: return null
         return (account + extra).distinctBy { it.login.lowercase() }.sortedByDescending { it.viewers }
     }
 

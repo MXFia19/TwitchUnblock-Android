@@ -26,6 +26,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,6 +121,14 @@ fun DownloadDialog(session: PlaybackSession, onDismiss: () -> Unit) {
     var chat by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<Downloads.Options?>(null) }
+    // Durée connue après l'ouverture (lecteur pas encore prêt) : « toute la
+    // VOD » la suit, au lieu de rester figée à la durée d'alors.
+    LaunchedEffect(length) {
+        if (mode == "all" && length > 0) {
+            to = length
+            endText = Format.clock(length.toLong())
+        }
+    }
 
     fun setRange(a: Int, b: Int, m: String) {
         from = a.coerceIn(0, maxOf(0, length - 1))

@@ -47,6 +47,15 @@ class FollowingModel(private val scope: CoroutineScope) {
             // « aucune chaîne suivie » avec les seuls suivis de l'appareil.
             val account = if (AppState.user != null) BrowseApi.followedLogins() else emptyList()
             val briefs = account?.let { BrowseApi.channelsByLogins((AppState.localFollows + it.map { l -> l.lowercase() }).distinct()) }
+            // Compte (ou suivis de l'appareil) changé pendant le chargement :
+            // la liste n'est plus la bonne, relue pour le compte d'à présent
+            // (la demande faite entre-temps avait été ignorée).
+            val now = (AppState.user?.id ?: "") + "|" + AppState.localFollows.joinToString(",")
+            if (now != who) {
+                loading = false
+                load(force = true)
+                return@launch
+            }
             if (briefs == null) {
                 // Liste d'un autre compte : pas gardée.
                 if (loadedFor?.substringBefore("|") != (AppState.user?.id ?: "")) channels = emptyList()

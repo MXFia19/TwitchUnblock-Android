@@ -219,18 +219,31 @@ object BrowseApi {
     }
 
     // ── Suivis sans compte ──
-    /** Lesquelles de ces chaînes sont en direct. null : Twitch n'a pas répondu. */
-    suspend fun liveByLogins(logins: List<String>): List<TwitchStream>? {
+    /** Lesquelles de ces chaînes sont en direct. null : Twitch n'a pas répondu.
+     *  `partial` : un paquet de 100 sans réponse est sauté au lieu de tout
+     *  vider (au-delà de 100 suivis, l'accueil et Suivies n'affichaient plus
+     *  rien) ; null seulement si aucun n'a répondu. Les notifications gardent
+     *  la liste complète ou rien. */
+    suspend fun liveByLogins(logins: List<String>, partial: Boolean = false): List<TwitchStream>? {
         if (logins.isEmpty()) return emptyList()
         val q = "query(\$l: [String!]) { users(logins: \$l) { id login displayName stream { $STREAM_FIELDS } } }"
         val out = mutableListOf<TwitchStream>()
-        for (chunk in logins.chunked(100)) {
-            val users = Gql.request(q, Gql.vars("l" to chunk))?.arr("users") ?: return null
+        var missed = 0
+        val chunks = logins.chunked(100)
+        for (chunk in chunks) {
+            val users = Gql.request(q, Gql.vars("l" to chunk))?.arr("users")
+            if (users == null) {
+                if (!partial) return null
+                missed++
+                continue
+            }
             for (u in users.objects()) {
                 val s = u.obj("stream") ?: continue
                 streamFrom(u, s)?.let { out += it }
             }
         }
+        if (missed == chunks.size) return null
+        if (missed > 0) Logger.warn("BROWSE", "Suivis de l'appareil : liste incomplète", "$missed paquet(s) sans réponse")
         return out.sortedByDescending { it.viewers }
     }
 
@@ -293,8 +306,10 @@ object BrowseApi {
             for (d in arr) {
                 val login = d.str("user_login") ?: continue
                 if (!seen.add(login)) continue
+                // id : celui de la chaîne, comme les autres sources (Helix
+                // donne aussi l'id du direct, sous « id »).
                 out += TwitchStream(
-                    id = d.str("id") ?: login, login = login, name = d.str("user_name") ?: login,
+                    id = d.str("user_id") ?: login, login = login, name = d.str("user_name") ?: login,
                     title = d.str("title") ?: "", game = d.str("game_name") ?: "", viewers = d.int("viewer_count") ?: 0,
                     thumbnail = d.str("thumbnail_url") ?: "",
                     tags = d.arr("tags")?.strings() ?: emptyList(), gameId = d.str("game_id") ?: "",

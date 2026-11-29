@@ -114,6 +114,9 @@ private fun ChatIdentityDialog(onClose: () -> Unit) {
     }
     LaunchedEffect(Unit) { loadGlobal() }
     LaunchedEffect(Unit) { loadChannel() }
+    // Session expirée (ou partie) pendant que la fenêtre est ouverte : elle
+    // se ferme, et la rangée propose de connecter la session.
+    LaunchedEffect(WebSession.active) { if (!WebSession.active) onClose() }
 
     /** Liste d'une section : chargement, échec (réessayer), vide, ou badges. */
     fun LazyListScope.section(scopeKey: String, list: List<ChatBadgeChoice>, chosen: String?, isLoading: Boolean,

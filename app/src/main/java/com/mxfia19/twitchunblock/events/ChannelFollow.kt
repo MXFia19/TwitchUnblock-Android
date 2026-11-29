@@ -73,8 +73,9 @@ class ChannelFollow(private val scope: CoroutineScope) {
                 busy = true
                 scope.launch {
                     val status = TwitchFollow.status(l)
-                    busy = false
+                    // Autre chaîne entre-temps : son « busy » n'est pas le nôtre.
                     if (l != login) return@launch
+                    busy = false
                     if (status == null) {
                         failed = true
                         return@launch
@@ -93,8 +94,8 @@ class ChannelFollow(private val scope: CoroutineScope) {
         busy = true
         scope.launch {
             val refused = TwitchFollow.set(id, follow)
-            busy = false
             if (l != login) return@launch
+            busy = false
             if (refused == null) onTwitch = follow else failed = true
         }
     }

@@ -215,6 +215,10 @@ object VodSilence {
                             sizes.add(size32(q))
                             q += 4
                         } else {
+                            // Taille donnée par trex seulement (non lu) : pas de
+                            // verdict — chaque échantillon comptait 0 octet, et la
+                            // VOD passait pour muette.
+                            if (def <= 0) return null
                             sizes.add(def)
                         }
                         if ((flags and 0x400) != 0) q += 4

@@ -50,10 +50,12 @@ sealed class PlayRequest {
  * une erreur, position des VODs gardée, minuterie. `main` : la lecture
  * principale du téléphone (notification, écran verrouillé, image dans
  * l'image) ; pas les tuiles du multi-live ni la TV. `parent` : fil principal.
- * `audioFocus` faux : tuile du multi-live (handleAudioFocus).
+ * `audioFocus` faux : tuile du multi-live (handleAudioFocus). `history` :
+ * le direct entre dans l'historique (lecture principale et TV, pas les
+ * tuiles du multi-live) ; les directs de la TV n'y entraient pas.
  */
 class PlaybackSession(private val context: Context, parent: CoroutineScope, private val main: Boolean = true,
-                      audioFocus: Boolean = true) {
+                      audioFocus: Boolean = true, private val history: Boolean = main) {
     sealed class State {
         /** `step` : source en cours d'essai (« as », « al », « eu », « twitch », « worker »). */
         data class Loading(val step: String? = null) : State()
@@ -254,7 +256,9 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         when (req) {
             is PlayRequest.Live -> {
                 val r = LiveApi.getLive(req.login) { step -> state = State.Loading(step) }
-                setChannel(r.info.login, r.info.login)
+                // Nom affiché (notification, mini-lecteur, encart TV), le
+                // login seulement sans réponse de Twitch.
+                setChannel(r.info.login, r.info.displayName?.ifEmpty { null } ?: r.info.login)
                 avatar = r.info.avatar
                 channelId = r.info.userId
                 title = r.info.title
@@ -273,8 +277,8 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                 isClip = false
                 start(r.master, startMs = -1)
                 tickJob = scope.launch { refreshStats(req.login) }
+                if (history) com.mxfia19.twitchunblock.core.History.addChannel(r.info.login, r.info.avatar)
                 if (main) {
-                    com.mxfia19.twitchunblock.core.History.addChannel(r.info.login, r.info.avatar)
                     // Drops : le flux du compte compte déjà ; sinon ses segments sont demandés à part.
                     com.mxfia19.twitchunblock.drops.DropsHeartbeat.start(r.info.login, pollSegments = r.source != "account")
                 }

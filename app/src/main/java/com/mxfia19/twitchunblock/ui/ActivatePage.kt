@@ -56,7 +56,7 @@ import kotlin.coroutines.resume
  */
 @Composable
 fun ActivateButtons(url: String) {
-    val uri = LocalUriHandler.current
+    val uri = rememberSafeUriHandler()
     var inApp by remember { mutableStateOf(false) }
     val colors = ButtonDefaults.buttonColors(containerColor = TU.primary)
     if (Auth.chooseAccount.value || AppState.user != null) {

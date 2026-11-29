@@ -1071,7 +1071,7 @@
   "s7_myproxy_bad": "Indirizzo rifiutato: host:porta, ad esempio 203.0.113.5:8080 o proxy.esempio.it:3128.",
   "s7_myproxy_pass": "Password (facoltativa)",
   "s7_myproxy_ph": "host:porta",
-  "s7_myproxy_sub": "Il tuo proxy HTTP(S) (host:porta): quando viene usato, il token, la playlist principale e le playlist del video passano da lui; i segmenti arrivano comunque direttamente. Va in cima all'ordine qui sopra. Vuoto: nessun proxy.",
+  "s7_myproxy_sub": "Il tuo proxy HTTP (host:porta): quando viene usato, il token, la playlist principale e le playlist del video passano da lui; i segmenti arrivano comunque direttamente. Va in cima all'ordine qui sopra. Vuoto: nessun proxy.",
   "s7_myproxy_user": "Nome utente (facoltativo)",
   "s7_swipe_levels": "Volume e luminosità con lo scorrimento",
   "s7_swipe_levels_sub": "In orizzontale: scorri in verticale sulla metà destra dell’immagine per il volume, sulla metà sinistra per la luminosità (quella del player, ripristinata quando lo lasci). Non in verticale, dove scorrere verso il basso riduce il player.",

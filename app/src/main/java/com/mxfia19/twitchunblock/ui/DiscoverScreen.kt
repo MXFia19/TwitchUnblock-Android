@@ -95,7 +95,8 @@ import kotlinx.coroutines.launch
 
 /** Clip du fil de Découvrir (clips des dernières 24 h des chaînes du top). */
 class FeedClip(val slug: String, val title: String, val thumbnail: String, val viewCount: Int, val durationSeconds: Int,
-               val game: String, val login: String, val channelId: String, val channelName: String, val avatar: String?)
+               val game: String, val login: String, val channelId: String, val channelName: String, val avatar: String?,
+               val gameId: String = "")
 
 /**
  * Fil de Découvrir, un seul pour l'app : l'onglet est recréé à chaque
@@ -212,7 +213,7 @@ object DiscoverFeed {
     private suspend fun clipsChunk(list: List<String>): List<FeedClip>? {
         val fields = "id login displayName profileImageURL(width: 70) clips(first: 2, criteria: { period: LAST_DAY, " +
             "sort: VIEWS_DESC }) { edges { node { slug title viewCount durationSeconds thumbnailURL(width: 480, height: 272) " +
-            "game { displayName } } } }"
+            "game { id displayName } } } }"
         val q = "query { " + list.mapIndexed { i, l -> "c$i: user(login: \"${Gql.str(l)}\") { $fields }" }.joinToString(" ") + " }"
         val d = Gql.request(q) ?: return null
         val out = mutableListOf<FeedClip>()
@@ -224,7 +225,8 @@ object DiscoverFeed {
                 val slug = n.str("slug") ?: continue
                 out += FeedClip(slug, n.str("title") ?: "", n.str("thumbnailURL") ?: "", n.int("viewCount") ?: 0,
                                 n.int("durationSeconds") ?: 0, n.obj("game")?.str("displayName") ?: "", login.lowercase(),
-                                u.str("id") ?: "", u.str("displayName") ?: login, u.str("profileImageURL"))
+                                u.str("id") ?: "", u.str("displayName") ?: login, u.str("profileImageURL"),
+                                n.obj("game")?.str("id") ?: "")
             }
         }
         return out
@@ -321,7 +323,10 @@ fun DiscoverScreen(nav: Navigator) {
     val live = feed.mode == "live"
     // Masquées écartées dès qu'elles le sont (menu ⋯ d'une page, accueil…).
     val lives = feed.lives.filter { BrowseRules.shows(it) }
-    val clips = feed.clips.filter { BrowseRules.follows(it.login) || !Hidden.hidesChannel(it.login) }
+    // Catégorie masquée : ses clips aussi (seuls les directs l'étaient).
+    val clips = feed.clips.filter {
+        BrowseRules.follows(it.login) || (!Hidden.hidesChannel(it.login) && !Hidden.hidesCategory(it.gameId))
+    }
     val count = if (live) lives.size else clips.size
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {

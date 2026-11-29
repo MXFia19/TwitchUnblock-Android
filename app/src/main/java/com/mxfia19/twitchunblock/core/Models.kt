@@ -13,9 +13,12 @@ data class TwitchStream(
     val gameId: String = "",
     val startedAt: String? = null,
 ) {
-    /** Miniature à la taille voulue (Helix renvoie {width}x{height}). */
+    /** Miniature à la taille voulue (Helix renvoie {width}x{height}). Sans
+     *  aperçu : celle que Twitch publie pour la chaîne (adresse invalide
+     *  sinon), comme la notification. */
     fun thumb(width: Int = 440, height: Int = 248): String =
-        thumbnail.replace("{width}", "$width").replace("{height}", "$height")
+        if (thumbnail.isEmpty()) "https://static-cdn.jtvnw.net/previews-ttv/live_user_${login.lowercase()}-${width}x${height}.jpg"
+        else thumbnail.replace("{width}", "$width").replace("{height}", "$height")
 }
 
 data class Category(val id: String, val name: String, val boxArt: String, val viewers: Int?) {
@@ -101,6 +104,8 @@ data class LiveInfo(
     val startedAt: String? = null,
     val lastStart: String? = null,
     val error: String? = null,
+    /** Nom affiché (« xQc ») ; le login (« xqc ») servait de nom partout. */
+    val displayName: String? = null,
 )
 
 data class LiveResult(

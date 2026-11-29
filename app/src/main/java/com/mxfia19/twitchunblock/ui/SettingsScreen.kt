@@ -79,7 +79,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(nav: Navigator) {
-    val uri = LocalUriHandler.current
+    val uri = rememberSafeUriHandler()
     // Déconnexion avec une session web connectée : son retrait est proposé.
     var askLogout by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -372,7 +372,7 @@ fun qrBitmap(text: String, size: Int): ImageBitmap {
 /** Connexion par code : le code, et le lien qui le préremplit. */
 @Composable
 fun LoginPanel(onDone: () -> Unit, showQr: Boolean) {
-    val uri = LocalUriHandler.current
+    val uri = rememberSafeUriHandler()
     var code by remember { mutableStateOf<Auth.DeviceCode?>(null) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }

@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun DropsScreen(nav: Navigator) {
     val scope = rememberCoroutineScope()
-    val uri = LocalUriHandler.current
+    val uri = rememberSafeUriHandler()
     LaunchedEffect(WebSession.token) {
         if (WebSession.token != null) {
             Drops.refresh()
@@ -290,8 +290,15 @@ fun HiddenScreen(nav: Navigator) {
 @Composable
 private fun HiddenTagsField() {
     val text = remember { mutableStateOf(Hidden.tags.joinToString(", ")) }
+    // Enregistré seulement s'il a été modifié : une synchro reçue pendant
+    // que l'écran est ouvert était écrasée en le quittant, puis repoussée.
+    val edited = remember { mutableStateOf(false) }
+    val current = Hidden.tags.joinToString(", ")
+    LaunchedEffect(current) { if (!edited.value) text.value = current }
     fun save() {
+        if (!edited.value) return
         Hidden.replaceTags(text.value.split(',', ' ', '\n'))
+        edited.value = false
         text.value = Hidden.tags.joinToString(", ")
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { save() } }
@@ -299,7 +306,7 @@ private fun HiddenTagsField() {
         Text(AppState.t("hidden_tags"), color = TU.text, fontSize = 15.sp)
         androidx.compose.material3.OutlinedTextField(
             value = text.value,
-            onValueChange = { text.value = it },
+            onValueChange = { text.value = it; edited.value = true },
             singleLine = true,
             placeholder = { Text("vtuber, asmr") },
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),

@@ -386,6 +386,8 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
                 "CLEARMSG" -> line.tags["target-msg-id"]?.let { id -> markDeleted { it.id == id } }
                 "CLEARCHAT" -> clearChat(line)
                 "USERSTATE", "GLOBALUSERSTATE" -> {
+                    // USERSTATE après un envoi : il est passé (removeRecentEcho).
+                    if (line.command == "USERSTATE") sentEchoes.removeFirstOrNull()
                     line.tags["color"]?.let { myColor = ChatColors.parse(it, AppState.user?.login ?: "") }
                     line.tags["badges"]?.let { b -> myBadges = b.split(',').filter { it.contains('/') } }
                     line.tags["display-name"]?.takeIf { it.isNotEmpty() }?.let { myName = it }
@@ -532,11 +534,26 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         )
     }
 
-    /** Retire notre dernier message, affiché d'avance comme envoyé, quand
-     *  Twitch le refuse dans la foulée. */
+    /** Envois sans réponse de Twitch, dans l'ordre : id de leur écho (null :
+     *  commande sans écho) et heure. Twitch répond à chacun dans l'ordre,
+     *  USERSTATE s'il passe, NOTICE s'il est refusé. */
+    private val sentEchoes = ArrayDeque<Pair<String?, Long>>()
+
+    /** Retire notre message, affiché d'avance comme envoyé, quand Twitch le
+     *  refuse dans la foulée : celui de l'envoi refusé (le plus ancien sans
+     *  réponse). C'était le dernier écho : deux envois rapprochés, et celui
+     *  bien parti disparaissait. */
     private fun removeRecentEcho() {
+        val now = System.currentTimeMillis()
+        while (sentEchoes.isNotEmpty() && now - sentEchoes.first().second > 20_000) sentEchoes.removeFirst()
+        if (sentEchoes.isNotEmpty()) {
+            val id = sentEchoes.removeFirst().first ?: return
+            val i = messages.indexOfFirst { it.id == id }
+            if (i >= 0) messages.removeAt(i)
+            return
+        }
         val i = messages.indexOfLast { it.id.startsWith("local-") }
-        if (i >= 0 && System.currentTimeMillis() - messages[i].time < 20_000) messages.removeAt(i)
+        if (i >= 0 && now - messages[i].time < 20_000) messages.removeAt(i)
     }
 
     // ── Synchro avec la vidéo (ChatSync) ──
@@ -722,23 +739,29 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
      *  le message auquel il répond (fil de réponse, comme sur Twitch). */
     fun send(input: String, replyTo: ChatMessage? = null): Boolean {
         val ws = socket ?: return false
-        val text = input.replace('\n', ' ').trim()
+        // « \r\n » ou « \r » (texte collé) aussi : une 2e ligne partait comme
+        // une commande IRC brute.
+        val text = input.replace(Regex("[\\r\\n]+"), " ").trim()
         if (text.isEmpty() || text.length > 500 || !canSend) return false
         // Identifiant venu des tags IRC : vérifié, un retour à la ligne y
         // ajouterait une commande IRC.
         val parent = replyTo?.id?.takeIf { id -> id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '-' } }
         val line = if (parent != null) "@reply-parent-msg-id=$parent PRIVMSG #$channel :$text" else "PRIVMSG #$channel :$text"
         if (!ws.send(line)) return false
-        val me = AppState.user ?: return true
         // Twitch ne renvoie pas nos messages : écho local (les commandes
-        // « / » autres que /me n'en ont pas).
-        if (text.startsWith("/") && !text.startsWith("/me ")) return true
+        // « / » autres que /me n'en ont pas). Noté dans l'ordre d'envoi, pour
+        // retirer le bon s'il est refusé (removeRecentEcho).
+        val echoId = if (text.startsWith("/") && !text.startsWith("/me ")) null else "local-${System.nanoTime()}"
+        sentEchoes.addLast(echoId to System.currentTimeMillis())
+        while (sentEchoes.size > 20) sentEchoes.removeFirst()
+        val me = AppState.user ?: return true
+        if (echoId == null) return true
         val action = text.startsWith("/me ")
         val body = if (action) text.removePrefix("/me ") else text
         val room = channelId
         val parentMsg = if (parent != null) replyTo else null
         add(ChatMessage(
-            id = "local-${System.nanoTime()}",
+            id = echoId,
             login = me.login,
             name = myName ?: me.displayName,
             color = myColor ?: ChatColors.parse(null, me.login),

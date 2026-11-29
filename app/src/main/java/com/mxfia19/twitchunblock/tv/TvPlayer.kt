@@ -64,7 +64,7 @@ fun TvPlayer(request: PlayRequest, onMulti: (String) -> Unit = {}, onChannel: (S
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // Pas de session média ni d'image dans l'image sur la TV.
-    val session = remember { PlaybackSession(context, scope, main = false) }
+    val session = remember { PlaybackSession(context, scope, main = false, history = true) }
     var menu by remember { mutableStateOf(false) }
     var refocus by remember { mutableStateOf(0) }
     var hint by remember { mutableStateOf(true) }

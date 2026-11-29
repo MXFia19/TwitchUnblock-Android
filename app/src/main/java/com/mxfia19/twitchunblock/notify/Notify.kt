@@ -155,14 +155,26 @@ object LiveNotifier {
         val user = AppState.user?.id ?: ""
         val knownUser = AppState.prefs.getString(KNOWN_USER, null)
         val sameUser = knownUser == null || knownUser == user
-        if (notify && sameUser && before != null && !(Ntfy.enabled && Ntfy.synced) && canNotify(context)) {
-            ensureChannel(context)
+        // ntfy en place : le Worker notifie. Mais son dernier envoi en échec,
+        // les chaînes absentes de la dernière liste qu'il a acceptée (suivies
+        // depuis) n'étaient notifiées par personne : Android s'en charge.
+        val ntfySent: Set<String>? = when {
+            !(Ntfy.enabled && Ntfy.synced) -> emptySet()
+            Ntfy.lastSyncFailed -> Ntfy.sentChannels()
+            else -> null
+        }
+        if (notify && sameUser && before != null && ntfySent != null && canNotify(context)) {
             // Chaînes coupées dans « Chaînes notifiées » : connues quand même
             // (plus bas), pour ne pas notifier un direct en cours le jour où
             // on les rallume. En parallèle : la vignette lente d'une chaîne ne
             // retarde pas les autres notifications.
-            val fresh = streams.filter { it.login.lowercase() !in before && NotifChannels.notifies(it.login) }
-            coroutineScope { for (s in fresh) launch { post(context, s) } }
+            val fresh = streams.filter {
+                it.login.lowercase() !in before && NotifChannels.notifies(it.login) && it.login.lowercase() !in ntfySent
+            }
+            if (fresh.isNotEmpty()) {
+                ensureChannel(context)
+                coroutineScope { for (s in fresh) launch { post(context, s) } }
+            }
         }
         // Seule la partie relue (compte ou appareil) est remplacée : sinon,
         // le compte injoignable une fois, tous ses directs déjà en cours
@@ -226,8 +238,8 @@ object LiveNotifier {
      *  notification part sans elle. */
     private suspend fun thumbnail(s: TwitchStream): Bitmap? = withContext(Dispatchers.IO) {
         val login = s.login.lowercase()
-        val url = if (s.thumbnail.isNotEmpty()) s.thumb(640, 360)
-                  else "https://static-cdn.jtvnw.net/previews-ttv/live_user_$login-640x360.jpg"
+        // Sans aperçu, le repli de la chaîne (TwitchStream.thumb).
+        val url = s.thumb(640, 360)
         val bitmap = try {
             val request = Request.Builder().url(url).build()
             Http.client.newBuilder().callTimeout(6, TimeUnit.SECONDS).build().newCall(request).execute().use { r ->
@@ -397,6 +409,10 @@ object Ntfy {
     private const val ACCOUNT_AT = "ntfy_account_at"
     /** Désabonnement pas encore confirmé par le Worker. */
     private const val UNSUB_PENDING = "ntfy_unsub_pending"
+    /** Dernière liste acceptée par le Worker, et dernier envoi en échec :
+     *  gardés, la vérification des directs tourne aussi en arrière-plan. */
+    private const val SENT = "ntfy_sent"
+    private const val FAILED = "ntfy_failed"
     private const val UNSUB_WORK = "ntfy-unsubscribe"
 
     var enabled by mutableStateOf(false)
@@ -408,6 +424,14 @@ object Ntfy {
         private set
     var error by mutableStateOf<String?>(null)
         private set
+
+    /** Dernier envoi au Worker refusé ou sans réponse. */
+    val lastSyncFailed: Boolean get() = AppState.prefs.getBoolean(FAILED, false)
+
+    /** Chaînes de la dernière liste acceptée par le Worker ; null si on ne la
+     *  connaît pas (envoyée par une version d'avant) : rien en double. */
+    fun sentChannels(): Set<String>? =
+        parseJsonArray(AppState.prefs.getString(SENT, null))?.strings()?.toSet()
 
     fun init() {
         val p = AppState.prefs
@@ -442,7 +466,8 @@ object Ntfy {
     fun disable() {
         enabled = false
         synced = false
-        AppState.prefs.edit().putBoolean(ENABLED, false).remove(HASH).remove(SYNCED).putBoolean(UNSUB_PENDING, true).apply()
+        AppState.prefs.edit().putBoolean(ENABLED, false).remove(HASH).remove(SYNCED).remove(SENT).remove(FAILED)
+            .putBoolean(UNSUB_PENDING, true).apply()
         val context: Context = App.instance
         val request = OneTimeWorkRequestBuilder<NtfyUnsubscribeWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -511,20 +536,28 @@ object Ntfy {
         val all = list.map { it.lowercase() }.distinct().filter { it !in muted }.take(500)
         val hash = AppState.lang.code + "|" + all.joinToString(",")
         val last = p.getLong(SYNCED, 0L)
-        if (!force && hash == p.getString(HASH, null) && System.currentTimeMillis() - last < 86_400_000L && error == null) return true
+        if (!force && hash == p.getString(HASH, null) && System.currentTimeMillis() - last < 86_400_000L && error == null && !lastSyncFailed) return true
         val code = post("/api/push/subscribe", JSONObject()
             .put("ntfy", topic).put("channels", JSONArray(all)).put("lang", AppState.lang.code)
             .put("scheme", BuildConfig.APP_SCHEME))
-        if (!enabled) return false
+        if (!enabled) {
+            // Coupé pendant l'envoi : l'abonnement a pu arriver au Worker
+            // après le désabonnement, et le Worker publiait encore. Le
+            // désabonnement repart, après celui-ci.
+            if (code == 200) disable()
+            return false
+        }
         if (code != 200) {
             error = code?.let { "HTTP $it" } ?: "network"
+            p.edit().putBoolean(FAILED, true).apply()
             Logger.warn("NTFY", "Abonnement refusé par le Worker", error)
             return false
         }
         error = null
         synced = true
         channels = all.size
-        p.edit().putString(HASH, hash).putLong(SYNCED, System.currentTimeMillis()).putInt(COUNT, all.size).apply()
+        p.edit().putString(HASH, hash).putLong(SYNCED, System.currentTimeMillis()).putInt(COUNT, all.size)
+            .putString(SENT, JSONArray(all).toString()).remove(FAILED).apply()
         return true
     }
 

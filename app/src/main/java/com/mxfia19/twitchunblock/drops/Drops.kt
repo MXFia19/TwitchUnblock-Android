@@ -81,6 +81,9 @@ object Drops {
         private set
     var loading by mutableStateOf(false)
         private set
+    /** Relectures en cours : « loading » ne retombe qu'à la fin de la
+     *  dernière (deux en parallèle, la première finie l'éteignait). */
+    private var refreshing = 0
     var loaded by mutableStateOf(false)
         private set
     var failed by mutableStateOf(false)
@@ -125,6 +128,7 @@ object Drops {
     suspend fun refresh(autoClaim: Boolean = Features.dropsAutoClaim.value) {
         val token = WebSession.token ?: return
         ensureSession(token)
+        refreshing++
         loading = true
         try {
             val json = WebGql.raw(INVENTORY, token = token).json
@@ -161,7 +165,8 @@ object Drops {
             }
             if (claimedSome) refresh(autoClaim = false)
         } finally {
-            loading = false
+            refreshing--
+            loading = refreshing > 0
         }
     }
 
@@ -360,7 +365,9 @@ object DropsHeartbeat {
                     when (poll(v)) {
                         0 -> { offlineHits = 0; refusals = 0 }
                         1 -> { variant = null; refusals++ }
-                        else -> { variant = null; offlineHits++ }
+                        2 -> { variant = null; offlineHits++ }
+                        // Sans réponse : rien de conclu, compteurs gardés.
+                        else -> {}
                     }
                 }
                 if (offlineHits >= 3) {
@@ -378,11 +385,16 @@ object DropsHeartbeat {
         }
     }
 
-    /** 0 : bon ; 1 : jeton refusé ; 2 : direct terminé. */
+    /** 0 : bon ; 1 : jeton refusé ; 2 : direct terminé ; 3 : sans réponse
+     *  (réseau, panne du CDN), qui ne remet aucun compteur à zéro. Comptée
+     *  comme bonne, elle effaçait les refus et les 404 déjà vus. */
     private suspend fun poll(variant: String): Int {
-        val r = Http.get(variant, timeout = 10) ?: return 0
+        val r = Http.get(variant, timeout = 10) ?: return 3
         if (r.code == 404) return 2
-        if (r.code != 200) return 1
+        // Jeton périmé : seulement un refus (401/403), comme sur l'iPhone ;
+        // une panne (5xx, 429) faisait redemander les jetons pour rien.
+        if (r.code == 401 || r.code == 403) return 1
+        if (r.code != 200) return 3
         val lines = r.body.split("\n")
         val fresh = ArrayList<String>()
         for (i in lines.indices) {

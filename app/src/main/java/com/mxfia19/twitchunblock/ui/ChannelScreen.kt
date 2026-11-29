@@ -113,6 +113,18 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
     /** Tirer pour actualiser en cours (direct et première page des VODs). */
     var refreshing by mutableStateOf(false)
         private set
+    /** Tiré pendant un chargement de VODs : l'actualisation part à sa fin
+     *  (elle était ignorée sans un mot). */
+    private var refreshWanted = false
+
+    /** Fin d'un chargement de VODs : l'actualisation demandée entre-temps. */
+    private fun videosDone() {
+        videosLoading = false
+        if (refreshWanted) {
+            refreshWanted = false
+            refresh()
+        }
+    }
 
     fun loadRecovered() {
         if (recovered != null || recoverLoading) return
@@ -135,7 +147,8 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
     /** Direct et première page des VODs relus (tirer pour actualiser) ; les
      *  VODs déjà là restent si Twitch ne répond pas. */
     fun refresh() {
-        if (refreshing || videosLoading) return
+        if (refreshing) return
+        if (videosLoading) { refreshWanted = true; return }
         refreshing = true
         videosLoading = true
         scope.launch {
@@ -165,7 +178,7 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
         videosLoading = true
         scope.launch {
             nextVideos()
-            videosLoading = false
+            videosDone()
         }
     }
 
@@ -212,8 +225,8 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
                 if (videosNext == null || !nextVideos()) break
                 if (videos.count(matches) > before) break
             }
-            videosLoading = false
             searchingOlder = false
+            videosDone()
         }
     }
 

@@ -302,14 +302,22 @@ class ChannelPoints(private val scope: CoroutineScope) {
         viewerId = viewer
         Logger.success("POINTS", "Présence active", "minute-watched toutes les 60 s")
         PointsTracker.begin(channelLogin)
+        var broadcast: String = bcast
+        var minutes = 0
         while (scope.isActive && gen == generation) {
-            sendMinuteWatched(spade, bcast)
+            val accepted = sendMinuteWatched(spade, broadcast)
+            minutes++
             delay(60_000)
+            // broadcast_id relu toutes les 10 min, et après une minute refusée :
+            // un direct coupé puis relancé (chat resté ouvert) en a un nouveau,
+            // et les minutes partaient avec l'ancien (ni points ni coffres).
+            if (gen == generation && (!accepted || minutes % 10 == 0)) fetchBroadcastId()?.let { broadcast = it }
         }
     }
 
-    private suspend fun sendMinuteWatched(spade: String, broadcastId: String) {
-        val uid = viewerId.toLongOrNull() ?: return
+    /** false si Twitch a refusé la minute (true : comptée, ou pas partie du tout). */
+    private suspend fun sendMinuteWatched(spade: String, broadcastId: String): Boolean {
+        val uid = viewerId.toLongOrNull() ?: return true
         val payload = JSONArray().put(JSONObject()
             .put("event", "minute-watched")
             .put("properties", JSONObject()
@@ -322,9 +330,13 @@ class ChannelPoints(private val scope: CoroutineScope) {
         val b64 = Base64.encodeToString(payload.toString().toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
         // En direct, ou par le Worker quand un bloqueur coupe l'adresse (Spade).
         val login = channelLogin
-        val sent = Spade.send(spade, b64) ?: return
-        if (sent.first in 200..299) PointsTracker.addMinute(login)
-        else Logger.debug("POINTS", "minute-watched non compté", "HTTP ${sent.first}" + if (sent.second) " · par le Worker" else "")
+        val sent = Spade.send(spade, b64) ?: return true
+        if (sent.first in 200..299) {
+            PointsTracker.addMinute(login)
+            return true
+        }
+        Logger.debug("POINTS", "minute-watched non compté", "HTTP ${sent.first}" + if (sent.second) " · par le Worker" else "")
+        return false
     }
 
     private suspend fun fetchViewerId(): String? = auth("{ currentUser { id } }")?.obj("currentUser")?.str("id")

@@ -6,6 +6,10 @@ object Links {
     private val sitePaths = setOf(
         "videos", "directory", "settings", "subscriptions", "inventory", "wallet", "drops", "search",
         "downloads", "jobs", "p", "collections", "moderator", "popout", "embed", "login", "signup", "logout", "payments",
+        // Ouvraient une fausse chaîne (« twitch.tv/turbo », « /friends »…).
+        "turbo", "friends", "store", "prime", "following", "messages", "bits", "broadcast", "dashboard",
+        "u", "team", "event", "activate", "privacy", "legal", "redeem", "inbox", "outbox", "user",
+        "products", "subs", "giftcard", "help", "creatorcamp", "partners",
     )
     private val clipPattern = Regex(
         "^(?:https?://)?(?:www\\.|m\\.)?(?:clips\\.twitch\\.tv/|twitch\\.tv/[a-z0-9_]+/clip/)([A-Za-z0-9_-]{3,100})",

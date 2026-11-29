@@ -346,5 +346,10 @@
   "Catégorie pas retirée des suivis Twitch": "Category not removed from Twitch follows",
   "Tag masqué": "Tag hidden",
   "Délai ajouté par la chaîne": "Delay added by the channel",
-  "Relais Bulgarie refusé par le réseau (filtre DNS ?)": "Bulgaria relay refused by the network (DNS filter?)"
+  "Relais Bulgarie refusé par le réseau (filtre DNS ?)": "Bulgaria relay refused by the network (DNS filter?)",
+  "Twitch a refusé la lecture de la chaîne": "Twitch refused to play the channel",
+  "Suivis de l'appareil : liste incomplète": "Device follows: incomplete list",
+  "paquet(s) sans réponse": "batch(es) without an answer",
+  "Connexion à l'appareil perdue": "Connection to the device lost",
+  "code :": "code:"
 }

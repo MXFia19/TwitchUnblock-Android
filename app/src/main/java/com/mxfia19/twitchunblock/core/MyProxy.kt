@@ -46,15 +46,17 @@ object MyProxy {
 
     /**
      * (hôte, port) d'une adresse « hôte:port » : un nom de domaine, une IPv4
-     * ou une IPv6 entre crochets, et un port de 1 à 65535 ; « http:// » ou
-     * « https:// » devant sont tolérés. null si elle ne va pas.
+     * ou une IPv6 entre crochets, et un port de 1 à 65535 ; « http:// » devant
+     * est toléré. « https:// » est refusé, comme sur l'iPhone : la connexion
+     * au proxy se fait en HTTP (un vrai proxy HTTPS échouait sans un mot, et
+     * des identifiants passaient en clair alors qu'on croyait chiffrer).
+     * null si elle ne va pas.
      */
     fun parse(raw: String): Pair<String, Int>? {
         var v = raw.trim()
         if (v.isEmpty() || v.length > 200) return null
-        for (scheme in listOf("http://", "https://")) {
-            if (v.startsWith(scheme, ignoreCase = true)) v = v.substring(scheme.length)
-        }
+        if (v.startsWith("https://", ignoreCase = true)) return null
+        if (v.startsWith("http://", ignoreCase = true)) v = v.substring("http://".length)
         v = v.trimEnd('/')
         val host: String
         val port: String

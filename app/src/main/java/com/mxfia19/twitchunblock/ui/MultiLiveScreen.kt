@@ -356,7 +356,7 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
         val account = if (AppState.user != null) {
             try { BrowseApi.followedStreams() } catch (e: AuthExpiredException) { null }
         } else null
-        val local = BrowseApi.liveByLogins(AppState.localFollows.toList()) ?: emptyList()
+        val local = BrowseApi.liveByLogins(AppState.localFollows.toList(), partial = true) ?: emptyList()
         suggestions = ((account ?: emptyList()) + local).distinctBy { it.login }.sortedByDescending { it.viewers }
     }
 
@@ -563,11 +563,15 @@ fun MultiLiveScreen(model: MultiLiveModel, initial: String?, nav: Navigator) {
         onDispose { chat?.stop() }
     }
     val vodChat = if (audioTile != null && audioTile.isVod) rememberVodChat(audioTile.session, AppState.showChat) else null
-    // Ouvrir une vidéo dans le lecteur : une VOD reprend là où en était sa tuile.
+    // Ouvrir une vidéo dans le lecteur : une VOD reprend là où en était sa
+    // tuile ; tuile pas encore partie (rien de chargé), au départ demandé
+    // (lien avec ?t=, sinon la position gardée) au lieu de 0.
     val open: (MultiLiveModel.Tile) -> Unit = { t ->
         val vod = t.entry.vodId
+        val start = if (t.session.player.mediaItemCount > 0) t.session.player.currentPosition.coerceAtLeast(0L)
+                    else t.entry.startMs
         nav.play(if (vod != null) PlayRequest.Vod(vod, t.session.title, t.session.channelLogin ?: t.entry.login.ifEmpty { null },
-                                                  startMs = t.session.player.currentPosition.coerceAtLeast(0L))
+                                                  startMs = start)
                  else PlayRequest.Live(t.entry.login))
     }
 
