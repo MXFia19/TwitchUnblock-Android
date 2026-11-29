@@ -407,6 +407,10 @@ class ChannelPoints(private val scope: CoroutineScope) {
     companion object {
         private const val CLAIM_HASH = "46aaeebe02c99afdf4fc97c7c0cba964124bf6b0af229395f1f6d1feed05b3d0"
 
-        fun format(n: Int): String = String.format(java.util.Locale.FRANCE, "%,d", n).replace(' ', ' ').replace(' ', ' ')
+        /** Groupé comme dans la langue de l'app (« 1 234 », « 1,234 ») ; il
+         *  l'était toujours à la française. Espaces insécables rendus simples. */
+        fun format(n: Int): String =
+            java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag(AppState.lang.code)).format(n)
+                .replace('\u202F', ' ').replace('\u00A0', ' ')
     }
 }

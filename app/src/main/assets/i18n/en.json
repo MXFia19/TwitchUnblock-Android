@@ -57,7 +57,7 @@
   "ap_icon_failed": "Android refused to change the icon: {e}",
   "ap_icon_sub": "Your launcher may take a few seconds to show the new icon. If the app disappears from your home screen, add it back from the app list.",
   "ap_switch_account_sub": "This account stays until the other one is connected: on twitch.tv/activate, sign in with the other account (in a private tab if your browser is already signed in). This one is kept below so you can switch back.",
-  "ap_sync_settings_sub": "Chat, top streams language, hidden channels and categories, and the live events settings: the same on the website, the iPhone app and your devices signed in to this account. Language, quality, notifications and appearance stay specific to each device.",
+  "ap_sync_settings_sub": "Chat (time, deleted messages, bots, commands, words, hidden and favorite emotes), top streams language, VOD speed, pinned channels, hidden channels, categories and tags, home customization and the live events settings: the same on the website, the iPhone app and your devices signed in to this account. Language, quality, notifications and appearance stay specific to each device.",
   "app_icon": "App icon",
   "app_icon_blocked": "The tool that installed the app (LiveContainer, GBox…) doesn't allow changing its icon.",
   "app_icon_failed": "iOS refused to change the icon: {e}",
@@ -1414,5 +1414,9 @@
   "web_only": "Web session only",
   "web_reconnect": "Restore the session",
   "web_version": "Web version",
-  "web_wrong_account": "This account (@{w}) isn't the app's account (@{a}). Sign in with @{a}."
+  "web_wrong_account": "This account (@{w}) isn't the app's account (@{a}). Sign in with @{a}.",
+  "an_follow_hide_hint": "You can bring it back in Settings → Chat → Chat · banners.",
+  "an_hidden_sub": "They no longer show up in Top or in categories. The search's Channels tab still finds them, and what you follow is never hidden.",
+  "an_link_other_device": "Open this link on another device: scan the QR code, or go to",
+  "file_write_failed": "Couldn't write the file."
 }

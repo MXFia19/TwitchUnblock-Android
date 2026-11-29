@@ -55,7 +55,14 @@ object ChatPrefs {
 /** Heure devant les messages, en 12 h ou 24 h (ChatPrefs.timeFormat). */
 object ChatClock {
     private val h24 = SimpleDateFormat("HH:mm", Locale.US)
-    private val h12 = SimpleDateFormat("h:mm a", Locale.US)
+    /** 12 h avec le matin et l'après-midi de la langue de l'app (toujours
+     *  « AM/PM » en anglais avant) ; refait si la langue change. */
+    private var h12For: Pair<String, SimpleDateFormat>? = null
+    private val h12: SimpleDateFormat get() {
+        val code = AppState.lang.code
+        h12For?.let { if (it.first == code) return it.second }
+        return SimpleDateFormat("h:mm a", Locale.forLanguageTag(code)).also { h12For = code to it }
+    }
     /** Réglage de l'appareil, relu à chaque fois : changé pendant que l'app
      *  tournait, il n'était pas suivi (lu une seule fois au lancement). */
     private val device12h: Boolean get() = !android.text.format.DateFormat.is24HourFormat(App.instance)

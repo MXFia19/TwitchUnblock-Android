@@ -211,7 +211,7 @@ fun BackupRows() {
         scope.launch {
             try {
                 val text = Backup.export(Backup.accountFollows())
-                message = AppState.t(if (Backup.writeTo(context, target, text)) "export_done" else "err_network")
+                message = AppState.t(if (Backup.writeTo(context, target, text)) "export_done" else "file_write_failed")
             } finally {
                 exporting = false
             }

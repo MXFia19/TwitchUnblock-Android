@@ -252,11 +252,8 @@ class LiveWidgetFactory(private val context: Context) : RemoteViewsService.Remot
         val pinned = if (Pins.isPinned(it.login)) "📌 " else ""
         views.setTextViewText(R.id.row_name, pinned + it.name)
         views.setTextViewText(R.id.row_title, it.title)
-        val start = Format.parseDate(it.startedAt)
-        val uptime = start?.let { s ->
-            val sec = maxOf(0L, (System.currentTimeMillis() - s) / 1000)
-            if (sec >= 3600) "${sec / 3600}h ${(sec % 3600) / 60}min" else "${sec / 60}min"
-        }
+        // Durée du direct comme dans l'app (« 2h 05min » en dur, pas traduit).
+        val uptime = Format.uptime(it.startedAt)
         views.setTextViewText(R.id.row_meta, listOfNotNull(it.game.takeIf { g -> g.isNotEmpty() },
                                                            "● " + Format.viewers(it.viewers), uptime).joinToString(" · "))
         val thumb = thumbs[it.login]

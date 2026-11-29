@@ -57,7 +57,7 @@
   "ap_icon_failed": "Android 拒絕變更圖示：{e}",
   "ap_icon_sub": "啟動器可能需要幾秒鐘才會顯示新圖示。如果 App 從主畫面消失，請從 App 清單重新加入。",
   "ap_switch_account_sub": "在另一個帳號連線前，此帳號會保持登入：請在 twitch.tv/activate 用另一個帳號登入（如果瀏覽器已登入，請用私密分頁）。目前的帳號會保留在下方，方便切換回來。",
-  "ap_sync_settings_sub": "聊天室、熱門直播語言、隱藏的頻道與分類，以及直播活動設定：在網站、iPhone App 和登入此帳號的裝置上都相同。語言、畫質、通知和外觀仍依各裝置而定。",
+  "ap_sync_settings_sub": "聊天室（時間、已刪除的訊息、機器人、指令、字詞、隱藏與收藏的表情）、熱門直播語言、VOD 速度、釘選的頻道、隱藏的頻道、分類與標籤、首頁自訂，以及直播活動設定：在網站、iPhone App 和登入此帳號的裝置上都相同。語言、畫質、通知和外觀仍依各裝置分開保存。",
   "app_icon": "App 圖示",
   "app_icon_blocked": "安裝此 App 的工具（LiveContainer、GBox⋯）不允許變更圖示。",
   "app_icon_failed": "iOS 拒絕變更圖示：{e}",
@@ -1413,5 +1413,9 @@
   "web_only": "僅網頁工作階段",
   "web_reconnect": "恢復工作階段",
   "web_version": "網頁版",
-  "web_wrong_account": "這個帳號（@{w}）不是 App 使用的帳號（@{a}）。請以 @{a} 登入。"
+  "web_wrong_account": "這個帳號（@{w}）不是 App 使用的帳號（@{a}）。請以 @{a} 登入。",
+  "an_follow_hide_hint": "可以從設定 → 聊天室 → 聊天室 · 橫幅把它找回來。",
+  "an_hidden_sub": "它們不會再出現在熱門或分類中。搜尋的「頻道」分頁仍找得到，而你追隨的內容永遠不會被隱藏。",
+  "an_link_other_device": "請在其他裝置上開啟這個連結：掃描 QR 碼，或前往",
+  "file_write_failed": "無法寫入檔案。"
 }

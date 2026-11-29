@@ -192,7 +192,7 @@ fun FollowChip(follow: ChannelFollow) {
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text(AppState.t("unfollow_confirm").replace("{c}", follow.login)) },
-            text = { Text(AppState.t("follow_hide_hint"), color = TU.muted, fontSize = 13.sp) },
+            text = { Text(AppState.t("an_follow_hide_hint"), color = TU.muted, fontSize = 13.sp) },
             // Action explicite, jamais une bascule : un statut relu entre-temps
             // ne peut pas la changer en abonnement.
             confirmButton = {

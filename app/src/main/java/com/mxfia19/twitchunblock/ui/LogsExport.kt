@@ -97,7 +97,7 @@ fun LogsExportMenu() {
         val body = pendingText.ifEmpty { LogExport.text() }
         scope.launch {
             val ok = LogExport.write(context, target, body)
-            Toast.makeText(context, AppState.t(if (ok) "export_done" else "err_network"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, AppState.t(if (ok) "export_done" else "file_write_failed"), Toast.LENGTH_SHORT).show()
         }
     }
     Box {

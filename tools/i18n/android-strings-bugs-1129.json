@@ -16,5 +16,41 @@
     "it": "Orario illeggibile: scrivi per esempio 1:02:03, 1h02m03s o 45m.",
     "ja": "時刻を読み取れません。例：1:02:03、1h02m03s、45m のように入力してください。",
     "zh-Hant": "無法辨識的時間：請輸入例如 1:02:03、1h02m03s 或 45m。"
+  },
+  "an_follow_hide_hint": {
+    "fr": "Il se réactive dans Paramètres → Chat → Chat · bandeaux.",
+    "en": "You can bring it back in Settings → Chat → Chat · banners.",
+    "es": "Puedes volver a mostrarlo en Ajustes → Chat → Chat · avisos.",
+    "ru": "Вернуть её можно в разделе Настройки → Чат → Чат · баннеры.",
+    "it": "Puoi ripristinarlo in Impostazioni → Chat → Chat · banner.",
+    "ja": "「設定」→「チャット」→「チャット · バナー」で再表示できます。",
+    "zh-Hant": "可以從設定 → 聊天室 → 聊天室 · 橫幅把它找回來。"
+  },
+  "an_hidden_sub": {
+    "fr": "Elles n'apparaissent plus dans le top ni dans les catégories. L'onglet Chaînes de la recherche les trouve toujours, et ce que tu suis n'est jamais masqué.",
+    "en": "They no longer show up in Top or in categories. The search's Channels tab still finds them, and what you follow is never hidden.",
+    "es": "Ya no aparecen en el top ni en las categorías. La pestaña Canales de la búsqueda los sigue encontrando, y lo que sigues nunca se oculta.",
+    "ru": "Они больше не показываются в топе и в категориях. Вкладка «Каналы» в поиске по-прежнему их находит, а то, что вы отслеживаете, никогда не скрывается.",
+    "it": "Non compaiono più nelle dirette più seguite o nelle categorie. La scheda Canali della ricerca continua a trovarli e i canali che segui non vengono mai nascosti.",
+    "ja": "人気やカテゴリの一覧には表示されなくなります。検索の「チャンネル」タブでは引き続き見つかります。フォロー中のチャンネルが非表示になることはありません。",
+    "zh-Hant": "它們不會再出現在熱門或分類中。搜尋的「頻道」分頁仍找得到，而你追隨的內容永遠不會被隱藏。"
+  },
+  "an_link_other_device": {
+    "fr": "Ouvre ce lien sur un autre appareil : scanne le QR code, ou va sur",
+    "en": "Open this link on another device: scan the QR code, or go to",
+    "es": "Abre este enlace en otro dispositivo: escanea el código QR o ve a",
+    "ru": "Откройте ссылку на другом устройстве: отсканируйте QR-код или перейдите по адресу",
+    "it": "Apri questo link su un altro dispositivo: scansiona il codice QR o vai su",
+    "ja": "このリンクは別の端末で開いてください。QR コードをスキャンするか、次の URL にアクセスしてください：",
+    "zh-Hant": "請在其他裝置上開啟這個連結：掃描 QR 碼，或前往"
+  },
+  "file_write_failed": {
+    "fr": "Impossible d'écrire le fichier.",
+    "en": "Couldn't write the file.",
+    "es": "No se pudo escribir el archivo.",
+    "ru": "Не удалось записать файл.",
+    "it": "Impossibile scrivere il file.",
+    "ja": "ファイルを書き込めませんでした。",
+    "zh-Hant": "無法寫入檔案。"
   }
 }

@@ -93,7 +93,7 @@ private fun LinkDialog(link: String, onClose: () -> Unit) {
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (qr != null) Image(qr, contentDescription = null, modifier = Modifier.size(180.dp))
-                Text(AppState.t("tv_login_steps"), fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+                Text(AppState.t("an_link_other_device"), fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
                 Text(link, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         },

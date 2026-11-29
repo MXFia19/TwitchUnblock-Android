@@ -57,7 +57,7 @@
   "ap_icon_failed": "Android ha rifiutato di cambiare l'icona: {e}",
   "ap_icon_sub": "Il launcher può metterci qualche secondo a mostrare la nuova icona. Se l'app sparisce dalla schermata Home, aggiungila di nuovo dall'elenco delle app.",
   "ap_switch_account_sub": "Questo account resta finché l'altro non è collegato: su twitch.tv/activate accedi con l'altro account (in una scheda privata se il browser ha già fatto l'accesso). Quello attuale resta qui sotto per tornarci.",
-  "ap_sync_settings_sub": "Chat, lingua della top, canali e categorie nascosti e impostazioni degli eventi della diretta: gli stessi sul sito, nell'app per iPhone e sui tuoi dispositivi collegati a questo account. Lingua, qualità, notifiche e aspetto restano propri di ogni dispositivo.",
+  "ap_sync_settings_sub": "Chat (orario, messaggi eliminati, bot, comandi, parole, emote nascoste e preferite), lingua della top, velocità delle VOD, canali fissati, canali, categorie e tag nascosti, personalizzazione della home e impostazioni degli eventi della diretta: gli stessi sul sito, nell'app per iPhone e sui tuoi dispositivi collegati a questo account. Lingua, qualità, notifiche e aspetto restano propri di ogni dispositivo.",
   "app_icon": "Icona dell’app",
   "app_icon_blocked": "Lo strumento che ha installato l’app (LiveContainer, GBox…) non permette di cambiarne l’icona.",
   "app_icon_failed": "iOS ha rifiutato il cambio dell’icona: {e}",
@@ -1414,5 +1414,9 @@
   "web_only": "Solo sessione web",
   "web_reconnect": "Ripristina la sessione",
   "web_version": "Versione web",
-  "web_wrong_account": "Questo account (@{w}) non è quello dell’app (@{a}). Accedi con @{a}."
+  "web_wrong_account": "Questo account (@{w}) non è quello dell’app (@{a}). Accedi con @{a}.",
+  "an_follow_hide_hint": "Puoi ripristinarlo in Impostazioni → Chat → Chat · banner.",
+  "an_hidden_sub": "Non compaiono più nelle dirette più seguite o nelle categorie. La scheda Canali della ricerca continua a trovarli e i canali che segui non vengono mai nascosti.",
+  "an_link_other_device": "Apri questo link su un altro dispositivo: scansiona il codice QR o vai su",
+  "file_write_failed": "Impossibile scrivere il file."
 }

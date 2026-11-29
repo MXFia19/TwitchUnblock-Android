@@ -57,7 +57,7 @@
   "ap_icon_failed": "Android a refusé de changer l'icône : {e}",
   "ap_icon_sub": "Ton lanceur peut mettre quelques secondes à afficher la nouvelle icône. Si l'app disparaît de l'écran d'accueil, remets-la depuis la liste des apps.",
   "ap_switch_account_sub": "Ce compte reste en place tant que l'autre n'est pas connecté : sur twitch.tv/activate, connecte-toi avec l'autre compte (dans un onglet privé si ton navigateur est déjà connecté). Celui-ci est gardé plus bas pour y revenir.",
-  "ap_sync_settings_sub": "Chat, langue du top, chaînes et catégories masquées, et réglages des événements du direct : les mêmes sur le site, l'app iPhone et tes appareils connectés à ce compte. La langue, la qualité, les notifications et l'apparence restent propres à chaque appareil.",
+  "ap_sync_settings_sub": "Chat (heure, messages supprimés, bots, commandes, mots, emotes masquées et favorites), langue du top, vitesse des VODs, chaînes épinglées, chaînes, catégories et tags masqués, personnalisation de l'accueil et réglages des événements du direct : les mêmes sur le site, l'app iPhone et tes appareils connectés à ce compte. La langue, la qualité, les notifications et l'apparence restent propres à chaque appareil.",
   "app_icon": "Icône de l'app",
   "app_icon_blocked": "L'outil qui a installé l'app (LiveContainer, GBox…) ne permet pas de changer son icône.",
   "app_icon_failed": "iOS a refusé de changer l'icône : {e}",
@@ -1414,5 +1414,9 @@
   "web_only": "Session web seulement",
   "web_reconnect": "Rétablir la session",
   "web_version": "Version web",
-  "web_wrong_account": "Ce compte (@{w}) n'est pas celui de l'app (@{a}). Connecte-toi avec @{a}."
+  "web_wrong_account": "Ce compte (@{w}) n'est pas celui de l'app (@{a}). Connecte-toi avec @{a}.",
+  "an_follow_hide_hint": "Il se réactive dans Paramètres → Chat → Chat · bandeaux.",
+  "an_hidden_sub": "Elles n'apparaissent plus dans le top ni dans les catégories. L'onglet Chaînes de la recherche les trouve toujours, et ce que tu suis n'est jamais masqué.",
+  "an_link_other_device": "Ouvre ce lien sur un autre appareil : scanne le QR code, ou va sur",
+  "file_write_failed": "Impossible d'écrire le fichier."
 }
