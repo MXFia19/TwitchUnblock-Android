@@ -225,6 +225,12 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     « 2× ▶▶ » en haut de l'image pendant l'appui ; un doigt qui bouge avant (glissé vers le bas, volume) l'annule.
   - *Onglets du chat du multi-live* (fb_mwwd2snq) : dès deux vidéos, un onglet par vidéo au-dessus du chat (🔊 sur
     celle qui a le son) ; toucher un onglet montre son chat sans changer le son, toucher une tuile y ramène le chat.
+  - *VODs en 1440p sans compte* : Twitch garde l'original (Enhanced Broadcasting, souvent en HEVC) mais le jeton
+    sans compte s'arrête à 1080p (`maximum_resolution` FULL_HD), parfois 720p. L'original est repris sur le CDN,
+    dossier « chunked » sous le même nom de playlist que les autres qualités (mêmes passages coupés), et devient
+    « 1440p (Source) », sa hauteur et son codec lus dans le segment d'initialisation (VodApi.cdnOriginal). En HEVC
+    ou en AV1 sans décodeur matériel (HigherQualities.codecs), il est écarté, aussi par le CDN et le Worker.
+    « Auto » reste la liste d'usher. Une VOD en 1080p ne change pas.
 
 </details>
 

@@ -71,6 +71,40 @@ object Http {
         return send(b.head().build(), timeout)?.code
     }
 
+    /** Les `max` premiers octets d'une réponse 200, le reste n'étant pas
+     *  téléchargé (tête d'une playlist de VOD, segment d'initialisation) ;
+     *  null sans réponse ou avec un autre code. */
+    suspend fun headBytes(url: String, headers: Map<String, String> = emptyMap(), max: Int = 16_384,
+                          timeout: Long = 8): ByteArray? {
+        val b = builder(url, headers) ?: return null
+        val c = client.newBuilder().callTimeout(timeout, TimeUnit.SECONDS).build()
+        return suspendCancellableCoroutine { cont ->
+            val call = c.newCall(b.build())
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) cont.resume(null)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val bytes = try {
+                        response.use { r ->
+                            val source = r.body?.source()
+                            if (r.code != 200 || source == null) null
+                            else {
+                                source.request(max.toLong())   // jusqu'à max octets, ou la fin
+                                source.buffer.readByteArray(minOf(max.toLong(), source.buffer.size))
+                            }
+                        }
+                    } catch (e: IOException) {
+                        null
+                    }
+                    if (cont.isActive) cont.resume(bytes)
+                }
+            })
+        }
+    }
+
     suspend fun postJson(url: String, json: String, headers: Map<String, String> = emptyMap(),
                          timeout: Long = 15, via: OkHttpClient? = null): HttpResult? {
         val b = builder(url, headers) ?: return null
