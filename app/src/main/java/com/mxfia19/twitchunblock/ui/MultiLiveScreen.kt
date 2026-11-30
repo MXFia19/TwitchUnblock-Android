@@ -554,15 +554,21 @@ fun MultiLiveScreen(model: MultiLiveModel, initial: String?, nav: Navigator) {
         }
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
-    // Chat de la vidéo qui a le son : celui du direct, ou rejoué pour une VOD.
+    // Chat de la vidéo qui a le son, ou de l'onglet choisi (ChatTabs) : celui
+    // du direct, ou rejoué pour une VOD. Toucher une tuile (autre son) y
+    // ramène le chat.
+    var chatPick by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(model.audio) { chatPick = null }
     val audioTile = model.tiles.getOrNull(model.audio)
-    val audioLogin = audioTile?.takeIf { !it.isVod }?.login
-    val chat = remember(audioLogin) { audioLogin?.let { ChatClient(it, scope) } }
+    val chatTile = chatPick?.let { k -> model.tiles.firstOrNull { it.key == k } } ?: audioTile
+    val chatLogin = chatTile?.takeIf { !it.isVod }?.login
+    val chat = remember(chatLogin) { chatLogin?.let { ChatClient(it, scope) } }
     DisposableEffect(chat) {
-        chat?.start(model.tiles.getOrNull(model.audio)?.session?.channelId)
+        chat?.start(chatTile?.session?.channelId)
         onDispose { chat?.stop() }
     }
-    val vodChat = if (audioTile != null && audioTile.isVod) rememberVodChat(audioTile.session, AppState.showChat) else null
+    val vodChat = if (chatTile != null && chatTile.isVod) rememberVodChat(chatTile.session, AppState.showChat) else null
+    val pickChat: (String) -> Unit = { k -> chatPick = if (k == audioTile?.key) null else k }
     // Ouvrir une vidéo dans le lecteur : une VOD reprend là où en était sa
     // tuile ; tuile pas encore partie (rien de chargé), au départ demandé
     // (lien avec ?t=, sinon la position gardée) au lieu de 0.
@@ -592,11 +598,12 @@ fun MultiLiveScreen(model: MultiLiveModel, initial: String?, nav: Navigator) {
                 }
             }
             if (hasChat && MultiPrefs.chat.value) {
-                Box(Modifier.width(chatWidth).fillMaxHeight().background(TU.bg)) {
+                Column(Modifier.width(chatWidth).fillMaxHeight().background(TU.bg)) {
+                    ChatTabs(model, chatTile?.key, pickChat)
                     if (chat != null) {
-                        ChatPanel(chat, Modifier.fillMaxSize().navigationBarsPadding().imePadding()) { nav.push(Screen.Login) }
+                        ChatPanel(chat, Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().imePadding()) { nav.push(Screen.Login) }
                     } else if (vodChat != null) {
-                        VodChatList(vodChat, Modifier.fillMaxSize())
+                        VodChatList(vodChat, Modifier.weight(1f).fillMaxWidth())
                     }
                 }
             }
@@ -610,10 +617,35 @@ fun MultiLiveScreen(model: MultiLiveModel, initial: String?, nav: Navigator) {
                   modifier = Modifier.fillMaxWidth().aspectRatio(if (model.tiles.size >= 2) 16f / 18f else 16f / 9f),
                   onOpen = open)
         AddRow(model)
+        if (AppState.showChat && (chat != null || vodChat != null)) ChatTabs(model, chatTile?.key, pickChat)
         if (chat != null && AppState.showChat) {
             ChatPanel(chat, Modifier.weight(1f).navigationBarsPadding().imePadding()) { nav.push(Screen.Login) }
         } else if (vodChat != null) {
             VodChatList(vodChat, Modifier.weight(1f).navigationBarsPadding())
+        }
+    }
+}
+
+/** Onglets du chat, dès deux vidéos : une par onglet, celle qui a le son
+ *  marquée 🔊. Toucher un onglet montre son chat sans changer le son (comme
+ *  l'iPhone et le site) ; toucher une tuile y ramène le chat. */
+@Composable
+private fun ChatTabs(model: MultiLiveModel, shown: String?, onPick: (String) -> Unit) {
+    if (model.tiles.size < 2) return
+    val audioKey = model.tiles.getOrNull(model.audio)?.key
+    LazyRow(Modifier.fillMaxWidth().background(TU.bg).padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(model.tiles, key = { it.key }) { t ->
+            val on = t.key == shown
+            val mark = when {
+                t.key == audioKey -> "🔊 "
+                t.isVod -> "▶ "
+                else -> ""
+            }
+            Text(mark + t.name.ifEmpty { t.login }, color = if (on) Color.White else TU.muted, fontSize = 13.sp,
+                 fontWeight = FontWeight.SemiBold, maxLines = 1,
+                 modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) TU.primary else TU.surface)
+                     .clickable { onPick(t.key) }.padding(horizontal = 10.dp, vertical = 5.dp))
         }
     }
 }

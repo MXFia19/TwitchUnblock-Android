@@ -218,6 +218,13 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   jusqu'à l'heure dite au lieu de 10 min. Passé 95 %, le principal répond à la lecture comme au quota atteint
   (« 1027 ») : Workers.kt passe déjà au secours jusqu'à minuit UTC. Au passage, le comptage ne demande plus à
   chaque signal si le Worker compte Android (GET /api/ping) : une fois par adresse, comme l'Apple TV.
+- **Suggestions du 30 novembre 2026** (comme l'iPhone et le site) :
+  - *Appui long sur l'image* (fb_mx2aancv) : 2× tant que le doigt reste posé (0,45 s sans bouger, pas sur un
+    bouton), puis la vitesse d'avant ; la vitesse retenue des VODs ne change pas (PlayerSpeed.beginBoost). VOD,
+    clip, ou direct reculé (rattrapé en 2× jusqu'au bord) ; pas en pause ni au bord d'un enregistrement en cours.
+    « 2× ▶▶ » en haut de l'image pendant l'appui ; un doigt qui bouge avant (glissé vers le bas, volume) l'annule.
+  - *Onglets du chat du multi-live* (fb_mwwd2snq) : dès deux vidéos, un onglet par vidéo au-dessus du chat (🔊 sur
+    celle qui a le son) ; toucher un onglet montre son chat sans changer le son, toucher une tuile y ramène le chat.
 
 </details>
 

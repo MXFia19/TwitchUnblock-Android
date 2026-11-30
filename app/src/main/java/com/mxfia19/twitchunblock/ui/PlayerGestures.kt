@@ -11,6 +11,8 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.media.AudioManager
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
@@ -83,6 +85,34 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val doubleTapMs = ViewConfiguration.getDoubleTapTimeout().toLong()
+
+    // ── Appui long : 2× tant que le doigt reste posé (PlayerSpeed.beginBoost) ──
+    /** Appui accepté : la suite du geste est retirée aux commandes. */
+    private var boosting = false
+    /** Lancé 0,45 s après le toucher, si le doigt n'a pas bougé entre-temps. */
+    private val boostStart = Runnable {
+        val p = source ?: return@Runnable
+        if (swallow || downOnControl || zoom > 1f || session?.state !is PlaybackSession.State.Ready) return@Runnable
+        if (!PlayerSpeed.beginBoost(p)) return@Runnable
+        boosting = true
+        swallow = true
+        tapAt = 0L
+        streak = false
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        // Le toucher en cours chez les commandes (ou la vue) est annulé :
+        // pas de commandes basculées au relâchement.
+        val ev = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, downX, downY, 0)
+        cancelChildren(ev)
+        ev.recycle()
+    }
+
+    /** Fin de l'appui long (doigt levé, geste annulé, second doigt). */
+    private fun stopBoost() {
+        removeCallbacks(boostStart)
+        if (!boosting) return
+        boosting = false
+        source?.let { PlayerSpeed.endBoost(it) }
+    }
 
     /** Lecteur de la session, donné à la vue sans la vitesse (NoSpeedPlayer). */
     private var source: Player? = null
@@ -197,6 +227,8 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
                 lastY = ev.y
                 downTime = ev.eventTime
                 downOnControl = onControl(ev.x, ev.y)
+                stopBoost()
+                if (!downOnControl) postDelayed(boostStart, 450)
                 val side = if (ev.x < width / 2f) -1 else 1
                 // Les touchers d'une série s'enchaînent un peu plus lentement
                 // qu'un double-tap.
@@ -224,6 +256,7 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
                 }
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
+                stopBoost()
                 // Deux doigts : un zoom ; les commandes ne voient plus ce geste.
                 if (!swallow) cancelChildren(ev)
                 swallow = true
@@ -232,6 +265,10 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
                 streak = false
             }
             MotionEvent.ACTION_MOVE -> {
+                // Appui long en cours : le doigt peut bouger un peu, rien ne
+                // se règle. Avant, un doigt qui bouge annule l'appui.
+                if (boosting) return true
+                if (abs(ev.x - downX) > touchSlop || abs(ev.y - downY) > touchSlop) removeCallbacks(boostStart)
                 // Série 6 : glissé franc vers le bas (portrait, image entière) : réduire.
                 val dy = ev.y - downY
                 // Série 7 : glissé vertical franc en paysage (image entière, loin
@@ -266,6 +303,13 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
                 lastY = ev.y
             }
             MotionEvent.ACTION_UP -> {
+                removeCallbacks(boostStart)
+                if (boosting) {
+                    stopBoost()
+                    swallow = false
+                    tapAt = 0L
+                    return true
+                }
                 if (swipeVolume != null) {
                     swipeVolume = null
                     swallow = false
@@ -302,6 +346,7 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
+                stopBoost()
                 pulling = false
                 swipeVolume = null
                 val was = swallow
@@ -484,6 +529,12 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
         super.onLayout(changed, left, top, right, bottom)
         // Autre format d'image (cadre changé) : décalage borné de nouveau.
         if (zoom > 1f) applyZoom()
+    }
+
+    /** Lecteur retiré pendant un appui long : la vitesse d'avant revient. */
+    override fun onDetachedFromWindow() {
+        stopBoost()
+        super.onDetachedFromWindow()
     }
 }
 

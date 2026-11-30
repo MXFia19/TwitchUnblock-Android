@@ -39,6 +39,10 @@ object PlayerSpeed {
     var catchingUp by mutableStateOf(false)
         private set
 
+    /** Appui long sur l'image en cours : 2× le temps de l'appui (beginBoost). */
+    var boosting by mutableStateOf(false)
+        private set
+
     private var clipSpeed = 1f
     /** Bord d'un enregistrement en cours rattrapé : 1× jusqu'à ce que la lecture s'en éloigne. */
     private var edgeHeld = false
@@ -98,6 +102,7 @@ object PlayerSpeed {
         edgeHeld = false
         liveHeld = false
         catchingUp = false
+        boosting = false
         apply(player, wanted())
     }
 
@@ -107,6 +112,37 @@ object PlayerSpeed {
         if (req === announced || req is PlayRequest.Live || current == 1f) return null
         announced = req
         return flashText(current)
+    }
+
+    /** Appui long sur l'image, comme l'iPhone (fb_mx2aancv) : 2× tant que le
+     *  doigt reste posé, puis la vitesse d'avant. VOD, clip, ou direct reculé
+     *  (rattrapé en 2× jusqu'au bord) ; pas en pause, pas déjà à 2×, pas au
+     *  bord d'un enregistrement en cours. La vitesse retenue ne change pas. */
+    fun beginBoost(player: Player): Boolean {
+        if (boosting || player !== lastPlayer?.get() || !player.isPlaying || current >= 2f) return false
+        when (kind) {
+            Kind.LIVE -> { val behind = liveBehindMs(player) ?: return false; if (behind <= 3_000) return false }
+            Kind.VOD -> if (edgeHeld || nearGrowingEdge(player)) return false
+            Kind.CLIP -> {}
+        }
+        boosting = true
+        apply(player, 2f)
+        Logger.info("PLAYER", "Appui long : lecture en 2×", "×$current")
+        return true
+    }
+
+    /** Doigt levé, ou appui arrêté (bord, écran quitté) : la vitesse d'avant. */
+    fun endBoost(player: Player) {
+        if (!boosting) return
+        boosting = false
+        if (player === lastPlayer?.get()) apply(player, wanted())
+    }
+
+    /** Enregistrement d'un direct en cours lu à moins de 20 s de son bord. */
+    private fun nearGrowingEdge(player: Player): Boolean {
+        val d = player.duration
+        if (!player.isCurrentMediaItemDynamic || d == C.TIME_UNSET || d <= 0) return false
+        return d - player.currentPosition < 20_000
     }
 
     private fun wanted(): Float = when (kind) {
@@ -123,6 +159,7 @@ object PlayerSpeed {
     /** Vitesse choisie dans le menu ⋮ ; vrai si elle s'applique tout de suite
      *  (à annoncer) : en direct, seulement pendant un rattrapage. */
     fun choose(player: Player, v: Float): Boolean {
+        boosting = false
         val s = nearest(v)
         if (kind == Kind.CLIP) {
             clipSpeed = s
@@ -143,6 +180,7 @@ object PlayerSpeed {
      *  toutes les 0,5 s, donc plus rien en accéléré qui finirait au bord. */
     fun onHidden(player: Player) {
         if (player !== lastPlayer?.get()) return
+        endBoost(player)
         if (catchingUp) {
             catchingUp = false
             liveHeld = false
@@ -170,6 +208,25 @@ object PlayerSpeed {
     /** Toutes les 0,5 s (PlayerAddons) : rattrapage d'un direct, bord d'un
      *  enregistrement en cours. Renvoie le texte à annoncer, sinon null. */
     fun tick(player: Player): String? {
+        // Appui long (2×) : rien d'autre ne touche à la vitesse ; il s'arrête
+        // au bord du direct ou de l'enregistrement en cours.
+        if (boosting) {
+            if (kind == Kind.LIVE) {
+                val behind = liveBehindMs(player)
+                if (behind != null && behind <= 1_500) {
+                    boosting = false
+                    catchingUp = false
+                    liveHeld = false
+                    apply(player, 1f)
+                    player.seekToDefaultPosition()
+                    Logger.info("PLAYER", "Direct rattrapé : vitesse normale")
+                    return AppState.t("speed_caught_up")
+                }
+            } else if (kind == Kind.VOD && nearGrowingEdge(player)) {
+                endBoost(player)
+            }
+            return null
+        }
         when (kind) {
             Kind.LIVE -> {
                 val behind = liveBehindMs(player)

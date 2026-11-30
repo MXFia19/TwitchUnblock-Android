@@ -263,6 +263,13 @@ fun PlayerVideoOverlay(session: PlaybackSession) {
             )
             if (parts.size > 1) OverlayPill(parts.joinToString(" · "), Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         }
+        // Appui long en cours (PlayerGestures) : « 2× » en haut de l'image, comme l'iPhone.
+        if (PlayerSpeed.boosting) {
+            Text("2× ▶▶", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+                     .clip(RoundedCornerShape(50)).background(Color(0x99000000))
+                     .padding(horizontal = 14.dp, vertical = 6.dp))
+        }
         // VOD sans son chez Twitch (piste audio vide, toute la VOD) : on le
         // dit, sinon on croit à une panne ; la croix le ferme.
         val silent = ready && !session.isLive && PlayerUi.silentVod != null && PlayerUi.silentVod == session.vodId
