@@ -146,6 +146,13 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     private var retryJob: Job? = null
     private var seekJob: Job? = null
     private var errors = 0
+    /** Original pris par Auto (videoKey) : la liste adaptative d'usher reprend
+     *  s'il cale deux fois en une minute (onBuffering). Premier « prêt » de la
+     *  source en cours et dernier saut, pour ne compter que les vrais arrêts. */
+    private var autoOriginal = false
+    private val autoStalls = ArrayList<Long>()
+    private var readyAt = 0L
+    private var seekedAt = 0L
 
     init {
         player.addListener(object : Player.Listener {
@@ -154,7 +161,15 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) errors = 0
+                if (playbackState == Player.STATE_READY) {
+                    errors = 0
+                    if (readyAt == 0L) readyAt = android.os.SystemClock.elapsedRealtime()
+                }
+                if (playbackState == Player.STATE_BUFFERING) onBuffering()
+            }
+
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) seekedAt = android.os.SystemClock.elapsedRealtime()
             }
 
             override fun onIsPlayingChanged(playing: Boolean) {
@@ -411,8 +426,18 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     private fun videoKey(m: Master): String {
         val keys = m.links.keys.toMutableList()
         if (m.text != null) keys += Quality.AUTO
-        return if (forceAuto && m.text != null) Quality.AUTO
-               else Quality.launchKey(keys, AppState.qualityPref, AppState.cellularQuality, NetworkStatus.isCellular, m.variants)
+        val key = if (forceAuto && m.text != null) Quality.AUTO
+                  else Quality.launchKey(keys, AppState.qualityPref, AppState.cellularQuality, NetworkStatus.isCellular, m.variants)
+        // Auto, et un original au-dessus de 1080p repris sur le CDN
+        // (VodApi.cdnOriginal) : la liste adaptative d'usher (`text`) ne le
+        // contient pas. On part dessus, et Auto reprend s'il cale
+        // (onBuffering). Pas en multi-live, ni en données mobiles réglées
+        // sur Auto ou un palier.
+        autoOriginal = !forceAuto && Quality.isAuto(key) && m.links["Source"] != null &&
+            (m.variants["Source"]?.height ?: 0) > 1080 &&
+            (!NetworkStatus.isCellular || AppState.cellularQuality == "same")
+        autoStalls.clear()
+        return if (autoOriginal) "Source" else key
     }
 
     /** Son seul (multi-live, série 7) : la variante audio_only, ou l'image
@@ -430,6 +455,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
 
     private fun play(key: String, startMs: Long) {
         quality = key
+        readyAt = 0L
         val metadata = MediaMetadata.Builder()
             .setTitle(title.ifEmpty { channelName ?: "TwitchUnblock" })
             .setArtist(channelName)
@@ -471,6 +497,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
      *  faux : son seul en arrière-plan et son retour (série 6), pas retenus. */
     fun selectQuality(key: String, remember: Boolean = true) {
         if (key == quality) return
+        if (remember) autoOriginal = false
         val held = liveHeldMs()
         val pos = if (isLive) -1L else player.currentPosition
         play(key, pos)
@@ -478,6 +505,25 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         val pref = Quality.preferenceFor(key, master.links.keys, master.variants)
         if (remember && pref != null && !NetworkStatus.isCellular && main) AppState.updateQualityPref(pref)
         Logger.info("PLAYER", "Qualité choisie", key)
+    }
+
+    /** Original pris par Auto qui cale : au deuxième arrêt en une minute (pas
+     *  au départ de la source, ni juste après un saut), la liste adaptative
+     *  d'usher (Auto) reprend pour cette vidéo, avec un avis. La préférence
+     *  reste Auto. */
+    private fun onBuffering() {
+        val key = quality ?: return
+        if (!autoOriginal || !Quality.isSource(key) || master.text == null || !player.playWhenReady) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (readyAt == 0L || now - readyAt < 2_000 || now - seekedAt < 1_500) return
+        autoStalls.removeAll { now - it > 60_000 }
+        autoStalls += now
+        if (autoStalls.size < 2) return
+        autoOriginal = false
+        autoStalls.clear()
+        Logger.info("PLAYER", "Original trop lourd pour la connexion : retour en Auto")
+        com.mxfia19.twitchunblock.ui.PlayerUi.flash(AppState.t("auto_original_slow"), 3_000)
+        scope.launch { selectQuality(Quality.AUTO, remember = false) }
     }
 
     /** Direct reculé (au-delà du retard normal, 3 s) : ce recul (ms), à garder

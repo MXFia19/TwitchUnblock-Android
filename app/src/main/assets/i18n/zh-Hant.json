@@ -1393,6 +1393,7 @@
   "vod_no_sound": "這部 VOD 在 Twitch 上就沒有聲音",
   "vod_ready": "VOD 播放中！",
   "vod_unmuted": "靜音部分的原始聲音已還原",
+  "auto_original_slow": "連線速度不足以播放原始畫質，已切回自動",
   "vods": "VOD",
   "vods_found": "找到 VOD。",
   "vods_search_older": "搜尋更早的 VOD",

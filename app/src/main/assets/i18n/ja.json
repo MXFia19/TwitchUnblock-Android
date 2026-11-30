@@ -1393,6 +1393,7 @@
   "vod_no_sound": "この VOD は Twitch 上でも音声がありません",
   "vod_ready": "VOD を再生中です！",
   "vod_unmuted": "ミュートされていた部分で元の音声に戻りました",
+  "auto_original_slow": "元の画質には回線が遅すぎるため、自動に戻しました",
   "vods": "VOD",
   "vods_found": "VOD が見つかりました。",
   "vods_search_older": "古い VOD を検索",

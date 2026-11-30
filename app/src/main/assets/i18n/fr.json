@@ -1394,6 +1394,7 @@
   "vod_no_sound": "Cette VOD n’a pas de son chez Twitch",
   "vod_ready": "VOD en lecture !",
   "vod_unmuted": "Son d'origine rétabli sur les passages coupés",
+  "auto_original_slow": "Connexion trop lente pour la qualité d'origine : retour en Auto",
   "vods": "VODs",
   "vods_found": "VODs trouvées.",
   "vods_search_older": "Chercher dans les VODs plus anciennes",

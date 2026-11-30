@@ -1394,6 +1394,7 @@
   "vod_no_sound": "This VOD has no sound on Twitch",
   "vod_ready": "VOD Playing!",
   "vod_unmuted": "Original sound restored on muted parts",
+  "auto_original_slow": "Connection too slow for the original quality: back to Auto",
   "vods": "VODs",
   "vods_found": "VODs found.",
   "vods_search_older": "Search older VODs",

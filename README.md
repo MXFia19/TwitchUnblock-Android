@@ -230,7 +230,9 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     dossier « chunked » sous le même nom de playlist que les autres qualités (mêmes passages coupés), et devient
     « 1440p (Source) », sa hauteur et son codec lus dans le segment d'initialisation (VodApi.cdnOriginal). En HEVC
     ou en AV1 sans décodeur matériel (HigherQualities.codecs), il est écarté, aussi par le CDN et le Worker.
-    « Auto » reste la liste d'usher. Une VOD en 1080p ne change pas.
+    En Auto (le défaut), la lecture part sur l'original (Wi-Fi, ou données mobiles réglées « comme en Wi-Fi ») ;
+    deux arrêts en une minute et la liste adaptative d'usher reprend pour cette vidéo, avec un avis
+    (PlaybackSession.onBuffering). Une VOD en 1080p ne change pas.
 
 </details>
 
