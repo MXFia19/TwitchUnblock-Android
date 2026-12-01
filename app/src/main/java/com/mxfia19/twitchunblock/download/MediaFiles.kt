@@ -30,6 +30,16 @@ object MediaFiles {
     fun fileName(raw: String): String =
         raw.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim().take(80).ifEmpty { "TwitchUnblock" }
 
+    /** Clé fixe de « Enregistrer sous » : l'activité recréée pendant le choix
+     *  (langue, taille du texte) la réenregistre (reattach) et reçoit la
+     *  réponse. Avec une clé tirée au hasard, elle se perdait : clip ou export
+     *  jamais écrit (AN-41, analyse du 29/11). */
+    private const val SAVE_KEY = "tu_save_as"
+    /** Ce qu'on fera du fichier choisi, gardé ici (le processus survit à la
+     *  recréation de l'activité) ; null sans fenêtre ouverte. */
+    private var pendingPick: ((Uri) -> Unit)? = null
+    private var pendingCancel: (() -> Unit)? = null
+
     /**
      * Fenêtre « Enregistrer sous » ; `onPicked` reçoit le fichier choisi
      * (rien si on annule). Enregistrée à part sur l'activité et défaite
@@ -38,25 +48,43 @@ object MediaFiles {
     fun saveAs(context: Context, name: String, mime: String, onCancel: (() -> Unit)? = null,
                onPicked: (Uri) -> Unit): Boolean {
         val activity = context.findActivity() ?: return false
-        val holder = arrayOfNulls<ActivityResultLauncher<String>>(1)
-        val launcher = activity.activityResultRegistry.register(
-            "tu_save_" + SystemClock.elapsedRealtimeNanos(),
-            ActivityResultContracts.CreateDocument(mime),
-        ) { uri ->
-            holder[0]?.unregister()
-            // `onCancel` : fenêtre fermée sans choisir de fichier.
-            if (uri != null) onPicked(uri) else onCancel?.invoke()
-        }
-        holder[0] = launcher
+        // Une fenêtre déjà ouverte et jamais refermée : sa demande est abandonnée.
+        pendingCancel?.invoke()
+        pendingPick = onPicked
+        pendingCancel = onCancel
+        val launcher = register(activity, mime)
         return try {
             launcher.launch(name)
             true
         } catch (e: Exception) {
             launcher.unregister()
+            pendingPick = null
+            pendingCancel = null
             Logger.warn("FILES", "Fenêtre d'enregistrement indisponible", e.message)
             toast(context, com.mxfia19.twitchunblock.core.AppState.t("m6_save_unavailable"))
             false
         }
+    }
+
+    /** Activité (re)créée : une fenêtre « Enregistrer sous » encore ouverte
+     *  reprend sa clé, pour que la réponse arrive ici (MainActivity.onCreate). */
+    fun reattach(activity: ComponentActivity) {
+        if (pendingPick != null) register(activity, "*/*")
+    }
+
+    private fun register(activity: ComponentActivity, mime: String): ActivityResultLauncher<String> {
+        val holder = arrayOfNulls<ActivityResultLauncher<String>>(1)
+        val launcher = activity.activityResultRegistry.register(SAVE_KEY, ActivityResultContracts.CreateDocument(mime)) { uri ->
+            holder[0]?.unregister()
+            val pick = pendingPick
+            val cancel = pendingCancel
+            pendingPick = null
+            pendingCancel = null
+            // `onCancel` : fenêtre fermée sans choisir de fichier.
+            if (uri != null) pick?.invoke(uri) else cancel?.invoke()
+        }
+        holder[0] = launcher
+        return launcher
     }
 
     /** Télécharge `url` dans `target` (fichier choisi) ; faux en échec. */

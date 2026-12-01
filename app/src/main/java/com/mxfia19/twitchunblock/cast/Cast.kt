@@ -21,6 +21,7 @@ import com.google.android.gms.cast.framework.SessionProvider
 import com.google.android.gms.cast.framework.media.CastMediaOptions
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.images.WebImage
+import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Logger
 
 /**
@@ -89,7 +90,8 @@ object CastManager {
             available = true
             c.sessionManager.addSessionManagerListener(listener, CastSession::class.java)
             // Diffusion encore en cours (app relancée) : reprise.
-            c.sessionManager.currentCastSession?.let { attach(it) }
+            val current = c.sessionManager.currentCastSession
+            if (current != null) attach(current) else rememberActive(false)
             c
         } catch (e: Exception) {
             Logger.warn("CAST", "Cast indisponible", e.message)
@@ -98,11 +100,21 @@ object CastManager {
         }
     }
 
+    /** Diffusion en cours, retenue d'un lancement à l'autre : l'app relancée
+     *  pendant qu'elle dure s'y rattache (AN-42 : le téléphone lisait en même
+     *  temps que la TV). */
+    private const val ACTIVE_KEY = "cast_active"
+
+    private fun rememberActive(on: Boolean) {
+        if (AppState.prefs.getBoolean(ACTIVE_KEY, false) != on) AppState.prefs.edit().putBoolean(ACTIVE_KEY, on).apply()
+    }
+
     /** Lecteur à l'écran : sa lecture reprend à la fin de la diffusion. */
     fun bind(ctx: Context, resume: () -> Unit) {
         onEnded = resume
-        // Seulement si le Cast a déjà servi : pas de services Google Play réveillés pour rien.
-        if (cast == null && available == null && device == null) return
+        // Seulement si le Cast a déjà servi, ou si une diffusion était en cours
+        // au dernier lancement : pas de services Google Play réveillés pour rien.
+        if (cast == null && available == null && device == null && !AppState.prefs.getBoolean(ACTIVE_KEY, false)) return
         context(ctx)
     }
 
@@ -216,6 +228,7 @@ object CastManager {
         }
         device = s.castDevice?.friendlyName ?: "Chromecast"
         connecting = false
+        rememberActive(true)
         Logger.success("CAST", "Diffusion sur l'appareil", device)
         pending?.let { load(it) }
     }
@@ -229,6 +242,7 @@ object CastManager {
         loadedUrl = null
         pending = null
         remotePlaying = false
+        rememberActive(false)
         if (was != null) {
             Logger.info("CAST", "Fin de la diffusion", was)
             onEnded?.invoke()

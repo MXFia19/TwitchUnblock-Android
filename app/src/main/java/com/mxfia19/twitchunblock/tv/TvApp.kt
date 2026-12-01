@@ -136,6 +136,18 @@ private fun Modifier.reopen(back: TvReturn, key: String): Modifier {
     return focusRequester(back.focus)
 }
 
+/** Page d'une chaîne, gardée tant qu'elle est dans la pile : au retour du
+ *  lecteur, rien n'est relu (trois requêtes) et le focus revient sur la
+ *  carte ouverte, au lieu du début de la page (AN-53, analyse du 29/11). */
+private class TvChannelPage(login: String, scope: kotlinx.coroutines.CoroutineScope) {
+    val model = ChannelModel(login, scope)
+    val clips = TvClips(login, scope)
+    var collections by mutableStateOf<List<com.mxfia19.twitchunblock.core.Playlist>>(emptyList())
+    var loaded = false
+    var collectionsLoaded = false
+    val back = TvReturn()
+}
+
 /** `nav` : portée par TvActivity (liens des notifications). */
 @Composable
 fun TvApp(nav: TvNav) {
@@ -148,6 +160,17 @@ fun TvApp(nav: TvNav) {
     // chaîne ou une catégorie est ouvert par-dessus.
     val tabsState = rememberSaveableStateHolder()
     val back = remember { TvReturn() }
+    // Pages des chaînes de la pile : modèles et défilement gardés sous le
+    // lecteur ; oubliés quand la page quitte la pile.
+    val channelPages = remember { HashMap<String, TvChannelPage>() }
+    val pagesState = rememberSaveableStateHolder()
+    val channelsInStack = nav.stack.filterIsInstance<TvScreen.Channel>().map { it.login.lowercase() }.toSet()
+    LaunchedEffect(channelsInStack) {
+        for (k in channelPages.keys - channelsInStack) {
+            channelPages.remove(k)
+            pagesState.removeState("ch-$k")
+        }
+    }
     BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
     com.mxfia19.twitchunblock.ui.UpdatePrompt()
     Box(Modifier.fillMaxSize().background(TU.bg)) {
@@ -167,7 +190,11 @@ fun TvApp(nav: TvNav) {
                     }
                 }
             }
-            is TvScreen.Channel -> TvChannel(s.login, s.autoplay, nav)
+            is TvScreen.Channel -> {
+                val key = s.login.lowercase()
+                val page = channelPages.getOrPut(key) { TvChannelPage(s.login, scope) }
+                pagesState.SaveableStateProvider("ch-$key") { TvChannel(s.login, s.autoplay, nav, page) }
+            }
             is TvScreen.CategoryPage -> TvCategory(s.category, nav)
             is TvScreen.Player -> TvPlayer(s.request, onMulti = { nav.push(TvScreen.MultiLive(it)) },
                                            onChannel = { nav.channelFromPlayer(it) }) { nav.pop() }
@@ -409,18 +436,26 @@ private val clipPeriods = listOf("LAST_DAY" to "period_day", "LAST_WEEK" to "per
                                  "LAST_MONTH" to "period_month", "ALL_TIME" to "period_all")
 
 @Composable
-private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav) {
-    val scope = rememberCoroutineScope()
-    val model = remember(login) { ChannelModel(login, scope) }
-    val clips = remember(login) { TvClips(login, scope) }
-    var collections by remember(login) { mutableStateOf<List<com.mxfia19.twitchunblock.core.Playlist>>(emptyList()) }
+private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav, page: TvChannelPage) {
+    val model = page.model
+    val clips = page.clips
+    val collections = page.collections
+    val back = page.back
+    // Une fois par page (TvChannelPage) : pas au retour du lecteur.
     LaunchedEffect(login) {
+        if (page.loaded) return@LaunchedEffect
+        page.loaded = true
         model.load()
         clips.load()
     }
     // Collections avec la page (une requête) : leurs rangées n'apparaissent
-    // qu'avec elles, la plupart des chaînes n'en ont aucune.
-    LaunchedEffect(login) { collections = com.mxfia19.twitchunblock.core.NavApi.collections(login).orEmpty() }
+    // qu'avec elles, la plupart des chaînes n'en ont aucune. Notées lues
+    // seulement une fois reçues : coupée par le lecteur, la requête repart.
+    LaunchedEffect(login) {
+        if (page.collectionsLoaded) return@LaunchedEffect
+        page.collections = com.mxfia19.twitchunblock.core.NavApi.collections(login).orEmpty()
+        page.collectionsLoaded = true
+    }
     // Ouverte avec Lecture : le direct s'il a commencé, sinon la dernière
     // vidéo, une fois chargés ; une seule fois (pas au retour du lecteur).
     LaunchedEffect(login, autoplay) {
@@ -434,11 +469,12 @@ private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav) {
         if (request != null) nav.push(TvScreen.Player(request))
     }
     val live = model.info?.error == null && model.info != null
-    val watchLive = { nav.push(TvScreen.Player(PlayRequest.Live(login))) }
-    val playVod = { v: Vod -> nav.push(TvScreen.Player(PlayRequest.Vod(v.id, v.title, login))) }
+    // La carte ouverte (direct, vidéo, clip) reprend le focus au retour (reopen).
+    val watchLive = { back.key = "live"; nav.push(TvScreen.Player(PlayRequest.Live(login))) }
+    val playVod = { v: Vod, key: String -> back.key = key; nav.push(TvScreen.Player(PlayRequest.Vod(v.id, v.title, login))) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 24.dp)) {
         item {
-            Box(Modifier.padding(horizontal = 40.dp).onPlayKey { if (live) watchLive() }) {
+            Box(Modifier.padding(horizontal = 40.dp).reopen(back, "live").onPlayKey { if (live) watchLive() }) {
                 ChannelHeader(login, model.info) { watchLive() }
             }
         }
@@ -455,7 +491,8 @@ private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav) {
             else if (model.videos.isEmpty()) MessageBox(AppState.t("tv_no_videos"))
             else LazyRow(contentPadding = PaddingValues(horizontal = 40.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(model.videos, key = { it.id }) { v ->
-                    VodCard(v, Modifier.width(300.dp).onPlayKey { playVod(v) }) { playVod(v) }
+                    val key = "v-" + v.id
+                    VodCard(v, Modifier.width(300.dp).reopen(back, key).onPlayKey { playVod(v, key) }) { playVod(v, key) }
                 }
                 if (model.videosNext != null) item {
                     Box(Modifier.width(160.dp)) { com.mxfia19.twitchunblock.ui.MoreButton(model.videosLoading) { model.moreVideos() } }
@@ -482,8 +519,9 @@ private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 40.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(list, key = { it.slug }) { c ->
-                        val play = { nav.push(TvScreen.Player(PlayRequest.Clip(c.slug))) }
-                        ClipCard(c, Modifier.width(300.dp).onPlayKey(play), onClick = play)
+                        val key = "c-" + c.slug
+                        val play = { back.key = key; nav.push(TvScreen.Player(PlayRequest.Clip(c.slug))) }
+                        ClipCard(c, Modifier.width(300.dp).reopen(back, key).onPlayKey(play), onClick = play)
                     }
                 }
             }
@@ -497,7 +535,8 @@ private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav) {
                          modifier = Modifier.padding(start = 40.dp, bottom = 8.dp))
                     LazyRow(contentPadding = PaddingValues(horizontal = 40.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(p.videos, key = { it.id }) { v ->
-                            VodCard(v, Modifier.width(300.dp).onPlayKey { playVod(v) }) { playVod(v) }
+                            val key = "p-${p.id}-${v.id}"
+                            VodCard(v, Modifier.width(300.dp).reopen(back, key).onPlayKey { playVod(v, key) }) { playVod(v, key) }
                         }
                     }
                 }

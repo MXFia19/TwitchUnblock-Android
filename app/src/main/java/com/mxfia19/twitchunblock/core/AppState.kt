@@ -107,7 +107,7 @@ object AppState {
 
     /** Ordre des sources du direct (LiveSources, série 6), sans Ma source ;
      *  le Worker en dernier. */
-    fun liveSourceSteps(): List<String> = LiveSources.order().filter { it != "custom" } + "worker"
+    fun liveSourceSteps(): List<String> = LiveSources.order().filter { StreamPrefs.customSlot(it) == null } + "worker"
 
     /** Workers pour la lecture : le personnel d'abord, puis le principal et ses secours. */
     val lookupBases: List<String>

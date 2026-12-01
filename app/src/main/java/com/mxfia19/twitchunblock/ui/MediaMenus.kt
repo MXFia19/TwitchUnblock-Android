@@ -169,26 +169,24 @@ private fun UnmuteEffects(session: PlaybackSession) {
 }
 
 /** Partie d'une VOD lue hors ligne : repères de la VOD (passages coupés,
- *  heure réelle) ramenés au début de la partie. */
+ *  heure réelle) ramenés au début de la partie, une seule fois : seuls ceux
+ *  de la VOD entière (partFrom null) le sont, et ils gardent la partie
+ *  (partFrom). PlayerAddons relit les bruts pour une autre lecture. */
 @Composable
 private fun PartMarkers(session: PlaybackSession) {
     if (!session.isOffline) return
     val vod = session.vodId ?: return
     val item = Downloads.find(vod)?.takeIf { it.isPart } ?: return
     val markers = PlayerUi.markers
-    val done = remember(vod) { arrayOfNulls<VodMarkers>(1) }
     LaunchedEffect(markers) {
-        val m = markers?.takeIf { it.id == vod } ?: return@LaunchedEffect
-        if (m === done[0]) return@LaunchedEffect
+        val m = markers?.takeIf { it.id == vod && it.partFrom == null } ?: return@LaunchedEffect
         val length = item.lengthSeconds.toDouble()
         val shifted = m.muted.mapNotNull { r ->
             val s = r.start - item.from
             val e = r.end - item.from
             if (e <= 0 || s >= length) null else MutedRange(maxOf(0.0, s), minOf(length, e))
         }
-        val fixed = m.copy(muted = shifted, broadcastStart = m.broadcastStart?.plus((item.from * 1000).toLong()),
-                           length = item.lengthSeconds)
-        done[0] = fixed
-        PlayerUi.markers = fixed
+        PlayerUi.markers = m.copy(muted = shifted, broadcastStart = m.broadcastStart?.plus((item.from * 1000).toLong()),
+                                  length = item.lengthSeconds, partFrom = item.from)
     }
 }

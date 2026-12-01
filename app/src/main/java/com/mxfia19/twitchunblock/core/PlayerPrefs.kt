@@ -22,6 +22,12 @@ object PlayerPrefs {
      *  paysage. « android_swipeLevels » dans la sauvegarde. */
     val swipeLevels = boolPref("swipe_levels", true)
 
+    /** Portrait : barre de la diffusion, ligne du titre et barre des points
+     *  masquées avec les commandes du lecteur, pour laisser la place au chat
+     *  (carte de dave, 21/11). Coupé par défaut. « android_autoHideInfo »
+     *  dans la sauvegarde. */
+    val autoHideInfo = boolPref("autohide_info", false)
+
     fun setCompressor(on: Boolean) {
         audioCompressor.set(on)
         com.mxfia19.twitchunblock.player.AudioCompressor.enabled = on

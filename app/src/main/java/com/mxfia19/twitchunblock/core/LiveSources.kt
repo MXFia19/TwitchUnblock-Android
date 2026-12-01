@@ -38,7 +38,7 @@ object LiveSources {
                 list = emptyList()
             } else if (chosen in Config.LIVE_SOURCES && chosen != first) {
                 // Sources à soi (Ma source, Mon proxy) gardées devant.
-                val head = list.takeWhile { it == "custom" || it == Config.MY_PROXY_SOURCE }
+                val head = list.takeWhile { isPersonal(it) }
                 list = head + chosen + list.filter { it != chosen && it !in head }
             }
         } else if (chosen in Config.LIVE_SOURCES) {
@@ -77,25 +77,39 @@ object LiveSources {
 
     /** Ordre reçu (sauvegarde, synchro) : complété, comme le reste. */
     fun setOrder(list: List<String>) {
-        if (list.none { it in Config.LIVE_SOURCES || it == "custom" || it == Config.MY_PROXY_SOURCE }) return
+        if (list.none { it in Config.LIVE_SOURCES || isPersonal(it) }) return
         save(complete(list))
     }
 
-    /** Ma source ajoutée ou changée : en tête (comme l'iPhone et le site) ;
-     *  retirée : enlevée de l'ordre rangé. */
-    fun onCustomChanged() {
-        val list = parse(saved.value)
-        if (list.isEmpty()) return
-        if (StreamPrefs.customSourceHost() != null) prefer("custom")
-        else saved.set(list.filter { it != "custom" }.joinToString(","))
+    /** Source à soi : Ma source n (« custom », « custom2 »…) ou Mon proxy n
+     *  (« proxy », « proxy2 »…), réglée ou non. */
+    fun isPersonal(id: String): Boolean = StreamPrefs.customSlot(id) != null || MyProxy.slotOf(id) != null
+
+    /** Nom de source pour /stats : les Ma source et Mon proxy suivants sous
+     *  « custom » et « proxy ». */
+    fun statsId(id: String): String = when {
+        StreamPrefs.customSlot(id) != null -> "custom"
+        MyProxy.slotOf(id) != null -> Config.MY_PROXY_SOURCE
+        else -> id
     }
 
-    /** Mon proxy réglé ou changé : en tête de l'ordre rangé ; retiré : enlevé. */
-    fun onMyProxyChanged() {
+    /** Ma source n ajoutée ou changée : en tête (comme l'iPhone et le site) ;
+     *  retirée : enlevée de l'ordre rangé. */
+    fun onCustomChanged(slot: Int = 1) {
         val list = parse(saved.value)
         if (list.isEmpty()) return
-        if (MyProxy.configured) prefer(Config.MY_PROXY_SOURCE)
-        else saved.set(list.filter { it != Config.MY_PROXY_SOURCE }.joinToString(","))
+        val id = StreamPrefs.customId(slot)
+        if (StreamPrefs.customSourceHost(slot) != null) prefer(id)
+        else saved.set(list.filter { it != id }.joinToString(","))
+    }
+
+    /** Mon proxy n réglé ou changé : en tête de l'ordre rangé ; retiré : enlevé. */
+    fun onMyProxyChanged(slot: Int = 1) {
+        val list = parse(saved.value)
+        if (list.isEmpty()) return
+        val id = MyProxy.id(slot)
+        if (MyProxy.of(slot).configured) prefer(id)
+        else saved.set(list.filter { it != id }.joinToString(","))
     }
 
     private fun save(list: List<String>) {
@@ -114,17 +128,19 @@ object LiveSources {
      *  Un ordre qui contient un proxy retiré reprend l'ordre automatique (Ma
      *  source et Mon proxy gardés). */
     private fun complete(saved: List<String>): List<String> {
-        val custom = StreamPrefs.customSourceHost() != null
-        val proxy = MyProxy.configured
-        val mine = setOf("custom", Config.MY_PROXY_SOURCE)
-        val kept = if (saved.any { it in Config.RETIRED_LIVE_SOURCES }) saved.filter { it in mine } else saved
+        val customs = StreamPrefs.customIds
+        val proxies = MyProxy.configuredIds
+        val kept = if (saved.any { it in Config.RETIRED_LIVE_SOURCES }) saved.filter { isPersonal(it) } else saved
         val order = mutableListOf<String>()
         for (id in kept) {
-            val known = id in Config.LIVE_SOURCES || (custom && id == "custom") || (proxy && id == Config.MY_PROXY_SOURCE)
+            val known = id in Config.LIVE_SOURCES || id in customs || id in proxies
             if (known && id !in order) order += id
         }
-        if (custom && "custom" !in order) order.add(0, "custom")
-        if (proxy && Config.MY_PROXY_SOURCE !in order) order.add(if (order.firstOrNull() == "custom") 1 else 0, Config.MY_PROXY_SOURCE)
+        // Réglées mais jamais rangées : les Ma source en tête, les Mon proxy
+        // juste après elles (comme avant avec une seule de chaque).
+        order.addAll(0, customs.filter { it !in order })
+        val afterCustoms = order.takeWhile { StreamPrefs.customSlot(it) != null }.size
+        order.addAll(afterCustoms, proxies.filter { it !in order })
         for (id in Config.LIVE_SOURCES) {
             if (id in order) continue
             val parent = Config.LIVE_SOURCE_BACKUP_OF[id]

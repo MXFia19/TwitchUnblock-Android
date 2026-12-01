@@ -6,6 +6,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -134,6 +137,10 @@ fun LiveExtras(
     onJoinRaid: (String) -> Unit,
     onOpenRewards: () -> Unit,
     onWebLogin: () -> Unit,
+    // Barre des points masquée avec les infos sous la vidéo (PlayerPrefs.autoHideInfo,
+    // portrait), sauf coffre bonus à réclamer ; `pointsModifier` la garde au toucher.
+    pointsShown: Boolean = true,
+    pointsModifier: Modifier = Modifier,
 ) {
     // Bandeaux fermés gardés par LiveEvents : ils ne reviennent pas à la
     // rotation ni après le panneau des récompenses.
@@ -213,11 +220,14 @@ fun LiveExtras(
                 }
                 if (landscape && active.isNotEmpty()) NoticesHideStrip { ChatOptions.landscapeNoticesHidden.set(true) }
             }
-            PointsBar(points, events, onOpenRewards, onWebLogin, hasChips = !folded && (pinTucked || closedKinds.isNotEmpty())) {
-                // Repliés, tout se rouvre d'un toucher : pas de pastilles.
-                if (!folded) {
-                    if (pinTucked) PinnedChip { if (pin != null) events.closed = events.closed - "pin:${pin.id}" }
-                    if (closedKinds.isNotEmpty()) ClosedNoticesChip(closedKinds, ends, now) { reopen(false) }
+            AnimatedVisibility(pointsShown || points.pendingClaimId != null, enter = expandVertically(), exit = shrinkVertically()) {
+                PointsBar(points, events, onOpenRewards, onWebLogin, hasChips = !folded && (pinTucked || closedKinds.isNotEmpty()),
+                          modifier = pointsModifier) {
+                    // Repliés, tout se rouvre d'un toucher : pas de pastilles.
+                    if (!folded) {
+                        if (pinTucked) PinnedChip { if (pin != null) events.closed = events.closed - "pin:${pin.id}" }
+                        if (closedKinds.isNotEmpty()) ClosedNoticesChip(closedKinds, ends, now) { reopen(false) }
+                    }
                 }
             }
         }
@@ -496,7 +506,7 @@ private fun HypeCard(h: LiveHype, now: Long) {
 // ── Barre d'état : série, points de chaîne, pastilles, suivre ──
 @Composable
 private fun PointsBar(points: ChannelPoints, events: LiveEvents, onOpenRewards: () -> Unit, onWebLogin: () -> Unit,
-                      hasChips: Boolean, chips: @Composable () -> Unit) {
+                      hasChips: Boolean, modifier: Modifier = Modifier, chips: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     // « Sans compte Twitch » : pas de points qui ne font qu'inviter à se connecter.
     val showPoints = (points.rewards.isNotEmpty() || points.balanceKnown || points.needsWebLogin) &&
@@ -505,7 +515,7 @@ private fun PointsBar(points: ChannelPoints, events: LiveEvents, onOpenRewards: 
     // Bouton suivre (Réglages → Chat) : sur Twitch avec la session web, sinon l'appareil.
     val follow = ChatOptions.followButton.value && events.follow.login.isNotEmpty()
     if (!showPoints && !streak && !follow && !hasChips) return
-    Row(Modifier.fillMaxWidth().background(TU.surface).padding(horizontal = 10.dp, vertical = 4.dp),
+    Row(modifier.fillMaxWidth().background(TU.surface).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             if (streak) {

@@ -108,11 +108,14 @@ object LiveApi {
         for (src in steps) {
             if (!found.isEmpty) break
             onSource(src)
-            when (src) {
-                "bg" -> found = bulgaria(login)
-                "twitch" -> if (token != null) found = usher(login, token, lowLatency, geo = geo)
-                "custom" -> StreamPrefs.customSourceHost()?.let { found = luminous(listOf(it), login, lowLatency) }
-                Config.MY_PROXY_SOURCE -> MyProxy.client()?.let { found = viaMyProxy(login, lowLatency, it) }
+            // Ma source n (« custom », « custom2 »…), Mon proxy n (« proxy »…).
+            val customSlot = StreamPrefs.customSlot(src)
+            val proxySlot = MyProxy.slotOf(src)
+            when {
+                src == "bg" -> found = bulgaria(login)
+                src == "twitch" -> if (token != null) found = usher(login, token, lowLatency, geo = geo)
+                customSlot != null -> StreamPrefs.customSourceHost(customSlot)?.let { found = luminous(listOf(it), login, lowLatency) }
+                proxySlot != null -> MyProxy.of(proxySlot).let { p -> p.client()?.let { found = viaMyProxy(login, lowLatency, it, p) } }
                 else -> {
                     val w = worker(login, geo)
                     found = w.first
@@ -232,8 +235,8 @@ object LiveApi {
      *  par le proxy de l'utilisateur, puis ses playlists aussi (MyProxy.route,
      *  lues par le lecteur) ; les segments restent en direct. Le pays d'un
      *  refus est celui du proxy, pas le nôtre : il n'est pas noté. */
-    private suspend fun viaMyProxy(login: String, lowLatency: Boolean, client: OkHttpClient): Master {
-        Logger.info("LIVE", "Tentative Mon proxy…")
+    private suspend fun viaMyProxy(login: String, lowLatency: Boolean, client: OkHttpClient, proxy: MyProxy.Slot): Master {
+        Logger.info("LIVE", "Tentative Mon proxy…", if (proxy.slot > 1) "#${proxy.slot}" else null)
         val token = accessToken(login, live = true, via = client)
         if (token == null) {
             Logger.warn("LIVE", "Mon proxy : pas de jeton (proxy injoignable ou refusé)", "source suivante…")
@@ -244,7 +247,7 @@ object LiveApi {
             Logger.warn("LIVE", "Mon proxy : liste maîtresse refusée", "source suivante…")
             return m
         }
-        MyProxy.route(m.links.values)
+        proxy.route(m.links.values)
         Logger.success("LIVE", "Mon proxy OK", "${m.links.size} qualités")
         return m
     }

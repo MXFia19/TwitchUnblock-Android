@@ -16,8 +16,11 @@ data class MutedRange(val start: Double, val end: Double) {
 }
 
 /** Repères d'une VOD : passages coupés, début de la diffusion (archive d'un
- *  direct seulement : heure réelle, « Aller à une heure »), durée (s). */
-data class VodMarkers(val id: String, val muted: List<MutedRange>, val broadcastStart: Long?, val length: Int)
+ *  direct seulement : heure réelle, « Aller à une heure »), durée (s).
+ *  `partFrom` : null pour ceux de la VOD entière ; début (s) de la partie
+ *  téléchargée à laquelle ils ont été ramenés (PartMarkers, AN-75). */
+data class VodMarkers(val id: String, val muted: List<MutedRange>, val broadcastStart: Long?, val length: Int,
+                      val partFrom: Double? = null)
 
 /** Comme getVodMarkers (iOS), sans les chapitres (VodApi.chapters). */
 object VodMarkersApi {

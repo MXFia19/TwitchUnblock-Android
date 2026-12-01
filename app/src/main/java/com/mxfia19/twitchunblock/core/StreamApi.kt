@@ -20,10 +20,12 @@ class GeoBlockFlag {
  * (iOS) : tokenGeoBlock, usherGeoBlocked, portraitLive, parsePortraitMaster.
  */
 object StreamApi {
-    /** Ordre des sources : Ma source en tête quand elle est réglée (comme
-     *  l'ordre par défaut de l'iPhone et du site). */
-    fun steps(base: List<String>): List<String> =
-        if (StreamPrefs.customSourceHost() != null) listOf("custom") + base.filter { it != "custom" } else base
+    /** Ordre des sources : les Ma source réglées en tête (comme l'ordre par
+     *  défaut de l'iPhone et du site). */
+    fun steps(base: List<String>): List<String> {
+        val customs = StreamPrefs.customIds
+        return customs + base.filter { it !in customs }
+    }
 
     /**
      * Raison d'un blocage par pays écrite par Twitch dans un jeton de lecture

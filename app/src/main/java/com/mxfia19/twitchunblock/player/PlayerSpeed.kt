@@ -218,7 +218,7 @@ object PlayerSpeed {
                     catchingUp = false
                     liveHeld = false
                     apply(player, 1f)
-                    player.seekToDefaultPosition()
+                    backToLive(player)
                     Logger.info("PLAYER", "Direct rattrapé : vitesse normale")
                     return AppState.t("speed_caught_up")
                 }
@@ -237,7 +237,7 @@ object PlayerSpeed {
                         apply(player, 1f)
                         // Retard normal du direct repris : celui du recul n'est
                         // plus tenu par le lecteur.
-                        player.seekToDefaultPosition()
+                        backToLive(player)
                         Logger.info("PLAYER", "Direct rattrapé : vitesse normale")
                         return AppState.t("speed_caught_up")
                     }
@@ -272,12 +272,45 @@ object PlayerSpeed {
         return null
     }
 
-    /** Retard sur le bord du direct au-delà du retard normal (ms) ; null hors direct. */
+    /** Faible latence (LiveLatency) qui tient ce lecteur : son contrôleur. */
+    private fun lowLatencyOf(player: Player): LiveLatency.Controller? =
+        LiveLatency.active?.takeIf { it.player === player }
+
+    /** Retour à la position normale du direct : celle de la faible latence
+     *  quand elle tient le lecteur (le point par défaut d'ExoPlayer est plus
+     *  loin du bord, on y reculait d'une dizaine de secondes), sinon le point
+     *  par défaut. */
+    private fun backToLive(player: Player) {
+        if (lowLatencyOf(player)?.goLive() != true) player.seekToDefaultPosition()
+    }
+
+    /** Position (ms) à `behindMs` derrière la position normale du direct,
+     *  même base que liveBehindMs ; null hors direct (PlaybackSession.keepLiveDelay). */
+    fun livePositionBehind(player: Player, behindMs: Long): Long? {
+        if (!player.isCurrentMediaItemLive) return null
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return null
+        val w = timeline.getWindow(player.currentMediaItemIndex, Timeline.Window())
+        val normal = lowLatencyOf(player)?.liveBehind()
+        val dur = w.durationMs
+        if (normal != null && dur != C.TIME_UNSET && dur > 0) return maxOf(0L, dur - normal - behindMs)
+        val edge = w.defaultPositionMs
+        return if (edge == C.TIME_UNSET) null else maxOf(0L, edge - behindMs)
+    }
+
+    /** Retard sur le bord du direct au-delà du retard normal (ms) ; null hors direct.
+     *  Faible latence active : par rapport à SA position normale (fin de la
+     *  fenêtre moins LiveLatency.liveBehind), pas à la cible d'ExoPlayer, plus
+     *  loin du bord : il fallait reculer de ~15 s pour que le rattrapage et la
+     *  mémoire du recul se déclenchent (AN-50, analyse du 29/11). */
     fun liveBehindMs(player: Player): Long? {
         if (!player.isCurrentMediaItemLive) return null
         val timeline = player.currentTimeline
         if (timeline.isEmpty) return null
         val w = timeline.getWindow(player.currentMediaItemIndex, Timeline.Window())
+        val normal = lowLatencyOf(player)?.liveBehind()
+        val dur = w.durationMs
+        if (normal != null && dur != C.TIME_UNSET && dur > 0) return (dur - player.currentPosition) - normal
         val target = w.liveConfiguration?.targetOffsetMs ?: C.TIME_UNSET
         val offset = player.currentLiveOffset
         if (offset != C.TIME_UNSET && target != C.TIME_UNSET) return offset - target

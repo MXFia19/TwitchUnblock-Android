@@ -72,6 +72,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         lifecycleScope.launch { Auth.restore() }
+        // « Enregistrer sous » ouvert quand l'activité a été recréée (langue,
+        // taille du texte) : sa réponse arrive ici, sous la même clé (AN-41).
+        com.mxfia19.twitchunblock.download.MediaFiles.reattach(this)
         // Session web vérifiée une fois au lancement (WebSessionCheck).
         com.mxfia19.twitchunblock.web.WebSession.checkSoon()
         // Lien reçu au lancement seulement : une activité recréée (Récents

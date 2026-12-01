@@ -6,10 +6,14 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -54,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -164,6 +170,9 @@ fun PlayerOverlay(session: PlaybackSession, modifier: Modifier = Modifier) {
 /** Nom d'une source dans la langue de l'app (src_as, src_twitch…, comme
  *  l'iPhone) ; l'identifiant faute de texte. */
 fun sourceName(id: String): String {
+    // Ma source et Mon proxy suivants : numérotés (« Mon proxy 2 »).
+    com.mxfia19.twitchunblock.core.StreamPrefs.customSlot(id)?.takeIf { it > 1 }?.let { return AppState.t("src_custom") + " $it" }
+    com.mxfia19.twitchunblock.core.MyProxy.slotOf(id)?.takeIf { it > 1 }?.let { return AppState.t("src_proxy") + " $it" }
     val key = "src_$id"
     val name = AppState.t(key)
     return if (name == key) id else name
@@ -275,12 +284,16 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
         raids.joinTarget = null
         if (Features.enableRaids.value) nav.play(PlayRequest.Live(target))
     }
-    val extras: @Composable () -> Unit = {
+    // `pointsShown` faux : barre des points masquée avec les infos sous la vidéo
+    // (PlayerPrefs.autoHideInfo, portrait) ; bandeaux et épinglé restent.
+    val extras: @Composable (Boolean) -> Unit = { pointsShown ->
         if (liveLogin != null) {
             LiveExtras(points, events, pinned, raids,
                        onJoinRaid = { nav.play(PlayRequest.Live(it)) },
                        onOpenRewards = { rewardsOpen = true },
-                       onWebLogin = { nav.push(Screen.WebLogin) })
+                       onWebLogin = { nav.push(Screen.WebLogin) },
+                       pointsShown = pointsShown,
+                       pointsModifier = Modifier.holdInfoOnTouch())
         }
     }
     // Paysage demandé par le bouton plein écran : Retour revient d'abord en
@@ -331,7 +344,7 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
                     if (rewardsOpen && liveLogin != null) {
                         RewardsPanel(points, Modifier.weight(1f), onClose = { rewardsOpen = false }) { nav.push(Screen.WebLogin) }
                     } else {
-                        extras()
+                        extras(true)
                         ChatPanel(chat, Modifier.weight(1f), onOpenChannel = { nav.push(Screen.Channel(it)) }, translucent = overlay) {
                             nav.push(Screen.Login)
                         }
@@ -344,6 +357,10 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
         return
     }
 
+    // Carte de dave (21/11) : « Masquer les infos sous la vidéo » — barre de la
+    // diffusion, ligne du titre et barre des points partent avec les commandes
+    // du lecteur, le chat prend leur place (rememberInfoShown).
+    val infoShown = rememberInfoShown(session)
     Column(Modifier.fillMaxSize().background(TU.bg)) {
         Box(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding().portraitVideoSize(session)) {
             VideoSurface(session, Modifier.fillMaxSize(), onFullscreen = toggleFullscreen)
@@ -352,23 +369,57 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
             PlayerVideoOverlay(session)
             PlayerTopOverlay(session, nav, raids.raid)
         }
-        BroadcastBar(session)
-        InfoBar(session, nav)
+        AnimatedVisibility(infoShown, enter = expandVertically(), exit = shrinkVertically()) {
+            Column(Modifier.holdInfoOnTouch()) {
+                BroadcastBar(session)
+                InfoBar(session, nav)
+            }
+        }
         when {
             rewardsOpen && liveLogin != null ->
                 RewardsPanel(points, Modifier.weight(1f).navigationBarsPadding(), onClose = { rewardsOpen = false }) {
                     nav.push(Screen.WebLogin)
                 }
             chat != null && AppState.showChat -> {
-                extras()
+                extras(infoShown)
                 ChatPanel(chat, Modifier.weight(1f).navigationBarsPadding().imePadding(),
                           onOpenChannel = { nav.push(Screen.Channel(it)) }) { nav.push(Screen.Login) }
             }
             vodChat != null -> VodChatList(vodChat, Modifier.weight(1f).navigationBarsPadding())
             else -> {
-                extras()
+                extras(infoShown)
                 Spacer(Modifier.weight(1f))
             }
+        }
+    }
+}
+
+/** Infos sous la vidéo à montrer en portrait. Toujours, sauf réglage
+ *  « Masquer les infos sous la vidéo » : alors avec les commandes du lecteur
+ *  (toucher la vidéo), en pause, avant que la lecture soit prête, menu des
+ *  qualités ou ⋮ ouvert, et 4 s après un toucher sur elles (holdInfoOnTouch). */
+@Composable
+private fun rememberInfoShown(session: PlaybackSession): Boolean {
+    if (!PlayerPrefs.autoHideInfo.value) return true
+    val holdUntil = PlayerUi.infoHoldUntil
+    var now by remember { mutableStateOf(SystemClock.uptimeMillis()) }
+    // Réveil à la fin du délai : relu pour cacher.
+    LaunchedEffect(holdUntil) {
+        val wait = holdUntil - SystemClock.uptimeMillis()
+        if (wait > 0) delay(wait)
+        now = SystemClock.uptimeMillis()
+    }
+    return PlayerUi.controlsVisible || PlayerUi.qualityMenuOpen || PlayerUi.moreMenuOpen ||
+        !session.isPlaying || session.state !is PlaybackSession.State.Ready || now < holdUntil
+}
+
+/** Un toucher sur les infos (barre, titre, points) les garde quelques
+ *  secondes, sans le prendre aux boutons dessous. */
+private fun Modifier.holdInfoOnTouch(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent(PointerEventPass.Initial)
+            PlayerUi.holdInfo()
         }
     }
 }
@@ -376,6 +427,11 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
 @Composable
 private fun InfoBar(session: PlaybackSession, nav: Navigator) {
     var quality by remember { mutableStateOf(false) }
+    // Menu ouvert : les infos ne partent pas avec les commandes (rememberInfoShown).
+    DisposableEffect(quality) {
+        PlayerUi.qualityMenuOpen = quality
+        onDispose { PlayerUi.qualityMenuOpen = false }
+    }
     Row(Modifier.fillMaxWidth().background(TU.surface).padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Avatar(session.avatar, 36.dp, Modifier.focusCard({ session.channelLogin?.let { nav.push(Screen.Channel(it)) } }))
@@ -440,6 +496,10 @@ private fun MoreMenu(session: PlaybackSession, nav: Navigator) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(0) }   // 0 : menu, 1 : minuterie, 3 : chapitres, 4 : vitesse
+    DisposableEffect(open) {
+        PlayerUi.moreMenuOpen = open
+        onDispose { PlayerUi.moreMenuOpen = false }
+    }
     Box {
         IconButton(onClick = { page = 0; open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = null, tint = TU.text)

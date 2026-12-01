@@ -239,6 +239,23 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   NewsCards). Pas sur la TV, qui n'a pas de formulaire. Les sources de `tools/i18n/gen-i18n.mjs` reprennent
   `auto_original_slow` et `s7_chat_overlay_pos_sub`, écrits jusque-là seulement dans le JSON généré (une
   régénération les aurait perdus).
+- **Lot du 1er décembre 2026 (cartes et analyse du 29/11)** :
+  - *Masquer les infos sous la vidéo* (carte de dave, Réglages → Lecteur, coupé d'office) : en portrait, la barre de
+    la diffusion, la ligne du titre et la barre des points partent avec les commandes du lecteur et le chat prend leur
+    place. Elles reviennent en touchant la vidéo, en pause, avant que la lecture soit prête, menu des qualités ou ⋮
+    ouvert, et 4 s après un toucher sur elles (rememberInfoShown, PlayerUi.holdInfo) ; la barre des points reste pour
+    un coffre à réclamer. Bandeaux (prédiction, sondage, raid) et message épinglé ne bougent pas.
+  - *Jusqu'à 5 Ma source et 5 Mon proxy* (carte du 30/11), comme l'iPhone : la 1re garde ses clés et sa source
+    (`custom`, `proxy`), les suivantes sont `custom2`… et `proxy2`… (clés suffixées `_2`…), chacune une source de
+    l'ordre avec ses identifiants et son client (MyProxy.Slot). « Ajouter une source » / « Ajouter un proxy » dans les
+    réglages ; noms numérotés (sourceName). Sauvegarde : `customSources` (les proxys restent propres à l'appareil).
+    /stats les compte sous `custom` et `proxy`.
+  - *Bugs de l'analyse du 29/11* : rattrapage du direct mesuré sur la position de la faible latence (AN-50 : il
+    fallait reculer de ~15 s ; même base au changement de flux, retour à sa position et non au point par défaut
+    d'ExoPlayer) ; diffusion Cast reprise après une relance de l'app (AN-42, `cast_active`) ; repères d'une partie
+    téléchargée ramenés une seule fois et relus pour la VOD en ligne (AN-75, `partFrom`) ; « Enregistrer sous » qui
+    survit à la recréation de l'activité (AN-41 : clé fixe, MediaFiles.reattach dans MainActivity) ; Android TV, page
+    d'une chaîne gardée sous le lecteur, sans rien relire, focus sur la carte ouverte (AN-53, TvChannelPage).
 
 </details>
 

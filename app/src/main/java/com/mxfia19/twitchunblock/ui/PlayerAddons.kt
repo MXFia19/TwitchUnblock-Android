@@ -105,6 +105,17 @@ object PlayerUi {
         private set
     var levelUntil by mutableStateOf(0L)
         private set
+    /** « Masquer les infos sous la vidéo » (PlayerPrefs.autoHideInfo) : elles
+     *  restent jusqu'à cette heure (horloge système) après un toucher sur
+     *  elles, et tant que le menu des qualités ou le menu ⋮ est ouvert. */
+    var infoHoldUntil by mutableStateOf(0L)
+        private set
+    var qualityMenuOpen by mutableStateOf(false)
+    var moreMenuOpen by mutableStateOf(false)
+
+    fun holdInfo() {
+        infoHoldUntil = SystemClock.uptimeMillis() + 4_000
+    }
 
     private var seekTotal = 0
     private var seekAt = 0L
@@ -172,9 +183,16 @@ fun PlayerAddons(session: PlaybackSession, nav: Navigator) {
         }
     }
     // Repères de la VOD lue (téléchargée comprise) ; rien pour un direct ou un clip.
+    // Partie téléchargée : ceux de la VOD ramenés à son début (PartMarkers,
+    // partFrom). Ramenés pour une autre lecture (la VOD en ligne, une autre
+    // partie) : relus bruts. Avant, une partie rouverte était décalée une 2e
+    // fois, et la VOD en ligne gardait les repères de la partie (AN-75).
     val vod = session.vodId
-    LaunchedEffect(vod) {
-        if (PlayerUi.markers?.id != vod) PlayerUi.markers = null
+    val part = if (session.isOffline && vod != null)
+        com.mxfia19.twitchunblock.download.Downloads.find(vod)?.takeIf { it.isPart }?.from else null
+    LaunchedEffect(vod, part) {
+        val m = PlayerUi.markers
+        if (m == null || m.id != vod || (m.partFrom != null && m.partFrom != part)) PlayerUi.markers = null
         if (vod != null && PlayerUi.markers == null) PlayerUi.markers = VodMarkersApi.load(vod)
     }
     // VOD dont la piste audio est vide chez Twitch : sondée 4 s après que la

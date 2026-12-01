@@ -146,6 +146,10 @@ object Backup {
             .put("themeAccent", theme.accent.id)
             .put("themeBg", theme.background.id)
             .put("customSource", StreamPrefs.customSource.value.ifEmpty { null } ?: JSONObject.NULL)
+            // Ma source 2 à 5 (carte du 30/11), null si non réglées ; même nom que l'iPhone et le site.
+            .put("customSources", JSONArray((2..StreamPrefs.CUSTOM_SLOTS.last).map {
+                StreamPrefs.customPref(it).value.ifEmpty { null } ?: JSONObject.NULL
+            }))
             .put("hiddenEmotes", JSONArray(emotes.hidden))
             .put("favoriteEmotes", JSONArray(emotes.favorites))
             .put("hiddenTags", JSONArray(Hidden.tags.toList()))
@@ -172,6 +176,8 @@ object Backup {
             .put("android_fillScreen", PlayerPrefs.fillScreen.value)
             // Série 7 : volume et luminosité en glissant (paysage).
             .put("android_swipeLevels", PlayerPrefs.swipeLevels.value)
+            // Infos sous la vidéo masquées en portrait (carte de dave, 21/11).
+            .put("android_autoHideInfo", PlayerPrefs.autoHideInfo.value)
             // Série 6 : réglages du chat (noms de l'iPhone en repli à l'import)
             // et langue des lives des catégories (nom et format du site, null = toutes).
             .put("android_chatKeyboardSuggestions", com.mxfia19.twitchunblock.chat.ChatOptions.keyboardSuggestions.value)
@@ -412,6 +418,14 @@ object Backup {
         } else {
             s.str("customSource")?.let { if (StreamPrefs.setCustomSource(it)) ok("customSource") }
         }
+        // Ma source 2 à 5 : null efface, une adresse refusée laisse celle de l'appareil.
+        s.optJSONArray("customSources")?.let { list ->
+            for (i in 0 until minOf(list.length(), StreamPrefs.CUSTOM_SLOTS.last - 1)) {
+                if (list.isNull(i)) StreamPrefs.setCustomSource("", i + 2)
+                else (list.opt(i) as? String)?.let { StreamPrefs.setCustomSource(it, i + 2) }
+            }
+            ok("customSources")
+        }
         s.arr("hiddenEmotes")?.strings()?.let { emotes.replaceHidden(it); ok("hiddenEmotes") }
         s.arr("favoriteEmotes")?.strings()?.let { emotes.replaceFavorites(it); ok("favoriteEmotes") }
         // Tags masqués (nom du site) : nettoyés comme ici.
@@ -445,6 +459,7 @@ object Backup {
         bool("audioCompressor") { PlayerPrefs.setCompressor(it) }
         bool("android_fillScreen", "ios_fillScreen") { PlayerPrefs.fillScreen.set(it) }
         bool("android_swipeLevels") { PlayerPrefs.swipeLevels.set(it) }
+        bool("android_autoHideInfo") { PlayerPrefs.autoHideInfo.set(it) }
         val opts = com.mxfia19.twitchunblock.chat.ChatOptions
         bool("android_chatKeyboardSuggestions", "ios_chatKeyboardSuggestions") { opts.keyboardSuggestions.set(it) }
         bool("android_showDropsNotice", "ios_showDropsNotice") { opts.dropsCard.set(it) }
@@ -466,7 +481,7 @@ object Backup {
         bool("vodProgress") { VodResume.set(it) }
         // Sources du direct : l'ordre complet (iPhone, site, Android depuis la
         // série 6) ; sinon la première source d'une ancienne sauvegarde Android.
-        val order = s.arr("liveSourceOrder")?.strings()?.takeIf { l -> l.any { it in Config.LIVE_SOURCES || it == "custom" } }
+        val order = s.arr("liveSourceOrder")?.strings()?.takeIf { l -> l.any { it in Config.LIVE_SOURCES || LiveSources.isPersonal(it) } }
         if (order != null) {
             LiveSources.setOrder(order)
             ok("liveSourceOrder")

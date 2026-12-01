@@ -12,31 +12,55 @@ object StreamPrefs {
     /** Ma source : « https://hôte/chemin » d'un serveur luminous-ttv, vide sans. */
     val customSource = stringPref("custom_source", "")
 
+    /** Plusieurs Ma source (carte du 30/11) : 1 (« custom », clé d'avant) puis
+     *  2 à 5 (« custom2 »…, clés suffixées « _2 »…). Comme kCustomSourceSlots (iOS). */
+    val CUSTOM_SLOTS = 1..5
+    private val extraCustom = (2..CUSTOM_SLOTS.last).map { stringPref("custom_source_$it", "") }
+
+    /** Réglage de Ma source n. */
+    fun customPref(slot: Int) = if (slot == 1) customSource else extraCustom[slot - 2]
+
+    /** Source de Ma source n : « custom », puis « custom2 »… */
+    fun customId(slot: Int): String = if (slot == 1) "custom" else "custom$slot"
+
+    /** Numéro de Ma source d'une source (« custom3 » → 3), null pour une autre. */
+    fun customSlot(id: String): Int? {
+        if (id == "custom") return 1
+        if (!id.startsWith("custom")) return null
+        val n = id.removePrefix("custom").toIntOrNull() ?: return null
+        return n.takeIf { it >= 2 && it in CUSTOM_SLOTS }
+    }
+
+    /** Sources « Ma source » réglées, dans l'ordre des réglages. */
+    val customIds: List<String> get() = CUSTOM_SLOTS.filter { customSourceHost(it) != null }.map { customId(it) }
+
     /** Image verticale choisie : les directs suivants qui en ont une partent dessus. */
     val preferVertical = boolPref("prefer_vertical", false)
 
     /** Qualités supérieures (1440p…) par le compte : coupé par défaut, comme sur iPhone. */
     val higherQualities = boolPref("higher_qualities", false)
 
-    /** Ma source saisie : enregistrée si l'adresse est valable (sinon faux,
+    /** Ma source n saisie : enregistrée si l'adresse est valable (sinon faux,
      *  l'ancienne reste) ; vide = retirée. */
-    fun setCustomSource(raw: String): Boolean {
+    fun setCustomSource(raw: String, slot: Int = 1): Boolean {
+        if (slot !in CUSTOM_SLOTS) return false
+        val pref = customPref(slot)
         val trimmed = raw.trim()
-        val was = customSourceHost()
+        val was = customSourceHost(slot)
         if (trimmed.isEmpty()) {
-            customSource.set("")
+            pref.set("")
         } else {
             val base = customSourceBase(trimmed) ?: return false
-            customSource.set(base)
+            pref.set(base)
         }
         // Ordre des sources rangé : Ma source y entre en tête, ou en sort.
-        if (customSourceHost() != was) LiveSources.onCustomChanged()
+        if (customSourceHost(slot) != was) LiveSources.onCustomChanged(slot)
         return true
     }
 
-    /** Hôte et chemin de Ma source, sans « https:// » (comme les autres proxys), null sans. */
-    fun customSourceHost(): String? =
-        customSourceBase(customSource.value)?.removePrefix("https://")
+    /** Hôte et chemin de Ma source n, sans « https:// » (comme les autres proxys), null sans. */
+    fun customSourceHost(slot: Int = 1): String? =
+        customSourceBase(customPref(slot).value)?.removePrefix("https://")
 
     /**
      * Adresse d'un serveur luminous-ttv à soi : https://, un nom de domaine,

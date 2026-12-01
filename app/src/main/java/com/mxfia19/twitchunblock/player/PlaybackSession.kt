@@ -286,7 +286,8 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                     state = State.Error(errorKey(r.info.error))
                     return
                 }
-                Usage.count("live_" + (r.source ?: "unknown"))
+                // Ma source 2, Mon proxy 3… comptés sous « custom » et « proxy ».
+                Usage.count("live_" + (r.source?.let { com.mxfia19.twitchunblock.core.LiveSources.statsId(it) } ?: "unknown"))
                 dvrVideoId = r.dvrVideoId
                 subscriber = r.subscriber
                 isClip = false
@@ -541,9 +542,10 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         seekJob?.cancel()
         val listener = object : Player.Listener {
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-                val edge = PlayerSpeed.liveEdgeMs(player) ?: return
+                // Même base que la mesure du recul (faible latence ou point par défaut).
+                val pos = PlayerSpeed.livePositionBehind(player, behindMs) ?: return
                 player.removeListener(this)
-                player.seekTo(maxOf(0L, edge - behindMs))
+                player.seekTo(pos)
             }
         }
         player.addListener(listener)
