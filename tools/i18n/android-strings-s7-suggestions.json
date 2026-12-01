@@ -102,13 +102,13 @@
     "zh-Hant": "移動聊天室"
   },
   "s7_chat_overlay_pos_sub": {
-    "fr": "En paysage, quand le chat est posé sur l'image : à gauche ou à droite, sur toute la hauteur ou dans un coin. Il se déplace aussi en glissant sa poignée du haut : lâché, il se cale dans le coin ou au milieu du bord le plus proche.",
-    "en": "In landscape, when the chat sits on the video: left or right, full height or in a corner. You can also drag it by its top handle: let go and it snaps to the nearest corner or the middle of the nearest side.",
-    "es": "En horizontal, cuando el chat está sobre la imagen: a la izquierda o a la derecha, a toda la altura o en una esquina. También se mueve arrastrando su asa superior: al soltarlo, se coloca en la esquina o en el centro del borde más cercano.",
-    "ru": "В горизонтальной ориентации, когда чат поверх видео: слева или справа, на всю высоту или в углу. Его также можно перетащить за верхнюю ручку: отпущенный, он встаёт в ближайший угол или в середину ближайшего края.",
-    "it": "In orizzontale, quando la chat è sopra l'immagine: a sinistra o a destra, a tutta altezza o in un angolo. Si sposta anche trascinando la sua maniglia in alto: rilasciata, si aggancia all'angolo o al centro del bordo più vicino.",
-    "ja": "横向きでチャットを映像の上に重ねるときの位置：左か右、全高か隅。上部のハンドルをドラッグして動かすこともでき、離すと最も近い隅か左右の辺の中央に吸着します。",
-    "zh-Hant": "橫向時，聊天室疊在畫面上的位置：左側或右側、全高或角落。也可以拖曳上方的把手移動：放開後會貼齊最近的角落或左右邊的中間。"
+    "fr": "À gauche ou à droite : en colonne à côté de l'image, ou posé dessus. Posé sur l'image, il peut aussi aller dans un coin, et se déplace en glissant sa poignée du haut : lâché, il se cale dans le coin ou au milieu du bord le plus proche.",
+    "en": "Left or right: as a column beside the video, or on top of it. On top of the video, it can also go in a corner, and you can move it by dragging its top handle: let go, it snaps to the nearest corner or edge middle.",
+    "es": "A la izquierda o a la derecha: en columna junto al vídeo, o encima. Encima del vídeo, también puede ir en una esquina y se mueve arrastrando su asa superior: al soltarlo, se coloca en la esquina o en el centro del borde más cercano.",
+    "ru": "Слева или справа: колонкой рядом с видео или поверх него. Поверх видео чат можно поставить в угол и перетаскивать за верхнюю ручку: отпущенный, он встаёт в ближайший угол или середину края.",
+    "it": "A sinistra o a destra: in colonna accanto al video, o sopra. Sopra il video può anche stare in un angolo e si sposta trascinando la maniglia in alto: rilasciata, si aggancia all’angolo o al centro del bordo più vicino.",
+    "ja": "左または右：動画の横に列で表示するか、動画に重ねます。重ねる場合は隅にも置け、上部のハンドルをドラッグして動かせます。離すと、いちばん近い隅か辺の中央に収まります。",
+    "zh-Hant": "左側或右側：以欄位顯示在影片旁，或疊在影片上。疊在影片上時，也可以放在角落，並可拖曳上方的把手移動：放開後會停在最近的角落或邊緣中央。"
   },
   "s7_all_games": {
     "fr": "Tous les jeux",

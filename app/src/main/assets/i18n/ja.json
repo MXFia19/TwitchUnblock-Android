@@ -48,6 +48,8 @@
   "adm_reply_ph": "返信（相手に表示されます）…",
   "adm_seen_needs_update": "「確認済み」は次のサイトリリースで有効になります。サーバーがまだ対応していません。",
   "adm_them": "相手",
+  "announcement_bug": "不具合を報告",
+  "announcement_idea": "アイデアを送る",
   "announcement_open": "開く",
   "ap_account_expired": "Twitch が @{u} のセッションを受け付けなくなりました。このアカウントでもう一度サインインしてください。",
   "ap_account_forget_q": "この端末から @{u} を削除しますか？もう一度使うにはサインインが必要です。",

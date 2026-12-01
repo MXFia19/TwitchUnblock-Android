@@ -9,7 +9,19 @@ import org.json.JSONObject
 /** Annonce du développeur et sondage en cours (Worker), en haut de
  *  l'accueil, comme sur l'iPhone et le site. */
 object News {
-    data class Announcement(val id: String, val title: String, val message: String, val link: String?, val until: Long)
+    /** `action` : boutons vers le formulaire de signalement, choisis dans
+     *  /stats ou /announce (Worker, cleanAnnounceAction) — « bug », « idea »,
+     *  ou « feedback » pour les deux. */
+    data class Announcement(val id: String, val title: String, val message: String, val link: String?, val until: Long, val action: String? = null) {
+        /** Types du formulaire ouverts par ces boutons, dans l'ordre. */
+        val feedbackKinds: List<String>
+            get() = when (action) {
+                "bug" -> listOf("bug")
+                "idea" -> listOf("idea")
+                "feedback" -> listOf("bug", "idea")
+                else -> emptyList()
+            }
+    }
     data class Poll(
         val id: String,
         val question: String,
@@ -49,7 +61,7 @@ object News {
         announcement = a?.let {
             val id = it.str("id") ?: return@let null
             if (AppState.prefs.getString(DISMISSED, null) == id) return@let null
-            Announcement(id, it.str("title") ?: "", it.str("message") ?: "", it.str("link"), it.long("until") ?: 0L)
+            Announcement(id, it.str("title") ?: "", it.str("message") ?: "", it.str("link"), it.long("until") ?: 0L, it.str("action"))
         }
         reaction = announcement?.let { AppState.prefs.getString(REACTED + it.id, null) }
         loadPoll()

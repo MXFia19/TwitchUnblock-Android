@@ -233,6 +233,12 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     En Auto (le défaut), la lecture part sur l'original (Wi-Fi, ou données mobiles réglées « comme en Wi-Fi ») ;
     deux arrêts en une minute et la liste adaptative d'usher reprend pour cette vidéo, avec un avis
     (PlaybackSession.onBuffering). Une VOD en 1080p ne change pas.
+- **Annonces, boutons de signalement (1er décembre 2026)** (comme l'iPhone et le site) : une annonce du développeur
+  peut porter « 🐞 Signaler un bug », « 💡 Proposer une idée » ou les deux (champ `action` du Worker, choisi dans
+  /stats ou dans /announce sur Discord). Ils ouvrent le formulaire de signalement sur ce type (Feedback.pendingKind,
+  NewsCards). Pas sur la TV, qui n'a pas de formulaire. Les sources de `tools/i18n/gen-i18n.mjs` reprennent
+  `auto_original_slow` et `s7_chat_overlay_pos_sub`, écrits jusque-là seulement dans le JSON généré (une
+  régénération les aurait perdus).
 
 </details>
 

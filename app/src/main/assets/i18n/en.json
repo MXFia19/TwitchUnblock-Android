@@ -48,6 +48,8 @@
   "adm_reply_ph": "Reply (the person will see it)…",
   "adm_seen_needs_update": "“Seen” comes with the next site release: the server doesn't know it yet.",
   "adm_them": "The person",
+  "announcement_bug": "Report a bug",
+  "announcement_idea": "Suggest an idea",
   "announcement_open": "Open",
   "ap_account_expired": "Twitch no longer accepts @{u}'s session: sign in again with this account.",
   "ap_account_forget_q": "Remove @{u} from this device? Using it again will require signing in.",

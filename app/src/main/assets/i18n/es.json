@@ -48,6 +48,8 @@
   "adm_reply_ph": "Responder (la persona lo verá)…",
   "adm_seen_needs_update": "«Visto» llega con la próxima publicación del sitio: el servidor aún no lo conoce.",
   "adm_them": "La persona",
+  "announcement_bug": "Informar de un error",
+  "announcement_idea": "Proponer una idea",
   "announcement_open": "Abrir",
   "ap_account_expired": "Twitch ya no acepta la sesión de @{u}: vuelve a iniciar sesión con esta cuenta.",
   "ap_account_forget_q": "¿Quitar @{u} de este dispositivo? Tendrás que volver a iniciar sesión para usarla.",

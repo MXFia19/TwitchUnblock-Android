@@ -48,6 +48,8 @@
   "adm_reply_ph": "回覆（對方會看到）…",
   "adm_seen_needs_update": "「已查看」會隨下次網站更新推出：伺服器還不認識它。",
   "adm_them": "對方",
+  "announcement_bug": "回報問題",
+  "announcement_idea": "提出建議",
   "announcement_open": "開啟",
   "ap_account_expired": "Twitch 不再接受 @{u} 的登入工作階段：請用此帳號重新登入。",
   "ap_account_forget_q": "要從此裝置移除 @{u} 嗎？之後要再使用需重新登入。",

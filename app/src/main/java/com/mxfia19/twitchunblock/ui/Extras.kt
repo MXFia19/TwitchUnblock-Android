@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -145,9 +146,12 @@ fun UpdatePrompt() {
     )
 }
 
-/** Annonce du développeur et sondage, en haut de l'accueil. */
+/** Annonce du développeur et sondage, en haut de l'accueil. `onFeedback` :
+ *  ouvre le formulaire de signalement sur un type (« bug », « idea »), pour
+ *  les boutons de l'annonce ; sans lui (TV, pas de formulaire), ils ne
+ *  s'affichent pas. */
 @Composable
-fun NewsCards() {
+fun NewsCards(onFeedback: ((String) -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val open = rememberLinkOpener()
     News.announcement?.let { a ->
@@ -159,6 +163,26 @@ fun NewsCards() {
                 Text("✕", color = TU.muted, fontSize = 16.sp, modifier = Modifier.focusCard({ News.dismiss() }).padding(horizontal = 6.dp))
             }
             if (a.message.isNotEmpty()) Text(a.message, color = TU.text, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+            // « Signaler un bug », « Proposer une idée » : le premier plein, l'autre en contour.
+            val kinds = a.feedbackKinds
+            if (onFeedback != null && kinds.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    kinds.forEachIndexed { n, kind ->
+                        val label = (if (kind == "idea") "💡 " else "🐞 ") +
+                            AppState.t(if (kind == "idea") "announcement_idea" else "announcement_bug")
+                        val size = if (kinds.size > 1) Modifier.weight(1f) else Modifier
+                        if (n == 0) {
+                            Button(onClick = { onFeedback(kind) }, colors = ButtonDefaults.buttonColors(containerColor = TU.primary), modifier = size) {
+                                Text(label, maxLines = 2, textAlign = TextAlign.Center)
+                            }
+                        } else {
+                            OutlinedButton(onClick = { onFeedback(kind) }, modifier = size) {
+                                Text(label, color = TU.primary, maxLines = 2, textAlign = TextAlign.Center)
+                            }
+                        }
+                    }
+                }
+            }
             a.link?.let { link ->
                 Text(link, color = TU.primary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                      modifier = Modifier.padding(top = 4.dp).focusCard({ open(link) }))
@@ -349,7 +373,10 @@ fun NotificationSettings() {
 fun FeedbackScreen(nav: Navigator) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var kind by remember { mutableStateOf("bug") }
+    // Ouvert par le bouton d'une annonce : sur son type (Feedback.pendingKind), lu une fois.
+    var kind by remember {
+        mutableStateOf(Feedback.pendingKind.also { Feedback.pendingKind = null }?.takeIf { it in listOf("bug", "idea", "other") } ?: "bug")
+    }
     var message by remember { mutableStateOf("") }
     var contact by remember { mutableStateOf("") }
     val photos = remember { mutableStateListOf<String>() }

@@ -48,6 +48,8 @@
   "adm_reply_ph": "Rispondi (la persona vedrà il messaggio)…",
   "adm_seen_needs_update": "“Vista” arriverà con il prossimo aggiornamento del sito: il server non conosce ancora questo stato.",
   "adm_them": "La persona",
+  "announcement_bug": "Segnala un problema",
+  "announcement_idea": "Proponi un’idea",
   "announcement_open": "Apri",
   "ap_account_expired": "Twitch non accetta più la sessione di @{u}: accedi di nuovo con questo account.",
   "ap_account_forget_q": "Rimuovere @{u} da questo dispositivo? Per usarlo di nuovo dovrai accedere.",

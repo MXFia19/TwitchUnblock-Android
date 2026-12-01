@@ -82,6 +82,9 @@ object Feedback {
     /** « Mes signalements » à l'écran (liste ou discussion) : la réponse s'y
      *  voit déjà, pas de bandeau par-dessus. */
     var inboxViewers = 0
+    /** Type où s'ouvrira le formulaire (« idea » depuis le bouton d'une
+     *  annonce) ; lu une fois par FeedbackScreen, « bug » sinon. */
+    var pendingKind: String? = null
 
     /** Nom joint, pour que le développeur reconnaisse qui revient d'un
      *  signalement à l'autre : le compte Twitch (interrupteur allumé

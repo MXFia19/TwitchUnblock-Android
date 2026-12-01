@@ -47,6 +47,7 @@ import com.mxfia19.twitchunblock.core.BrowseRules
 import com.mxfia19.twitchunblock.core.FollowedCategories
 import com.mxfia19.twitchunblock.core.Pins
 import com.mxfia19.twitchunblock.web.WebSession
+import com.mxfia19.twitchunblock.feedback.Feedback
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.mxfia19.twitchunblock.player.PlayRequest
 import kotlinx.coroutines.CoroutineScope
@@ -279,7 +280,10 @@ fun HomeScreen(model: HomeModel, nav: Navigator) {
         verticalArrangement = Arrangement.spacedBy(if (list) 8.dp else 12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        if (BrowsePrefs.showsHome("announcement")) item(span = { GridItemSpan(maxLineSpan) }) { NewsCards() }
+        // Boutons de l'annonce (« Signaler un bug », « Proposer une idée ») : le formulaire sur ce type.
+        if (BrowsePrefs.showsHome("announcement")) item(span = { GridItemSpan(maxLineSpan) }) {
+            NewsCards(onFeedback = { kind -> Feedback.pendingKind = kind; nav.push(Screen.Feedback) })
+        }
         if (HomeCards.showsLogin) item(span = { GridItemSpan(maxLineSpan) }) { LoginCard(nav) }
         if (HomeCards.showsWeb) item(span = { GridItemSpan(maxLineSpan) }) { WebSessionCard(nav) }
         if (actionsOn.isEmpty()) {

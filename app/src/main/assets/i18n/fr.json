@@ -48,6 +48,8 @@
   "adm_reply_ph": "Répondre (visible par la personne)…",
   "adm_seen_needs_update": "« Vu » arrive avec la mise en production du site : le serveur ne le connaît pas encore.",
   "adm_them": "La personne",
+  "announcement_bug": "Signaler un bug",
+  "announcement_idea": "Proposer une idée",
   "announcement_open": "Ouvrir",
   "ap_account_expired": "Twitch n'accepte plus la session de @{u} : reconnecte-toi avec ce compte.",
   "ap_account_forget_q": "Retirer @{u} de cet appareil ? Il faudra te reconnecter pour l'utiliser à nouveau.",
