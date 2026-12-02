@@ -4,6 +4,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.FormBody
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -19,11 +20,64 @@ class HttpResult(val code: Int, val body: String, val quota: String? = null, val
     val ok: Boolean get() = code in 200..299
 }
 
+/** Journal détaillé : chaque requête des clients de l'app (Http.client et
+ *  ceux qui en dérivent, Mon proxy compris) — méthode, hôte et chemin sans
+ *  paramètres (morceaux de plus de 40 caractères masqués : signature des
+ *  playlists), opération GQL, code, temps de réponse et taille. Ni segments
+ *  vidéo ni images (emotes, badges, vignettes : des centaines à l'ouverture
+ *  d'un chat). Réglage coupé : la requête passe telle quelle. */
+object NetTrace : Interceptor {
+    private val MEDIA = Regex("\\.(ts|mp4|m4s|aac|m4a|png|jpe?g|gif|webp|avif|svg)$", RegexOption.IGNORE_CASE)
+    private val IMAGE_HOSTS = setOf("static-cdn.jtvnw.net", "cdn.7tv.app", "cdn.betterttv.net", "cdn.frankerfacez.com", "clips-media-assets2.twitch.tv")
+    private val OPERATION = Regex("\"operationName\"\\s*:\\s*\"([A-Za-z0-9_]{1,60})\"")
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val url = request.url
+        if (!Logger.detailed || url.host in IMAGE_HOSTS || MEDIA.containsMatchIn(url.encodedPath)) return chain.proceed(request)
+        val started = android.os.SystemClock.elapsedRealtime()
+        val path = url.pathSegments.joinToString("/") { if (it.length > 40) "…" else it }
+        var target = "${url.host}/$path".take(120)
+        operation(request)?.let { target += " ($it)" }
+        try {
+            val response = chain.proceed(request)
+            val ms = android.os.SystemClock.elapsedRealtime() - started
+            val length = response.body?.contentLength() ?: -1L
+            val size = when {
+                length < 0 -> "taille ?"
+                length >= 10_240 -> "${length / 1024} Ko"
+                else -> "$length o"
+            }
+            Logger.trace("RÉSEAU", "${request.method} $target → ${response.code}", "$ms ms · $size")
+            return response
+        } catch (e: IOException) {
+            Logger.trace("RÉSEAU", "${request.method} $target en échec",
+                "${android.os.SystemClock.elapsedRealtime() - started} ms · ${e.javaClass.simpleName}")
+            throw e
+        }
+    }
+
+    /** Nom de l'opération d'une requête GQL (« PlaybackAccessToken »). */
+    private fun operation(request: Request): String? {
+        if (request.url.host != "gql.twitch.tv") return null
+        val body = request.body ?: return null
+        return try {
+            if (body.contentLength() !in 1..32_768) return null
+            val buffer = okio.Buffer()
+            body.writeTo(buffer)
+            OPERATION.find(buffer.readUtf8())?.groupValues?.get(1)
+        } catch (e: Exception) {
+            null
+        }
+    }
+}
+
 object Http {
     val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .pingInterval(30, TimeUnit.SECONDS)
+        .addInterceptor(NetTrace)
         .build()
 
     private val JSON = "application/json".toMediaType()

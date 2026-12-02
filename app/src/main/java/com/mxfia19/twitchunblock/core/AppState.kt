@@ -66,6 +66,8 @@ object AppState {
 
     fun init(context: Context) {
         sp = context.getSharedPreferences("tu_prefs", Context.MODE_PRIVATE)
+        // Réglage « Journal détaillé », surveillance du fil principal.
+        Logger.init(context, sp)
         lang = Lang.of(sp.getString("lang", null)) ?: Lang.fromLocale(Locale.getDefault()) ?: Lang.EN
         qualityPref = sp.getString("quality_pref", null)?.takeIf { it in Quality.PREFS } ?: "auto"
         cellularQuality = sp.getString("quality_cellular", null)?.takeIf { it in Quality.CELLULAR_PREFS } ?: "auto"

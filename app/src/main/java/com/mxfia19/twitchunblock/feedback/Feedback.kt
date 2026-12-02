@@ -214,6 +214,9 @@ object Feedback {
             .put("errors", JSONArray(errors)).put("photos", JSONArray(photos))
         // Champs « name » et « nameSource » du Worker (gardés en nm/ns), comme l'iPhone.
         signedName()?.let { (name, source) -> body.put("name", name).put("nameSource", source) }
+        // Réglage « Journal détaillé » actif : ses 400 dernières lignes (dit
+        // dans le formulaire avant l'envoi).
+        Logger.journalForReport().takeIf { it.isNotEmpty() }?.let { body.put("journal", JSONArray(it)) }
         // Worker des signalements : le personnel avec « Tout passer par ce Worker ».
         val base = CustomWorker.base
         val r = Http.postJson("$base/api/feedback", body.toString(), timeout = 30) ?: return "fb_failed"
@@ -317,6 +320,9 @@ object Feedback {
     suspend fun reply(id: String, message: String, photos: List<String>): String? {
         val report = reports.firstOrNull { it.id == id } ?: return "fb_reply_failed"
         val body = JSONObject().put("id", id).put("token", report.token).put("message", message).put("photos", JSONArray(photos))
+        // Réglage « Journal détaillé » actif : joint à la réponse aussi (le
+        // développeur peut demander de l'activer et de refaire le bug).
+        Logger.journalForReport().takeIf { it.isNotEmpty() }?.let { body.put("journal", JSONArray(it)) }
         val r = Http.postJson("${report.origin}/api/feedback/reply", body.toString(), timeout = 30) ?: return "fb_reply_failed"
         val j = parseJson(r.body)
         val i = reports.indexOfFirst { it.id == id }

@@ -256,6 +256,18 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     téléchargée ramenés une seule fois et relus pour la VOD en ligne (AN-75, `partFrom`) ; « Enregistrer sous » qui
     survit à la recréation de l'activité (AN-41 : clé fixe, MediaFiles.reattach dans MainActivity) ; Android TV, page
     d'une chaîne gardée sous le lecteur, sans rien relire, focus sur la carte ouverte (AN-53, TvChannelPage).
+- **Journal détaillé (2 décembre 2026)** (comme l'iPhone et le site) : interrupteur en tête de l'écran du journal,
+  coupé d'office. Actif, l'app note bien plus de choses, rangées à part (3 000 lignes au plus, `Logger.trace`) pour
+  ne jamais pousser les lignes normales hors du journal : étapes du chargement du lecteur avec leur durée sur le fil
+  principal (PlaybackSession.play), qualité demandée, ce que dit Media3 (état, qualité jouée, décodeur et son temps
+  d'ouverture, première image, débit mesuré, images perdues, son en manque, erreurs : PlayerTrace), playlists lues
+  (segments, taille, temps), chaque requête des clients OkHttp de l'app (méthode, hôte et chemin sans paramètres,
+  opération GQL, code, temps, taille ; ni segments ni images : NetTrace), débit du chat, mémoire, chauffe et économie
+  d'énergie (DeviceInfo). L'interrupteur « Détail » les mêle aux autres lignes ; l'export aussi. Un signalement, ou une
+  réponse dans sa discussion, emporte alors les 400 dernières lignes (dit avant l'envoi), jetons, signatures et
+  en-têtes d'autorisation retirés (Logger.scrub, puis le Worker). Nouveau aussi : « Fil principal bloqué » (gel de
+  3 s ou plus au premier plan, MainWatch) avec la dernière étape notée avant le gel (`Logger.step`), comme l'iPhone.
+  Lignes détaillées écrites pour le développeur, jamais traduites.
 
 </details>
 

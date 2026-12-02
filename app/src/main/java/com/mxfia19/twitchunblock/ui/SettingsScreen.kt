@@ -429,12 +429,18 @@ fun LoginScreen(nav: Navigator) {
 
 @Composable
 fun LogsScreen(nav: Navigator) {
-    var entries by remember { mutableStateOf(Logger.snapshot().reversed()) }
+    // Filtre « Détail » : lignes normales et détaillées mêlées, dans l'ordre.
+    var showDetail by remember { mutableStateOf(false) }
+    var detailed by remember { mutableStateOf(Logger.detailed) }
+    fun read() = (if (showDetail) Logger.merged() else Logger.snapshot()).reversed()
+    var entries by remember { mutableStateOf(read()) }
+    var traceCount by remember { mutableStateOf(Logger.traceCount()) }
     // Relu toutes les 1,5 s : l'écran restait figé sur l'état de l'ouverture.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(showDetail) {
         while (true) {
+            entries = read()
+            traceCount = Logger.traceCount()
             kotlinx.coroutines.delay(1500)
-            entries = Logger.snapshot().reversed()
         }
     }
     val time = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
@@ -442,7 +448,16 @@ fun LogsScreen(nav: Navigator) {
         PageHeader(AppState.t("logs"), nav) {
             // Copier, partager, fichier .txt ; dans la langue de l'app (LogsExport.kt).
             LogsExportMenu()
-            TextButton(onClick = { Logger.clear(); entries = emptyList() }) { Text(AppState.t("logs_clear_btn"), color = TU.danger) }
+            TextButton(onClick = { Logger.clear(); entries = emptyList(); traceCount = 0 }) { Text(AppState.t("logs_clear_btn"), color = TU.danger) }
+        }
+        // Journal détaillé : coupé par défaut, à activer avant de refaire un bug
+        // (ses 400 dernières lignes partent alors avec le signalement).
+        Toggle(AppState.t("logs_detailed"), AppState.t("logs_detailed_hint"), detailed) {
+            Logger.setDetailed(it)
+            detailed = it
+        }
+        if (traceCount > 0) {
+            Toggle("${AppState.t("logs_detail_chip")} ($traceCount)", null, showDetail) { showDetail = it }
         }
         LazyColumn(Modifier.fillMaxSize()) {
             items(entries) { e ->

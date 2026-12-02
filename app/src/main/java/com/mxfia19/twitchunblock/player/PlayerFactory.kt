@@ -15,6 +15,7 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.mxfia19.twitchunblock.core.Config
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.MyProxy
 import com.mxfia19.twitchunblock.download.Downloads
 import java.io.ByteArrayOutputStream
@@ -54,6 +55,8 @@ object PlayerFactory {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+            // Journal détaillé : ce que dit le lecteur (rien réglage coupé).
+            .also { it.addAnalyticsListener(PlayerTrace(if (audioFocus) "lecteur" else "tuile")) }
     }
 
     /** Focus audio pris (pause quand une autre app le prend) ou rendu. */
@@ -95,9 +98,20 @@ private class PlaylistRewritingDataSource(private val upstream: DataSource) : Da
         }
         // Fragment d'un téléchargement (« #tu=… », DownloadPart) : pour nous seuls.
         val address = dataSpec.uri.toString().substringBefore('#')
+        val began = android.os.SystemClock.elapsedRealtime()
         // Source « Mon proxy » : ses playlists passent par lui, les segments restent en direct.
-        val original = MyProxy.fetchPlaylist(address) ?: readUpstream(dataSpec, address)
+        val original = try {
+            MyProxy.fetchPlaylist(address) ?: readUpstream(dataSpec, address)
+        } catch (e: java.io.IOException) {
+            Logger.trace("PLAYER", "Playlist en échec", "${dataSpec.uri.host ?: "?"} · ${android.os.SystemClock.elapsedRealtime() - began} ms · ${e.javaClass.simpleName}")
+            throw e
+        }
         val text = String(original, Charsets.UTF_8)
+        if (Logger.detailed) {
+            val segments = text.lineSequence().count { it.startsWith("#EXTINF") }
+            Logger.trace("PLAYER", if (segments == 0) "Liste maîtresse lue" else "Playlist lue",
+                "${dataSpec.uri.host ?: "?"} · $segments segments · ${original.size / 1024} Ko · ${android.os.SystemClock.elapsedRealtime() - began} ms")
+        }
         // Passages coupés (son d'origine tant que le CDN l'a) et partie d'une VOD : VodUnmute.kt.
         val rewritten = VodUnmute.rewrite(text, dataSpec.uri)
         val bytes = if (rewritten !== text) rewritten.toByteArray(Charsets.UTF_8) else original

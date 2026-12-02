@@ -377,11 +377,25 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         }
     }
 
+    /** Journal détaillé : débit du chat, une ligne par minute au plus (un chat
+     *  très rapide peut ralentir l'app ; le texte des messages n'y est jamais). */
+    private var trafficCount = 0
+    private var trafficSince = System.currentTimeMillis()
+    private fun noteTraffic() {
+        if (!Logger.detailed) return
+        trafficCount++
+        val elapsed = System.currentTimeMillis() - trafficSince
+        if (elapsed < 60_000) return
+        Logger.trace("CHAT", "Débit du chat", "#$channel · ${trafficCount * 60_000L / elapsed} messages/min")
+        trafficCount = 0
+        trafficSince = System.currentTimeMillis()
+    }
+
     private fun handle(ws: WebSocket, lines: List<IrcLine>) {
         for (line in lines) {
             when (line.command) {
                 "PING" -> ws.send("PONG :tmi.twitch.tv")
-                "PRIVMSG" -> build(line)?.let { publish(it) }
+                "PRIVMSG" -> build(line)?.let { noteTraffic(); publish(it) }
                 "USERNOTICE" -> notice(line)
                 "CLEARMSG" -> line.tags["target-msg-id"]?.let { id -> markDeleted { it.id == id } }
                 "CLEARCHAT" -> clearChat(line)

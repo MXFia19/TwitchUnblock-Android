@@ -454,6 +454,11 @@ fun FeedbackScreen(nav: Navigator) {
                 }
             }
             Text(AppState.t("fb_info_android"), color = TU.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            // Réglage « Journal détaillé » actif : dit avant l'envoi.
+            if (Logger.detailed) {
+                val lines = minOf(400, Logger.snapshot().size + Logger.traceCount())
+                Text(AppState.t("fb_journal_attached").replace("{n}", lines.toString()), color = TU.muted, fontSize = 12.sp)
+            }
             Button(
                 onClick = {
                     sending = true
@@ -564,6 +569,8 @@ fun FeedbackThreadScreen(id: String, nav: Navigator) {
         } else {
             Column(Modifier.fillMaxWidth().background(TU.surface).padding(8.dp)) {
                 error?.let { Text(AppState.t(it), color = TU.danger, fontSize = 12.sp) }
+                // Réglage « Journal détaillé » actif : la réponse l'emporte aussi.
+                if (Logger.detailed) Text(AppState.t("fb_journal_reply"), color = TU.muted, fontSize = 12.sp)
                 OutlinedTextField(
                     value = reply, onValueChange = { if (it.length <= 2000) reply = it },
                     placeholder = { Text(AppState.t("fb_reply_ph"), color = TU.muted) },

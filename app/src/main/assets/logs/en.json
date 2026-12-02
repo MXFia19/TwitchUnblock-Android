@@ -356,5 +356,10 @@
   "Suivis de l'appareil : liste incomplète": "Device follows: incomplete list",
   "paquet(s) sans réponse": "batch(es) without an answer",
   "Connexion à l'appareil perdue": "Connection to the device lost",
-  "code :": "code:"
+  "code :": "code:",
+  "Fil principal bloqué": "Main thread blocked",
+  "· dernière étape :": "· last step:",
+  "Économie d'énergie non suivie": "Low power mode not tracked",
+  "Journal détaillé activé": "Detailed log on",
+  "Journal détaillé coupé": "Detailed log off"
 }

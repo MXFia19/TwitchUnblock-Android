@@ -455,6 +455,10 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     }
 
     private fun play(key: String, startMs: Long) {
+        // Étapes notées (journal détaillé, et dernière étape d'un « Fil
+        // principal bloqué »), comme l'iPhone.
+        val began = android.os.SystemClock.elapsedRealtime()
+        Logger.step("PLAYER", "Chargement : début", "$key · ${if (isLive) "direct" else "hors direct"} · source ${source ?: "?"} · départ ${startMs / 1000} s")
         quality = key
         readyAt = 0L
         val metadata = MediaMetadata.Builder()
@@ -473,9 +477,12 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                 .setMediaMetadata(metadata).build()
         }
         applyMaxHeight()
+        Logger.step("PLAYER", "Chargement : nouvel élément")
         if (startMs > 0) player.setMediaItem(item, startMs) else player.setMediaItem(item)
+        Logger.step("PLAYER", "Chargement : prepare()")
         player.prepare()
         player.playWhenReady = true
+        Logger.trace("PLAYER", "Chargement : fini", "${android.os.SystemClock.elapsedRealtime() - began} ms sur le fil principal")
     }
 
     /** Liste en cours (image verticale : gardée pour le retour). */
@@ -498,6 +505,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
      *  faux : son seul en arrière-plan et son retour (série 6), pas retenus. */
     fun selectQuality(key: String, remember: Boolean = true) {
         if (key == quality) return
+        Logger.step("PLAYER", "Qualité demandée", "$quality → $key")
         if (remember) autoOriginal = false
         val held = liveHeldMs()
         val pos = if (isLive) -1L else player.currentPosition
