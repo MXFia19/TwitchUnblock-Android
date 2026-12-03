@@ -25,6 +25,12 @@ fun PlayerControlsSettings() {
     Toggle(AppState.t("pl_audio_comp"), AppState.t("pl_audio_comp_sub"), PlayerPrefs.audioCompressor.value) {
         PlayerPrefs.setCompressor(it)
     }
+    // Comme l'iPhone : le seul choix qu'Android laisse à une app (12L et plus).
+    if (Build.VERSION.SDK_INT >= 32) {
+        Choice(AppState.t("tv_spatial"),
+               listOf("auto" to AppState.t("spatial_auto"), "off" to AppState.t("spatial_off")),
+               PlayerPrefs.spatialAudio.value, AppState.t("an_spatial_sub")) { PlayerPrefs.setSpatialAudio(it) }
+    }
     // Série 6 : arrière-plan en son seul (avec « Lecture en arrière-plan »),
     // PiP en quittant le lecteur, pastille de la latence. Comme l'iPhone.
     if (AppState.backgroundPlay) {

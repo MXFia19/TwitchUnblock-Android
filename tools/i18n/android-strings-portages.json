@@ -25,5 +25,14 @@
     "it": "Chat nascosta su questo canale",
     "ja": "このチャンネルではチャットを非表示",
     "zh-Hant": "此頻道的聊天室已隱藏"
+  },
+  "an_spatial_sub": {
+    "fr": "« Désactivé » garde le son en stéréo dans l'app, sans suivi de la tête, même avec des écouteurs compatibles. « Automatique » laisse Android choisir.",
+    "en": "“Off” keeps the sound in stereo in the app, without head tracking, even with compatible headphones. “Automatic” lets Android decide.",
+    "es": "«Desactivado» mantiene el sonido en estéreo en la app, sin seguimiento de la cabeza, incluso con auriculares compatibles. «Automático» deja que Android decida.",
+    "ru": "«Выкл.» оставляет звук в приложении стереофоническим, без отслеживания движений головы, даже с совместимыми наушниками. «Автоматически» — выбор за Android.",
+    "it": "“Disattivato” mantiene l’audio in stereo nell’app, senza rilevamento dei movimenti della testa, anche con cuffie compatibili. “Automatico” lascia decidere ad Android.",
+    "ja": "「オフ」にすると、対応ヘッドフォンでもアプリ内の音声はステレオのままになり、ヘッドトラッキングも無効になります。「自動」では Android が判断します。",
+    "zh-Hant": "「關閉」會讓 App 內的聲音維持立體聲，即使使用相容耳機也沒有頭部追蹤。「自動」則由 Android 決定。"
   }
 }

@@ -86,6 +86,8 @@ class MainActivity : ComponentActivity() {
                 PhoneApp(nav)
                 // Bandeau des avis internes et visite guidée, par-dessus (AppOverlays.kt).
                 AppOverlays(nav)
+                // Réglages envoyés par l'autre app (TU Test ↔ TwitchUnblock).
+                TransferDialogs()
             }
         }
     }
@@ -113,10 +115,12 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
     }
 
-    /** twitchunblock://live/<chaîne> (notification touchée) ; pseudo validé. */
+    /** twitchunblock://live/<chaîne> (notification touchée) ; pseudo validé.
+     *  twitchunblock://import-settings : réglages envoyés par l'autre app. */
     private fun handleLink(intent: Intent?) {
         // Avis touché (réponse à un signalement, drop) : sa page.
         if (openFromNotice(intent, navigator)) return
+        if (com.mxfia19.twitchunblock.core.SettingsTransfer.receive(this, intent, lifecycleScope)) return
         val login = Links.liveLink(intent?.data) ?: return
         // « Regarder » ne ferme pas la notification d'elle-même.
         NotificationManagerCompat.from(this).cancel(LiveNotifier.notificationId(login))

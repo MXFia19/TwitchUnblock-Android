@@ -36,8 +36,10 @@ import kotlinx.coroutines.launch
 //  dessine le lecteur de Twitch, sans rien changer à l'image.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** Une pause pub annoncée par la playlist (ms depuis 1970). */
-data class AdBreak(val id: String, val start: Long, val end: Long)
+/** Une pause pub annoncée par la playlist (ms depuis 1970). `roll` : « pre »
+ *  (pub de Twitch à l'ouverture, X-TV-TWITCH-AD-ROLL-TYPE PREROLL), « mid »
+ *  (pause lancée par la chaîne, MIDROLL) ou « x » (inconnu). */
+data class AdBreak(val id: String, val start: Long, val end: Long, val roll: String = "x")
 
 /** Heure (ms depuis 1970) de l'image affichée d'un direct, null sans
  *  EXT-X-PROGRAM-DATE-TIME. */
@@ -58,7 +60,10 @@ fun displayedTimeMs(player: Player, window: Timeline.Window = Timeline.Window())
  * la fin prévue. Relu toutes les 500 ms dans `scope` (celui de la session).
  */
 @OptIn(UnstableApi::class)
-class AdBreakWatcher(private val player: Player, scope: CoroutineScope, private val managesAudio: Boolean) {
+class AdBreakWatcher(private val player: Player, scope: CoroutineScope, private val managesAudio: Boolean,
+                     /** Lecture principale : chaque pause vue, une fois, avec son
+                      *  type (Usage.countAdBreak, pubs de /stats). Comme l'iPhone. */
+                     private val onBreak: ((String) -> Unit)? = null) {
     /** Secondes avant le retour du direct, null hors pause. */
     var remaining by mutableStateOf<Int?>(null)
         private set
@@ -78,6 +83,9 @@ class AdBreakWatcher(private val player: Player, scope: CoroutineScope, private 
     private var currentEnd: Long? = null
     /** Minuteur de secours : fin prévue + 5 s, en temps réel. */
     private var deadline: Long? = null
+    /** Pauses déjà comptées pour /stats : une seule fois chacune, même revue
+     *  après un changement de qualité ou de source (100 dernières). */
+    private val counted = LinkedHashSet<String>()
 
     init {
         scope.launch {
@@ -119,7 +127,13 @@ class AdBreakWatcher(private val player: Player, scope: CoroutineScope, private 
         val left = maxOf(0L, (brk.end - now + 999) / 1000).toInt()
         if (remaining != left) remaining = left
         if (currentId != brk.id || currentEnd != brk.end) {
-            if (currentId != brk.id) Logger.info("PUB", "Pause pub à l'écran", "$left s restantes")
+            if (currentId != brk.id) {
+                Logger.info("PUB", "Pause pub à l'écran", "$left s restantes")
+                if (onBreak != null && counted.add(brk.id)) {
+                    if (counted.size > 100) counted.remove(counted.first())
+                    onBreak.invoke(brk.roll)
+                }
+            }
             currentId = brk.id
             // Bloc prolongé par une pub annoncée après coup : secours repoussé.
             currentEnd = brk.end
@@ -164,7 +178,12 @@ class AdBreakWatcher(private val player: Player, scope: CoroutineScope, private 
             if (end <= start) continue
             val id = attribute(line, "ID") ?: start.toString()
             if (breaks[id] == null) Logger.info("PUB", "Pause pub annoncée par la playlist", "${(end - start) / 1000} s")
-            breaks[id] = AdBreak(id, start, end)
+            val roll = when (attribute(line, "X-TV-TWITCH-AD-ROLL-TYPE")?.uppercase()) {
+                "PREROLL" -> "pre"
+                "MIDROLL" -> "mid"
+                else -> "x"
+            }
+            breaks[id] = AdBreak(id, start, end, roll)
         }
         // Les plus anciennes ne servent plus (un direct peut durer des heures).
         val old = System.currentTimeMillis() - 3_600_000
@@ -179,7 +198,7 @@ class AdBreakWatcher(private val player: Player, scope: CoroutineScope, private 
         for (next in breaks.values.sortedWith(compareBy<AdBreak>({ it.start }, { it.id }))) {
             val b = block
             if (b != null && next.start <= b.end + 1000) {
-                if (next.end > b.end) block = AdBreak(b.id, b.start, next.end)
+                if (next.end > b.end) block = b.copy(end = next.end)
                 continue
             }
             if (b != null && b.start <= at && at < b.end) return b

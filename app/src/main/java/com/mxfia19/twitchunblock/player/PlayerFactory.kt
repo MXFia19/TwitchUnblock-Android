@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.mxfia19.twitchunblock.core.Config
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.MyProxy
+import com.mxfia19.twitchunblock.core.PlayerPrefs
 import com.mxfia19.twitchunblock.download.Downloads
 import java.io.ByteArrayOutputStream
 
@@ -33,8 +34,19 @@ object PlayerFactory {
         return RewritingFactory(DefaultDataSource.Factory(context, http))
     }
 
-    private val audio: AudioAttributes =
-        AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+    /** Audio spatial « Désactivé » (PlayerPrefs.spatialAudio) : la sortie son
+     *  refuse la spatialisation d'Android 12L et plus (suivi de la tête
+     *  compris) ; « Automatique » : choix d'Android. Comme l'iPhone. */
+    @OptIn(UnstableApi::class)
+    private fun audio(): AudioAttributes =
+        AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .setSpatializationBehavior(if (PlayerPrefs.spatialAudio.value == "off") C.SPATIALIZATION_BEHAVIOR_NEVER
+                                       else C.SPATIALIZATION_BEHAVIOR_AUTO)
+            .build()
+
+    /** Lecteurs créés ici et leur focus audio (fil principal) : l'audio
+     *  spatial changé leur est appliqué tout de suite. */
+    private val players = java.util.WeakHashMap<ExoPlayer, Boolean>()
 
     /** Lecteur : lit d'abord les VODs téléchargées (cache des téléchargements,
      *  sans y écrire), focus audio, pause au débranchement du casque, et
@@ -51,18 +63,31 @@ object PlayerFactory {
         // Renderers par défaut, compresseur audio en plus dans la sortie son (AudioCompressor.kt).
         return ExoPlayer.Builder(context, AudioCompressor.renderers(context))
             .setMediaSourceFactory(DefaultMediaSourceFactory(source))
-            .setAudioAttributes(audio, audioFocus)
+            .setAudioAttributes(audio(), audioFocus)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
             // Journal détaillé : ce que dit le lecteur (rien réglage coupé).
-            .also { it.addAnalyticsListener(PlayerTrace(if (audioFocus) "lecteur" else "tuile")) }
+            .also {
+                it.addAnalyticsListener(PlayerTrace(if (audioFocus) "lecteur" else "tuile"))
+                players[it] = audioFocus
+            }
     }
 
     /** Focus audio pris (pause quand une autre app le prend) ou rendu. */
     @OptIn(UnstableApi::class)
     fun setAudioFocus(player: ExoPlayer, on: Boolean) {
-        player.setAudioAttributes(audio, on)
+        players[player] = on
+        player.setAudioAttributes(audio(), on)
+    }
+
+    /** Audio spatial changé : chaque lecteur garde son focus audio (un
+     *  lecteur libéré ignore l'appel). */
+    @OptIn(UnstableApi::class)
+    fun applySpatialAudio() {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            for ((player, focus) in players.entries.toList()) player.setAudioAttributes(audio(), focus)
+        }
     }
 }
 

@@ -1456,5 +1456,6 @@
   "web_wrong_account": "Ce compte (@{w}) n'est pas celui de l'app (@{a}). Connecte-toi avec @{a}.",
   "open_other_player": "Ouvrir dans un autre lecteur",
   "copy_stream_link": "Copier le lien du flux",
-  "chat_hidden_here": "Chat masqué sur cette chaîne"
+  "chat_hidden_here": "Chat masqué sur cette chaîne",
+  "an_spatial_sub": "« Désactivé » garde le son en stéréo dans l'app, sans suivi de la tête, même avec des écouteurs compatibles. « Automatique » laisse Android choisir."
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seul dossier prêté à l'autre app de la famille (core/SettingsTransfer.kt). -->
+<paths>
+    <cache-path name="transfer" path="transfer/" />
+</paths>

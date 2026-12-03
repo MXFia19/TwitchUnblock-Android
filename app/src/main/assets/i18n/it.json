@@ -1456,5 +1456,6 @@
   "web_wrong_account": "Questo account (@{w}) non è quello dell’app (@{a}). Accedi con @{a}.",
   "open_other_player": "Apri in un altro lettore",
   "copy_stream_link": "Copia il link del flusso",
-  "chat_hidden_here": "Chat nascosta su questo canale"
+  "chat_hidden_here": "Chat nascosta su questo canale",
+  "an_spatial_sub": "“Disattivato” mantiene l’audio in stereo nell’app, senza rilevamento dei movimenti della testa, anche con cuffie compatibili. “Automatico” lascia decidere ad Android."
 }

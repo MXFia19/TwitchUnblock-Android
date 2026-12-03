@@ -178,6 +178,8 @@ object Backup {
             .put("android_swipeLevels", PlayerPrefs.swipeLevels.value)
             // Infos sous la vidéo masquées en portrait (carte de dave, 21/11).
             .put("android_autoHideInfo", PlayerPrefs.autoHideInfo.value)
+            // Audio spatial (« auto » ou « off », comme « ios_spatialAudio »).
+            .put("android_spatialAudio", PlayerPrefs.spatialAudio.value)
             // Série 6 : réglages du chat (noms de l'iPhone en repli à l'import)
             // et langue des lives des catégories (nom et format du site, null = toutes).
             .put("android_chatKeyboardSuggestions", com.mxfia19.twitchunblock.chat.ChatOptions.keyboardSuggestions.value)
@@ -460,6 +462,7 @@ object Backup {
         bool("android_fillScreen", "ios_fillScreen") { PlayerPrefs.fillScreen.set(it) }
         bool("android_swipeLevels") { PlayerPrefs.swipeLevels.set(it) }
         bool("android_autoHideInfo") { PlayerPrefs.autoHideInfo.set(it) }
+        str("android_spatialAudio", "ios_spatialAudio") { it == "auto" || it == "off" }?.let { PlayerPrefs.setSpatialAudio(it) }
         val opts = com.mxfia19.twitchunblock.chat.ChatOptions
         bool("android_chatKeyboardSuggestions", "ios_chatKeyboardSuggestions") { opts.keyboardSuggestions.set(it) }
         bool("android_showDropsNotice", "ios_showDropsNotice") { opts.dropsCard.set(it) }

@@ -51,7 +51,7 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
 <details>
 <summary><b>État du portage</b> · what is ported, batch by batch</summary>
 
-- **Série 1** (en cours) : directs (source **Bulgarie** en test — le relais TwitchUnblock d'un VPS à
+- **Série 1** : directs (source **Bulgarie** en test — le relais TwitchUnblock d'un VPS à
   Sofia prend le jeton, la liste maîtresse et les playlists de la vidéo depuis la Bulgarie, par son IPv6,
   les segments restant en direct —, puis Twitch, dont le jeton est demandé comme Streamlink (lecteur
   « embed », sans Device-ID : bien moins de pubs), Ma source, Mon proxy (série 7), Worker en secours ; les proxys publics
@@ -286,6 +286,22 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     reçoit, part dans la feuille d'Android (VLC, MX Player, mpv…) avec son titre, ou dans le presse-papiers. Pas pour
     une VOD téléchargée (fichier de l'app).
   - Textes : `tools/i18n/android-strings-portages.json` (7 langues).
+- **Portages du 3 décembre 2026, lot 2** (ce qui restait de l'iPhone) :
+  - *Pauses pub comptées dans /stats* : chaque pause vue sur la lecture principale compte une fois
+    (`live_ad_break`), avec son heure, la source du direct et son type (`X-TV-TWITCH-AD-ROLL-TYPE` : PREROLL = pub de
+    Twitch à l'ouverture, MIDROLL = pause lancée par la chaîne). Jointes au signal suivant (`adh`, 48 h au plus),
+    retirées une fois parties, effacées si le partage est coupé (Usage.countAdBreak, AdBreakWatcher).
+  - *Qualité baissée après des calages* : deux calages en une minute sur une qualité fixe (pas au départ, ni juste
+    après un saut) → Auto si le flux l'a, sinon le cran du dessous, jamais une qualité refusée par le CDN, 90 s au
+    moins entre deux baisses, avec l'avis « Connexion lente : qualité automatique ». La préférence ne change pas ; si
+    le CDN refuse la qualité baissée, la lecture revient à celle d'avant (PlaybackSession.lowerAfterStalls).
+  - *Audio spatial* : Réglages → Lecteur, « Automatique » (choix d'Android) ou « Désactivé » (son en stéréo, sans
+    suivi de la tête), Android 12L et plus. Appliqué tout de suite aux lecteurs ouverts (PlayerFactory) ;
+    `android_spatialAudio` dans la sauvegarde (celui de l'iPhone repris à l'import).
+  - *Envoyer mes réglages à TU Test* (et à TwitchUnblock depuis TU Test) : Réglages → Sauvegarde, seulement si
+    l'autre app est installée (`<queries>`). La sauvegarde lui est prêtée en lecture seule (FileProvider), puis elle
+    s'ouvre et demande avant d'importer : Tout, Chaînes seulement ou Annuler (SettingsTransfer, TransferDialogs).
+  - Reste de l'iPhone : connecter une TV LG (scanner son QR code). L'Activité en direct n'existe pas sur Android.
 
 </details>
 

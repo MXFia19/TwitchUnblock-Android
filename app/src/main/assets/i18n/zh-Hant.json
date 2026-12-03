@@ -1455,5 +1455,6 @@
   "web_wrong_account": "這個帳號（@{w}）不是 App 使用的帳號（@{a}）。請以 @{a} 登入。",
   "open_other_player": "用其他播放器開啟",
   "copy_stream_link": "複製串流連結",
-  "chat_hidden_here": "此頻道的聊天室已隱藏"
+  "chat_hidden_here": "此頻道的聊天室已隱藏",
+  "an_spatial_sub": "「關閉」會讓 App 內的聲音維持立體聲，即使使用相容耳機也沒有頭部追蹤。「自動」則由 Android 決定。"
 }

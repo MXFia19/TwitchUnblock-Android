@@ -121,8 +121,12 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
 
     /** Pauses pub de la chaîne (StreamUi, bandeau de la TV) : créé au premier
      *  usage. Seule la lecture principale coupe le son (le multi-live gère le
-     *  sien, la TV le laisse comme l'Apple TV). */
-    val adBreaks by lazy { AdBreakWatcher(player, scope, managesAudio = main) }
+     *  sien, la TV le laisse comme l'Apple TV). Elle seule compte aussi les
+     *  pauses vues pour /stats, avec la source du direct (comme l'iPhone). */
+    val adBreaks by lazy {
+        AdBreakWatcher(player, scope, managesAudio = main,
+                       onBreak = if (main) ({ roll: String -> Usage.countAdBreak(roll, source) }) else null)
+    }
     /** Image verticale (Dual Format) du direct en cours. */
     val vertical by lazy { VerticalFeed(this, scope) }
 
@@ -147,12 +151,18 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     private var seekJob: Job? = null
     private var errors = 0
     /** Original pris par Auto (videoKey) : la liste adaptative d'usher reprend
-     *  s'il cale deux fois en une minute (onBuffering). Premier « prêt » de la
-     *  source en cours et dernier saut, pour ne compter que les vrais arrêts. */
+     *  s'il cale deux fois en une minute (onBuffering). */
     private var autoOriginal = false
-    private val autoStalls = ArrayList<Long>()
+    /** Calages de l'élément en cours (dernière minute) ; premier « prêt » de
+     *  la source en cours et dernier saut, pour ne compter que les vrais arrêts. */
+    private val stalls = ArrayList<Long>()
     private var readyAt = 0L
     private var seekedAt = 0L
+    /** Dernière baisse de qualité après des calages (90 s au moins entre
+     *  deux), et la qualité d'avant : celle où revenir si la qualité baissée
+     *  est refusée par le CDN. Comme l'iPhone (lowerQualityAfterStalls). */
+    private var lastLowering = 0L
+    private var qualityBeforeLowering: String? = null
     /** Qualités que le CDN a refusées pour la lecture en cours
      *  (otherQualityAfterRefusal), oubliées à la prochaine ouverture. */
     private val refusedQualities = HashSet<String>()
@@ -234,6 +244,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         state = State.Loading()
         errors = 0
         refusedQualities.clear()
+        qualityBeforeLowering = null
         chapters = emptyList()
         master = Master()
         qualities = emptyList()
@@ -441,7 +452,6 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         autoOriginal = !forceAuto && Quality.isAuto(key) && m.links["Source"] != null &&
             (m.variants["Source"]?.height ?: 0) > 1080 &&
             (!NetworkStatus.isCellular || AppState.cellularQuality == "same")
-        autoStalls.clear()
         return if (autoOriginal) "Source" else key
     }
 
@@ -465,6 +475,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         Logger.step("PLAYER", "Chargement : début", "$key · ${if (isLive) "direct" else "hors direct"} · source ${source ?: "?"} · départ ${startMs / 1000} s")
         quality = key
         readyAt = 0L
+        stalls.clear()
         val metadata = MediaMetadata.Builder()
             .setTitle(title.ifEmpty { channelName ?: "TwitchUnblock" })
             .setArtist(channelName)
@@ -510,7 +521,10 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     fun selectQuality(key: String, remember: Boolean = true) {
         if (key == quality) return
         Logger.step("PLAYER", "Qualité demandée", "$quality → $key")
-        if (remember) autoOriginal = false
+        if (remember) {
+            autoOriginal = false
+            qualityBeforeLowering = null
+        }
         val held = liveHeldMs()
         val pos = if (isLive) -1L else player.currentPosition
         play(key, pos)
@@ -520,23 +534,52 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         Logger.info("PLAYER", "Qualité choisie", key)
     }
 
-    /** Original pris par Auto qui cale : au deuxième arrêt en une minute (pas
-     *  au départ de la source, ni juste après un saut), la liste adaptative
-     *  d'usher (Auto) reprend pour cette vidéo, avec un avis. La préférence
-     *  reste Auto. */
+    /** Calage en pleine lecture (pas au départ de la source, ni juste après
+     *  un saut). Au deuxième en une minute : l'original pris par Auto rend la
+     *  main à la liste adaptative d'usher (Auto), avec un avis ; sur une
+     *  qualité fixe, la qualité baisse (lowerAfterStalls). La préférence ne
+     *  change pas. */
     private fun onBuffering() {
         val key = quality ?: return
-        if (!autoOriginal || !Quality.isSource(key) || master.text == null || !player.playWhenReady) return
+        if (!player.playWhenReady || isOffline) return
         val now = android.os.SystemClock.elapsedRealtime()
         if (readyAt == 0L || now - readyAt < 2_000 || now - seekedAt < 1_500) return
-        autoStalls.removeAll { now - it > 60_000 }
-        autoStalls += now
-        if (autoStalls.size < 2) return
-        autoOriginal = false
-        autoStalls.clear()
-        Logger.info("PLAYER", "Original trop lourd pour la connexion : retour en Auto")
-        com.mxfia19.twitchunblock.ui.PlayerUi.flash(AppState.t("auto_original_slow"), 3_000)
-        scope.launch { selectQuality(Quality.AUTO, remember = false) }
+        stalls.removeAll { now - it > 60_000 }
+        stalls += now
+        if (stalls.size < 2) return
+        if (autoOriginal && Quality.isSource(key) && master.text != null) {
+            autoOriginal = false
+            stalls.clear()
+            Logger.info("PLAYER", "Original trop lourd pour la connexion : retour en Auto")
+            com.mxfia19.twitchunblock.ui.PlayerUi.flash(AppState.t("auto_original_slow"), 3_000)
+            scope.launch { selectQuality(Quality.AUTO, remember = false) }
+            return
+        }
+        // Lecture principale seulement, comme l'iPhone (le multi-live est en Auto).
+        if (main) lowerAfterStalls(key, now)
+    }
+
+    /** Calages répétés sur une qualité fixe (débit trop faible : données
+     *  mobiles, Wi-Fi faible) : Auto (la qualité suit le débit) si le flux
+     *  l'a, sinon le cran du dessous, jamais une qualité que le CDN a
+     *  refusée ; 90 s au moins entre deux baisses, avec un avis. Seul ce
+     *  lecteur passe plus bas. Comme l'iPhone (lowerQualityAfterStalls). */
+    private fun lowerAfterStalls(current: String, now: Long) {
+        if (Quality.isAuto(current) || Quality.isAudio(current) || now - lastLowering < 90_000) return
+        lastLowering = now
+        stalls.clear()
+        val keys = master.links.keys
+        val next = Quality.AUTO.takeIf { master.text != null && it !in refusedQualities } ?: run {
+            val video = keys.filter { it !in refusedQualities && !Quality.isAudio(it) && !Quality.isAuto(it) }
+                .sortedByDescending { Quality.height(it, keys, master.variants) }
+            val i = video.indexOf(current)
+            if (i >= 0) video.getOrNull(i + 1) else null
+        }
+        if (next == null || next == current) return
+        Logger.warn("PLAYER", "Calages répétés : qualité baissée", "$current → $next")
+        qualityBeforeLowering = current
+        com.mxfia19.twitchunblock.ui.PlayerUi.flash(AppState.t("slow_network_quality"), 4_000)
+        scope.launch { selectQuality(next, remember = false) }
     }
 
     /** Direct reculé (au-delà du retard normal, 3 s) : ce recul (ms), à garder
@@ -655,7 +698,8 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     /** VOD refusée par le CDN dans la qualité jouée (l'iPhone restait sur
      *  « Réessayer » : fb_mws3q3qr) : la qualité est écartée jusqu'à la
      *  prochaine ouverture, comme celle de l'adresse refusée (une variante
-     *  d'Auto), et la lecture repart au même endroit dans une autre : Auto si
+     *  d'Auto), et la lecture repart au même endroit dans une autre : celle
+     *  d'avant une baisse après des calages (lowerAfterStalls), sinon Auto si
      *  c'est l'original pris par Auto, sinon la plus proche en dessous, puis
      *  au-dessus, puis Auto. Pas retenue comme préférence. Faux : rien
      *  d'autre à essayer, l'erreur reste. Comme l'iPhone (vodQualityFailed). */
@@ -670,7 +714,9 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         val video = keys.filter { it !in refusedQualities && !Quality.isAudio(it) && !Quality.isAuto(it) }
             .sortedByDescending(height)
         val h = height(current)
-        val next = (if (autoOriginal && Quality.isSource(current)) auto else null)
+        val back = qualityBeforeLowering?.takeIf { it !in refusedQualities && master.links[it] != null }
+        qualityBeforeLowering = null
+        val next = back ?: (if (autoOriginal && Quality.isSource(current)) auto else null)
             ?: video.firstOrNull { height(it) < h } ?: video.lastOrNull { height(it) >= h } ?: auto
         autoOriginal = false
         if (next == null) return false

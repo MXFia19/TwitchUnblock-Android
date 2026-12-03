@@ -55,6 +55,7 @@ import com.mxfia19.twitchunblock.core.CustomWorker
 import com.mxfia19.twitchunblock.core.Features
 import com.mxfia19.twitchunblock.core.Format
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.SettingsTransfer
 import com.mxfia19.twitchunblock.core.Updates
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -239,17 +240,9 @@ fun BackupRows() {
 
     fun applyImport(file: Backup.Pending, scopeOf: Backup.Scope) {
         pending = null
-        val s = Backup.apply(file, scopeOf)
-        // Dans la langue que l'import a peut-être changée.
-        val text = importSummary(s, scopeOf)
+        val text = applyBackupImport(file, scopeOf)
         message = text
         summary = text
-        if (scopeOf == Backup.Scope.ALL) {
-            Logger.info("BACKUP", "Import : ${s.follows} chaîne(s) ajoutée(s)",
-                        "tout · ${s.settings} réglage(s) repris, ${s.settingsIgnored} ignoré(s), ${s.continueWatching} vidéo(s) à reprendre")
-        } else {
-            Logger.info("BACKUP", "Import : ${s.follows} chaîne(s) ajoutée(s)", "chaînes seulement")
-        }
     }
 
     Text(AppState.t("backup_sub"), color = TU.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
@@ -260,6 +253,28 @@ fun BackupRows() {
             Text(AppState.t("import_data"), color = TU.text)
         }
         if (exporting) CircularProgressIndicator(color = TU.primary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+    }
+    // Envoi direct à l'autre app (TwitchUnblock ↔ TU Test), sans fichier :
+    // seulement si elle est installée (SettingsTransfer). Comme l'iPhone.
+    val targets = remember { SettingsTransfer.targets(context) }
+    for (peer in targets) {
+        OutlinedButton(onClick = {
+            message = null
+            exporting = true
+            scope.launch {
+                try {
+                    if (!SettingsTransfer.send(context, peer)) message = AppState.t("transfer_failed").replace("{app}", peer.name)
+                } finally {
+                    exporting = false
+                }
+            }
+        }, enabled = !exporting, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp)) {
+            Text(AppState.t("transfer_send").replace("{app}", peer.name), color = TU.text)
+        }
+    }
+    if (targets.isNotEmpty()) {
+        Text(AppState.t("transfer_sub"), color = TU.muted, fontSize = 12.sp,
+             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
     }
     message?.let { Text(it, color = TU.primary, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) }
     Toggle(AppState.t("cloud_sync"), AppState.t("cloud_sync_sub"), Features.cloudSync.value) {
@@ -276,37 +291,78 @@ fun BackupRows() {
     }
 
     pending?.let { file ->
-        AlertDialog(
-            onDismissRequest = { pending = null },
-            title = { Text(AppState.t("import_choice_title")) },
-            text = { Text(AppState.t("import_choice_msg")) },
-            confirmButton = {
-                TextButton(onClick = { applyImport(file, Backup.Scope.ALL) }) { Text(AppState.t("import_all"), color = TU.primary) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { pending = null }) { Text(AppState.t("cancel"), color = TU.muted) }
-                    TextButton(onClick = { applyImport(file, Backup.Scope.CHANNELS_ONLY) }) {
-                        Text(AppState.t("import_channels_only"), color = TU.primary)
-                    }
+        ImportChoiceDialog { choice -> if (choice == null) pending = null else applyImport(file, choice) }
+    }
+    summary?.let { text -> ImportInfoDialog(AppState.t("import_sum_title"), text) { summary = null } }
+}
+
+/** Réglages reçus de l'autre app (SettingsTransfer) : le choix, puis ce qui
+ *  a été repris ; illisibles, un avis. Par-dessus tout l'écran (MainActivity). */
+@Composable
+fun TransferDialogs() {
+    var summary by remember { mutableStateOf<String?>(null) }
+    SettingsTransfer.pending?.let { file ->
+        ImportChoiceDialog { choice ->
+            SettingsTransfer.pending = null
+            if (choice == null) Logger.info("BACKUP", "Réglages reçus : import annulé")
+            else summary = applyBackupImport(file, choice)
+        }
+    }
+    summary?.let { text -> ImportInfoDialog(AppState.t("import_sum_title"), text) { summary = null } }
+    if (SettingsTransfer.unreadable) {
+        ImportInfoDialog(AppState.t("backup"), AppState.t("transfer_bad")) { SettingsTransfer.unreadable = false }
+    }
+}
+
+/** « Importer ? » : Tout, Chaînes seulement, ou Annuler (null). */
+@Composable
+private fun ImportChoiceDialog(onChoice: (Backup.Scope?) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onChoice(null) },
+        title = { Text(AppState.t("import_choice_title")) },
+        text = { Text(AppState.t("import_choice_msg")) },
+        confirmButton = {
+            TextButton(onClick = { onChoice(Backup.Scope.ALL) }) { Text(AppState.t("import_all"), color = TU.primary) }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onChoice(null) }) { Text(AppState.t("cancel"), color = TU.muted) }
+                TextButton(onClick = { onChoice(Backup.Scope.CHANNELS_ONLY) }) {
+                    Text(AppState.t("import_channels_only"), color = TU.primary)
                 }
-            },
-            containerColor = TU.surface,
-            titleContentColor = TU.text,
-            textContentColor = TU.muted,
-        )
+            }
+        },
+        containerColor = TU.surface,
+        titleContentColor = TU.text,
+        textContentColor = TU.muted,
+    )
+}
+
+/** Ce qu'un import a repris, ou un avis, avec « Fermer ». */
+@Composable
+private fun ImportInfoDialog(title: String, text: String, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = onClose) { Text(AppState.t("close"), color = TU.primary) } },
+        containerColor = TU.surface,
+        titleContentColor = TU.text,
+        textContentColor = TU.text,
+    )
+}
+
+/** Sauvegarde appliquée (fichier ou autre app) et notée au journal : son
+ *  résumé, dans la langue que l'import a peut-être changée. */
+private fun applyBackupImport(file: Backup.Pending, scope: Backup.Scope): String {
+    val s = Backup.apply(file, scope)
+    if (scope == Backup.Scope.ALL) {
+        Logger.info("BACKUP", "Import : ${s.follows} chaîne(s) ajoutée(s)",
+                    "tout · ${s.settings} réglage(s) repris, ${s.settingsIgnored} ignoré(s), ${s.continueWatching} vidéo(s) à reprendre")
+    } else {
+        Logger.info("BACKUP", "Import : ${s.follows} chaîne(s) ajoutée(s)", "chaînes seulement")
     }
-    summary?.let { text ->
-        AlertDialog(
-            onDismissRequest = { summary = null },
-            title = { Text(AppState.t("import_sum_title")) },
-            text = { Text(text) },
-            confirmButton = { TextButton(onClick = { summary = null }) { Text(AppState.t("close"), color = TU.primary) } },
-            containerColor = TU.surface,
-            titleContentColor = TU.text,
-            textContentColor = TU.text,
-        )
-    }
+    return importSummary(s, scope)
 }
 
 /** Une ligne par sorte de chose reprise, comme l'iPhone. */

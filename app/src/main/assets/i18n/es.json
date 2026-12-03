@@ -1456,5 +1456,6 @@
   "web_wrong_account": "Esta cuenta (@{w}) no es la de la app (@{a}). Inicia sesión con @{a}.",
   "open_other_player": "Abrir en otro reproductor",
   "copy_stream_link": "Copiar enlace de la transmisión",
-  "chat_hidden_here": "Chat oculto en este canal"
+  "chat_hidden_here": "Chat oculto en este canal",
+  "an_spatial_sub": "«Desactivado» mantiene el sonido en estéreo en la app, sin seguimiento de la cabeza, incluso con auriculares compatibles. «Automático» deja que Android decida."
 }
