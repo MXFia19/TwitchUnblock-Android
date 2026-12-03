@@ -1452,5 +1452,8 @@
   "web_only": "Web セッションのみ",
   "web_reconnect": "セッションを復旧",
   "web_version": "Web 版",
-  "web_wrong_account": "このアカウント (@{w}) はアプリのアカウント (@{a}) ではありません。@{a} でサインインしてください。"
+  "web_wrong_account": "このアカウント (@{w}) はアプリのアカウント (@{a}) ではありません。@{a} でサインインしてください。",
+  "open_other_player": "別のプレーヤーで開く",
+  "copy_stream_link": "ストリームのリンクをコピー",
+  "chat_hidden_here": "このチャンネルではチャットを非表示"
 }

@@ -268,6 +268,24 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   en-têtes d'autorisation retirés (Logger.scrub, puis le Worker). Nouveau aussi : « Fil principal bloqué » (gel de
   3 s ou plus au premier plan, MainWatch) avec la dernière étape notée avant le gel (`Logger.step`), comme l'iPhone.
   Lignes détaillées écrites pour le développeur, jamais traduites.
+- **Portages du 3 décembre 2026** (liste des portages de l'inventaire du 29/11, lot 1) :
+  - *Qualité de VOD refusée par le CDN* (comme l'iPhone, fb_mws3q3qr) : une playlist refusée (HTTP 403, 404, 410)
+    ne finit plus sur « Réessayer » après les relances d'ExoPlayer et de l'app. La qualité est écartée jusqu'à la
+    prochaine ouverture (avec la variante d'Auto refusée) et la lecture repart au même endroit : Auto si c'était
+    l'original pris par Auto, sinon la qualité la plus proche en dessous, puis au-dessus, puis Auto ; pas retenue
+    comme préférence (PlaybackSession.otherQualityAfterRefusal). Un segment refusé garde d'abord les relances des
+    passages coupés (VodUnmute.distrust). Directs, clips et VODs téléchargées : rien ne change. Android TV aussi
+    (même PlaybackSession).
+  - *Chat masqué retenu pour une chaîne* (comme les TV) : en paysage, replier le chat au bouton du chat le fait pour
+    la chaîne regardée seulement (« Chat masqué sur cette chaîne ») ; l'afficher, en colonne ou posé sur l'image,
+    reste le réglage de toutes les chaînes et retire la chaîne de la liste (LandscapeChatPrefs, 200 chaînes).
+    Appui long sur le bouton d'une chaîne masquée : « Garder pour toutes les chaînes » ou « Revenir au réglage par
+    défaut ».
+  - *Ouvrir dans un autre lecteur, copier le lien du flux* (comme l'iPhone et le site) : deux lignes du menu ⋮ du
+    lecteur. Le flux de la qualité jouée (en Auto, la plus proche de la qualité préférée), tel que la lecture le
+    reçoit, part dans la feuille d'Android (VLC, MX Player, mpv…) avec son titre, ou dans le presse-papiers. Pas pour
+    une VOD téléchargée (fichier de l'app).
+  - Textes : `tools/i18n/android-strings-portages.json` (7 langues).
 
 </details>
 

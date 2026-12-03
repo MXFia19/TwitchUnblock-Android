@@ -1453,5 +1453,8 @@
   "web_only": "Session web seulement",
   "web_reconnect": "Rétablir la session",
   "web_version": "Version web",
-  "web_wrong_account": "Ce compte (@{w}) n'est pas celui de l'app (@{a}). Connecte-toi avec @{a}."
+  "web_wrong_account": "Ce compte (@{w}) n'est pas celui de l'app (@{a}). Connecte-toi avec @{a}.",
+  "open_other_player": "Ouvrir dans un autre lecteur",
+  "copy_stream_link": "Copier le lien du flux",
+  "chat_hidden_here": "Chat masqué sur cette chaîne"
 }

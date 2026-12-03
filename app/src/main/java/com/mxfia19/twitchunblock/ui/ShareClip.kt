@@ -62,6 +62,35 @@ fun shareViaSheet(context: Context, url: String) {
     }
 }
 
+/** Adresse du flux à donner à une autre app (autre lecteur, presse-papiers) :
+ *  celle de la qualité jouée, sinon (Auto : liste maîtresse sans adresse) la
+ *  plus proche de la qualité préférée. Telle que la lecture la reçoit (relais
+ *  ou Worker compris). null : rien de lu, ou une VOD téléchargée (fichier de
+ *  l'app). Comme le site (currentStreamUrl). */
+fun externalStreamUrl(session: PlaybackSession): String? {
+    val links = session.links
+    if (session.isOffline || links.isEmpty() || session.state !is PlaybackSession.State.Ready) return null
+    val key = session.quality?.takeIf { it in links }
+        ?: com.mxfia19.twitchunblock.core.Quality.preferred(links.keys, AppState.qualityPref, session.currentMaster.variants)
+    return links[key] ?: links.values.firstOrNull()
+}
+
+/** Ouvre le flux dans un autre lecteur installé (VLC, MX Player, mpv…),
+ *  choisi dans la feuille d'Android, avec le titre pour ceux qui le lisent.
+ *  Comme « Ouvrir dans VLC / Infuse » sur l'iPhone et le site. */
+fun openInOtherPlayer(context: Context, url: String, title: String) {
+    val view = Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse(url), "video/*")
+        .putExtra("title", title)
+    val chooser = Intent.createChooser(view, AppState.t("open_other_player"))
+    if (context !is Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(chooser)
+        Logger.info("PLAYER", "Flux ouvert dans un autre lecteur")
+    } catch (e: Exception) {
+        Logger.warn("PLAYER", "Autre lecteur impossible à ouvrir", e.message)
+    }
+}
+
 /** Fenêtre du clip (lecteur) : création en cours, puis le lien (copier,
  *  partager), l'erreur (réessayer) ou la session web à connecter — le clip
  *  part alors au même instant, au retour de la connexion. */

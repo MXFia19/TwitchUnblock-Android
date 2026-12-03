@@ -1453,5 +1453,8 @@
   "web_only": "Web session only",
   "web_reconnect": "Restore the session",
   "web_version": "Web version",
-  "web_wrong_account": "This account (@{w}) isn't the app's account (@{a}). Sign in with @{a}."
+  "web_wrong_account": "This account (@{w}) isn't the app's account (@{a}). Sign in with @{a}.",
+  "open_other_player": "Open in another player",
+  "copy_stream_link": "Copy stream link",
+  "chat_hidden_here": "Chat hidden on this channel"
 }

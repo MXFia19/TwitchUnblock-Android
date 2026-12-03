@@ -1452,5 +1452,8 @@
   "web_only": "僅網頁工作階段",
   "web_reconnect": "恢復工作階段",
   "web_version": "網頁版",
-  "web_wrong_account": "這個帳號（@{w}）不是 App 使用的帳號（@{a}）。請以 @{a} 登入。"
+  "web_wrong_account": "這個帳號（@{w}）不是 App 使用的帳號（@{a}）。請以 @{a} 登入。",
+  "open_other_player": "用其他播放器開啟",
+  "copy_stream_link": "複製串流連結",
+  "chat_hidden_here": "此頻道的聊天室已隱藏"
 }

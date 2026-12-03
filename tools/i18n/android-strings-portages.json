@@ -1,0 +1,29 @@
+{
+  "open_other_player": {
+    "fr": "Ouvrir dans un autre lecteur",
+    "en": "Open in another player",
+    "es": "Abrir en otro reproductor",
+    "ru": "Открыть в другом плеере",
+    "it": "Apri in un altro lettore",
+    "ja": "別のプレーヤーで開く",
+    "zh-Hant": "用其他播放器開啟"
+  },
+  "copy_stream_link": {
+    "fr": "Copier le lien du flux",
+    "en": "Copy stream link",
+    "es": "Copiar enlace de la transmisión",
+    "ru": "Копировать ссылку на поток",
+    "it": "Copia il link del flusso",
+    "ja": "ストリームのリンクをコピー",
+    "zh-Hant": "複製串流連結"
+  },
+  "chat_hidden_here": {
+    "fr": "Chat masqué sur cette chaîne",
+    "en": "Chat hidden on this channel",
+    "es": "Chat oculto en este canal",
+    "ru": "Чат скрыт на этом канале",
+    "it": "Chat nascosta su questo canale",
+    "ja": "このチャンネルではチャットを非表示",
+    "zh-Hant": "此頻道的聊天室已隱藏"
+  }
+}

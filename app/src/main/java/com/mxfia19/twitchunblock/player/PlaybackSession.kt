@@ -153,6 +153,9 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     private val autoStalls = ArrayList<Long>()
     private var readyAt = 0L
     private var seekedAt = 0L
+    /** Qualités que le CDN a refusées pour la lecture en cours
+     *  (otherQualityAfterRefusal), oubliées à la prochaine ouverture. */
+    private val refusedQualities = HashSet<String>()
 
     init {
         player.addListener(object : Player.Listener {
@@ -230,6 +233,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         openCount++
         state = State.Loading()
         errors = 0
+        refusedQualities.clear()
         chapters = emptyList()
         master = Master()
         qualities = emptyList()
@@ -611,8 +615,15 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         // sondé « servi » puis effacé. Sans ça, chaque relance relisait la même
         // playlist gardée et retombait dessus. Plus d'originaux pour cette VOD :
         // la relance ci-dessous relit une playlist sans eux.
-        val http = error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+        val http = httpError(error)
         if (!isLive && http != null && http.responseCode == 403) VodUnmute.distrust(http.dataSpec.uri.toString())
+        // Qualité refusée par le CDN (403, 404, 410) : sa playlist, tout de
+        // suite (la relire ne sert à rien, et ExoPlayer l'a déjà relue trois
+        // fois) ; un segment, après les relances ci-dessous (passages coupés).
+        val refused = http?.takeIf { it.responseCode in REFUSED_CODES }?.dataSpec?.uri
+        val playlistRefused = refused != null &&
+            (refused.toString() == quality?.let { master.links[it] } || refused.path.orEmpty().endsWith(".m3u8"))
+        if (playlistRefused && otherQualityAfterRefusal(refused.toString())) return
         if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW || errors <= 3) {
             // Direct trop loin derrière, ou coupure passagère : on reprend.
             retryJob?.cancel()
@@ -624,8 +635,51 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
             }
             return
         }
+        if (refused != null && otherQualityAfterRefusal(refused.toString())) return
         if (!isClip) Usage.count(if (isLive) "live_play_fail" else "vod_play_fail")
         state = State.Error(if (isOffline) "err_vod_unavailable" else "err_playback")
+    }
+
+    /** Réponse HTTP en erreur dans l'erreur du lecteur ou ses causes. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun httpError(error: Throwable): androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException? {
+        var e: Throwable? = error
+        var depth = 0
+        while (e != null && depth++ < 8) {
+            if (e is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) return e
+            e = e.cause
+        }
+        return null
+    }
+
+    /** VOD refusée par le CDN dans la qualité jouée (l'iPhone restait sur
+     *  « Réessayer » : fb_mws3q3qr) : la qualité est écartée jusqu'à la
+     *  prochaine ouverture, comme celle de l'adresse refusée (une variante
+     *  d'Auto), et la lecture repart au même endroit dans une autre : Auto si
+     *  c'est l'original pris par Auto, sinon la plus proche en dessous, puis
+     *  au-dessus, puis Auto. Pas retenue comme préférence. Faux : rien
+     *  d'autre à essayer, l'erreur reste. Comme l'iPhone (vodQualityFailed). */
+    private fun otherQualityAfterRefusal(refusedUrl: String): Boolean {
+        val current = quality
+        if (isLive || isClip || isOffline || current == null) return false
+        refusedQualities += current
+        master.links.entries.firstOrNull { it.value == refusedUrl }?.let { refusedQualities += it.key }
+        val keys = master.links.keys
+        val height = { k: String -> if (Quality.isAuto(k)) Int.MAX_VALUE else Quality.height(k, keys, master.variants) }
+        val auto = Quality.AUTO.takeIf { master.text != null && it !in refusedQualities }
+        val video = keys.filter { it !in refusedQualities && !Quality.isAudio(it) && !Quality.isAuto(it) }
+            .sortedByDescending(height)
+        val h = height(current)
+        val next = (if (autoOriginal && Quality.isSource(current)) auto else null)
+            ?: video.firstOrNull { height(it) < h } ?: video.lastOrNull { height(it) >= h } ?: auto
+        autoOriginal = false
+        if (next == null) return false
+        Logger.warn("PLAYER", "Qualité refusée par le CDN : autre qualité", "$current → $next")
+        errors = 0
+        // Hors du rappel d'erreur du lecteur ; annulé par open() comme une relance.
+        retryJob?.cancel()
+        retryJob = scope.launch { selectQuality(next, remember = false) }
+        return true
     }
 
     private suspend fun refreshStats(login: String) {
@@ -667,6 +721,9 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     }
 
     companion object {
+        /** Refus du CDN (qualité ou fichier absent), pas une coupure du réseau. */
+        private val REFUSED_CODES = setOf(403, 404, 410)
+
         fun errorKey(code: String): String = when (code) {
             "not_found" -> "not_found"
             "network" -> "err_network"

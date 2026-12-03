@@ -1453,5 +1453,8 @@
   "web_only": "Solo sesión web",
   "web_reconnect": "Restablecer la sesión",
   "web_version": "Versión web",
-  "web_wrong_account": "Esta cuenta (@{w}) no es la de la app (@{a}). Inicia sesión con @{a}."
+  "web_wrong_account": "Esta cuenta (@{w}) no es la de la app (@{a}). Inicia sesión con @{a}.",
+  "open_other_player": "Abrir en otro reproductor",
+  "copy_stream_link": "Copiar enlace de la transmisión",
+  "chat_hidden_here": "Chat oculto en este canal"
 }
