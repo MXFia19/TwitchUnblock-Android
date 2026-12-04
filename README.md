@@ -302,6 +302,13 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     l'autre app est installée (`<queries>`). La sauvegarde lui est prêtée en lecture seule (FileProvider), puis elle
     s'ouvre et demande avant d'importer : Tout, Chaînes seulement ou Annuler (SettingsTransfer, TransferDialogs).
   - Reste de l'iPhone : connecter une TV LG (scanner son QR code). L'Activité en direct n'existe pas sur Android.
+- **Signalements rattachés au compte Twitch (4 décembre 2026)** (comme l'iPhone et le site, carte du développeur) :
+  un signalement signé avec le compte de l'app part avec son jeton (`Authorization`, jamais celui de la session web) ;
+  le Worker vérifie le login et le rattache au compte. Après une réinstallation, ou depuis un autre appareil ou le
+  site, « Mes signalements » le retrouve avec sa discussion (`/api/feedback/mine` : au lancement, à la connexion et à
+  l'ouverture de l'écran, au plus toutes les 10 min ; Feedback.recoverFromAccount), marqué lu. Signé d'un pseudo ou
+  pas signé : il reste sur l'appareil qui l'a envoyé. Texte de l'interrupteur « Signer avec mon compte Twitch »
+  repris de l'iPhone.
 
 </details>
 

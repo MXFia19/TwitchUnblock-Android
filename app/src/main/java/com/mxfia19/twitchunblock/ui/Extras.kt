@@ -393,8 +393,10 @@ fun FeedbackScreen(nav: Navigator) {
             adding = false
         }
     }
-    // Liste à jour toute seule tant qu'elle est affichée (états, réponses).
+    // Liste à jour toute seule tant qu'elle est affichée (états, réponses) ;
+    // les signalements signés ailleurs avec le compte arrivent d'abord.
     LaunchedEffect(Unit) {
+        Feedback.recoverFromAccount()
         while (true) {
             Feedback.refresh(force = true)
             delay(30_000)

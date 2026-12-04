@@ -101,6 +101,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             Updates.check()
             News.refresh()
+            // Signalements signés avec le compte ailleurs (site, autre
+            // appareil, avant une réinstallation) : ajoutés d'abord (au plus
+            // toutes les 10 min).
+            Feedback.recoverFromAccount()
             Feedback.refresh()
             if (Ntfy.enabled) Ntfy.sync()
             Usage.ping(this@MainActivity)
