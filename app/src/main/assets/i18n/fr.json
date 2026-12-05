@@ -1469,5 +1469,6 @@
   "web_only": "Session web seulement",
   "web_reconnect": "Rétablir la session",
   "web_version": "Version web",
-  "web_wrong_account": "Ce compte (@{w}) n'est pas celui de l'app (@{a}). Connecte-toi avec @{a}."
+  "web_wrong_account": "Ce compte (@{w}) n'est pas celui de l'app (@{a}). Connecte-toi avec @{a}.",
+  "went_live": "{c} est en direct"
 }

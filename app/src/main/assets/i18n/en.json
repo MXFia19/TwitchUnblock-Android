@@ -1469,5 +1469,6 @@
   "web_only": "Web session only",
   "web_reconnect": "Restore the session",
   "web_version": "Web version",
-  "web_wrong_account": "This account (@{w}) isn't the app's account (@{a}). Sign in with @{a}."
+  "web_wrong_account": "This account (@{w}) isn't the app's account (@{a}). Sign in with @{a}.",
+  "went_live": "{c} is live"
 }

@@ -273,14 +273,16 @@ private fun linkified(text: String): AnnotatedString = buildAnnotatedString {
  *  (chaîne hors ligne, OfflineChat.kt). */
 @Composable
 fun ChatOnlyWindow(client: ChatClient, onOpenChannel: ((String) -> Unit)?, onLogin: () -> Unit,
-                   notice: String? = null, onClose: () -> Unit) {
+                   notice: String? = null, banner: (@Composable () -> Unit)? = null, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(TU.bg).imePadding()) {
             Row(Modifier.fillMaxWidth().background(TU.surface).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("#${client.channel}", color = TU.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = AppState.t("close"), tint = TU.text) }
             }
-            notice?.let {
+            // Bandeau (chaîne passée en direct, chat hors ligne) à la place de l'avis.
+            if (banner != null) banner()
+            else notice?.let {
                 Text(it, color = TU.muted, fontSize = 12.sp,
                      modifier = Modifier.fillMaxWidth().background(TU.surface).padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
             }
