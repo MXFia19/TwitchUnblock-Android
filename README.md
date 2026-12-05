@@ -315,8 +315,10 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   la dernière ligne visible : seules celles que les filtres laissent comptent), l'historique en remontant ; chat du
   direct, des VODs et aperçu des réglages, pas sur l'image en paysage (texte ombré). Synchronisé avec le site et
   l'iPhone et dans la sauvegarde (`chatAltBg`, null = coupé).
-- **Ko-fi (5 décembre 2026)** (comme l'iPhone et le site) : Réglages → À propos, « Me soutenir sur Ko-fi » sous
-  Discord (`Config.KOFI_URL`, https://ko-fi.com/mxfia19) ; texte repris de l'iPhone (`kofi_support`).
+- **Discord et Ko-fi (5 décembre 2026)** (comme l'iPhone et le site) : deux boutons dans la barre du haut, à côté de
+  « Signaler un bug » (logo Discord au trait, même dessin que le site ; tasse pour Ko-fi : TopBarIcons), et
+  « Me soutenir sur Ko-fi » sous Discord dans Réglages → À propos (`Config.KOFI_URL`, https://ko-fi.com/mxfia19) ;
+  texte repris de l'iPhone (`kofi_support`). Titre de la barre sur une ligne (points de suspension).
 
 </details>
 
