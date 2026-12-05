@@ -315,6 +315,8 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   la dernière ligne visible : seules celles que les filtres laissent comptent), l'historique en remontant ; chat du
   direct, des VODs et aperçu des réglages, pas sur l'image en paysage (texte ombré). Synchronisé avec le site et
   l'iPhone et dans la sauvegarde (`chatAltBg`, null = coupé).
+- **Ko-fi (5 décembre 2026)** (comme l'iPhone et le site) : Réglages → À propos, « Me soutenir sur Ko-fi » sous
+  Discord (`Config.KOFI_URL`, https://ko-fi.com/mxfia19) ; texte repris de l'iPhone (`kofi_support`).
 
 </details>
 

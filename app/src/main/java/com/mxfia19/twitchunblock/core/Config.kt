@@ -42,5 +42,7 @@ object Config {
     )
 
     const val DISCORD_URL = "https://discord.gg/cEsMRdxsVq"
+    /** Ko-fi : me soutenir (Réglages → À propos, sous Discord). */
+    const val KOFI_URL = "https://ko-fi.com/mxfia19"
     const val REPO = "MXFia19/TwitchUnblock-Android"
 }
