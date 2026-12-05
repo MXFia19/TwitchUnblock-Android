@@ -26,7 +26,7 @@ One app for phones, tablets and Android TV.
 ## ✨ Features
 
 - 📺 **Lives and VODs without a subscription**, from the Bulgaria relay (test) or official Twitch.
-- 💬 **The real chat:** Twitch, BTTV, FFZ and 7TV emotes, badges, polls, predictions, hype trains and raids.
+- 💬 **The real chat:** Twitch, BTTV, FFZ and 7TV emotes, badges, polls, predictions, hype trains and raids. Settings → Chat: **Timestamps** (the time in front of each message, on by default — turn it off to hide it), deleted messages, bots, gifted subs.
 - 🎬 **Picture in picture, background playback, sleep timer, multi-live and downloads.**
 - 🎁 **With your Twitch account:** channel points, drops, follows and live notifications.
 - 📡 **Android TV:** the same app, made for the remote.
