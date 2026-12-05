@@ -956,6 +956,8 @@
   "open_activate": "twitch.tv/activate を開く",
   "open_github": "GitHub のリリース",
   "open_infuse": "Infuse で開く",
+  "open_link_confirm": "{c} を開きますか？",
+  "open_link_go": "開く",
   "open_other_player": "別のプレーヤーで開く",
   "open_outplayer": "Outplayer で開く",
   "open_vlc": "VLC で開く",

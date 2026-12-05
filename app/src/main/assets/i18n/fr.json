@@ -957,6 +957,8 @@
   "open_activate": "Ouvrir twitch.tv/activate",
   "open_github": "Versions sur GitHub",
   "open_infuse": "Ouvrir dans Infuse",
+  "open_link_confirm": "Ouvrir {c} ?",
+  "open_link_go": "Ouvrir",
   "open_other_player": "Ouvrir dans un autre lecteur",
   "open_outplayer": "Ouvrir dans Outplayer",
   "open_vlc": "Ouvrir dans VLC",

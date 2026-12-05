@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -28,15 +29,19 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -314,12 +319,34 @@ private fun TopBar(screen: Screen, nav: Navigator) {
         Text(title, color = TU.text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
              maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         // Discord et Ko-fi à côté de « Signaler un bug », comme l'iPhone et le site.
+        // Confirmation avant d'ouvrir : un toucher par mégarde (boutons collés
+        // au bouton bug) n'ouvre plus rien.
         val uri = rememberSafeUriHandler()
-        IconButton(onClick = { uri.openUri(Config.DISCORD_URL) }) {
+        var confirmLink by remember { mutableStateOf<Pair<String, String>?>(null) }
+        IconButton(onClick = { confirmLink = "Discord" to Config.DISCORD_URL }) {
             Icon(TopBarIcons.discord, contentDescription = AppState.t("discord_join"), tint = TU.text)
         }
-        IconButton(onClick = { uri.openUri(Config.KOFI_URL) }) {
+        IconButton(onClick = { confirmLink = "Ko-fi" to Config.KOFI_URL }) {
             Icon(TopBarIcons.coffee, contentDescription = AppState.t("kofi_support"), tint = TU.text)
+        }
+        confirmLink?.let { (name, url) ->
+            AlertDialog(
+                onDismissRequest = { confirmLink = null },
+                title = { Text(AppState.t("open_link_confirm").replace("{c}", name)) },
+                // Où mène le lien (discord.gg/…, ko-fi.com/…).
+                text = { Text(url.removePrefix("https://")) },
+                confirmButton = {
+                    TextButton(onClick = { confirmLink = null; uri.openUri(url) }) {
+                        Text(AppState.t("open_link_go"), color = TU.primary)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmLink = null }) { Text(AppState.t("cancel"), color = TU.text) }
+                },
+                containerColor = TU.surface,
+                titleContentColor = TU.text,
+                textContentColor = TU.muted,
+            )
         }
         // Signaler un bug ou proposer une idée ; pastille : réponse non lue.
         Box {

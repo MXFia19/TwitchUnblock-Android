@@ -957,6 +957,8 @@
   "open_activate": "Open twitch.tv/activate",
   "open_github": "Releases on GitHub",
   "open_infuse": "Open in Infuse",
+  "open_link_confirm": "Open {c}?",
+  "open_link_go": "Open",
   "open_other_player": "Open in another player",
   "open_outplayer": "Open in Outplayer",
   "open_vlc": "Open in VLC",

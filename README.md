@@ -319,6 +319,8 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   « Signaler un bug » (logo Discord au trait, même dessin que le site ; tasse pour Ko-fi : TopBarIcons), et
   « Me soutenir sur Ko-fi » sous Discord dans Réglages → À propos (`Config.KOFI_URL`, https://ko-fi.com/mxfia19) ;
   texte repris de l'iPhone (`kofi_support`). Titre de la barre sur une ligne (points de suspension).
+  Les deux boutons de la barre demandent confirmation (« Ouvrir Discord ? », adresse en dessous, Ouvrir /
+  Annuler : `open_link_confirm`, `open_link_go`, repris de l'iPhone) : un toucher par mégarde n'ouvre rien.
 - **Chat hors ligne : la chaîne passe en direct (5 décembre 2026)** (comme l'iPhone ; le site lance le live tout
   seul) : tant que la fenêtre du chat d'une chaîne hors ligne est ouverte, toutes les 30 s (app au premier plan),
   `BrowseApi.liveByLogins` regarde si elle est en direct ; oui, un bandeau « … est en direct » (`went_live`) avec

@@ -956,6 +956,8 @@
   "open_activate": "開啟 twitch.tv/activate",
   "open_github": "GitHub 上的版本",
   "open_infuse": "用 Infuse 開啟",
+  "open_link_confirm": "要開啟 {c} 嗎？",
+  "open_link_go": "開啟",
   "open_other_player": "用其他播放器開啟",
   "open_outplayer": "用 Outplayer 開啟",
   "open_vlc": "用 VLC 開啟",
