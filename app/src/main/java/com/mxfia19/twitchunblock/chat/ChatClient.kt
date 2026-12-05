@@ -18,6 +18,7 @@ import com.mxfia19.twitchunblock.core.int
 import com.mxfia19.twitchunblock.core.obj
 import com.mxfia19.twitchunblock.core.parseJson
 import com.mxfia19.twitchunblock.core.strings
+import com.mxfia19.twitchunblock.ui.hiddenByFilters
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -635,8 +636,16 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
     private fun add(m: ChatMessage) {
         // Identifiants uniques (clés de la liste) : un message reçu deux fois est ignoré.
         if (messages.any { it.id == m.id }) return
-        messages.add(m)
+        messages.add(striped(m))
         while (messages.size > 300) messages.removeAt(0)
+    }
+
+    /** Fond alterné : une ligne visible sur deux teintée, fixé à l'arrivée
+     *  (l'inverse de la dernière ligne visible) ; seules les lignes que les
+     *  filtres laissent comptent. */
+    private fun striped(m: ChatMessage): ChatMessage {
+        if (hiddenByFilters(m)) return m
+        return m.copy(alt = !(messages.lastOrNull { !hiddenByFilters(it) }?.alt ?: true))
     }
 
     private fun markDeleted(match: (ChatMessage) -> Boolean) {
@@ -845,7 +854,16 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         }
         if (old.isEmpty()) return
         val known = messages.map { it.id }.toHashSet()
-        messages.addAll(0, old.filter { it.id !in known }.distinctBy { it.id })
+        val fresh = old.filter { it.id !in known }.distinctBy { it.id }.toMutableList()
+        // Fond alterné : en remontant depuis la plus ancienne ligne visible
+        // déjà là ; celles déjà affichées ne changent pas.
+        var alt = messages.firstOrNull { !hiddenByFilters(it) }?.alt ?: true
+        for (i in fresh.indices.reversed()) {
+            if (hiddenByFilters(fresh[i])) continue
+            alt = !alt
+            fresh[i] = fresh[i].copy(alt = alt)
+        }
+        messages.addAll(0, fresh)
         while (messages.size > 300) messages.removeAt(0)
     }
 

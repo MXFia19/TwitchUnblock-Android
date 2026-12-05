@@ -309,6 +309,12 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   l'ouverture de l'écran, au plus toutes les 10 min ; Feedback.recoverFromAccount), marqué lu. Signé d'un pseudo ou
   pas signé : il reste sur l'appareil qui l'a envoyé. Texte de l'interrupteur « Signer avec mon compte Twitch »
   repris de l'iPhone.
+- **Fond alterné des lignes du chat (5 décembre 2026)** (comme l'iPhone et le site, signalement d'un utilisateur) :
+  Réglages → Chat, « Fond alterné des lignes » : une ligne sur deux sur un fond teinté, gris ou une couleur (violet,
+  bleu, vert, orange, rouge), coupé par défaut. Fixé à l'arrivée de chaque message (`ChatMessage.alt`, l'inverse de
+  la dernière ligne visible : seules celles que les filtres laissent comptent), l'historique en remontant ; chat du
+  direct, des VODs et aperçu des réglages, pas sur l'image en paysage (texte ombré). Synchronisé avec le site et
+  l'iPhone et dans la sauvegarde (`chatAltBg`, null = coupé).
 
 </details>
 

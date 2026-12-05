@@ -154,6 +154,7 @@ object Backup {
             .put("favoriteEmotes", JSONArray(emotes.favorites))
             .put("hiddenTags", JSONArray(Hidden.tags.toList()))
             .put("timeFormat", chat.timeFormat.value)
+            .put("chatAltBg", chat.altBg.value.ifEmpty { null } ?: JSONObject.NULL)
             .put("pinned", JSONArray(BrowsePrefs.pinned.value))
             .put("pinnedByViewers", BrowsePrefs.pinnedByViewers.value)
             .put("homeList", BrowsePrefs.homeList.value)
@@ -433,6 +434,12 @@ object Backup {
         // Tags masqués (nom du site) : nettoyés comme ici.
         s.arr("hiddenTags")?.strings()?.let { Hidden.replaceTags(it); ok("hiddenTags") }
         str("timeFormat") { it in listOf("auto", "12", "24") }?.let { chat.timeFormat.set(it) }
+        // Fond alterné (nom du site) : null ou "" = coupé, sinon une couleur connue.
+        if (s.has("chatAltBg")) {
+            val v = s.opt("chatAltBg")
+            if (v == null || v == JSONObject.NULL || v == "") { chat.altBg.set(""); ok("chatAltBg") }
+            else (v as? String)?.takeIf { it in com.mxfia19.twitchunblock.chat.CHAT_ALT_COLORS }?.let { chat.altBg.set(it); ok("chatAltBg") }
+        }
         bool("pinnedByViewers") { BrowsePrefs.pinnedByViewers.set(it) }
         bool("homeList") { BrowsePrefs.homeList.set(it) }
         bool("android_higherQualities") { StreamPrefs.higherQualities.set(it) }

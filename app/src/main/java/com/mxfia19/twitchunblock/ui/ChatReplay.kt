@@ -96,12 +96,14 @@ fun ReplayChatList(chat: VodChat, modifier: Modifier = Modifier, emoteSize: Int?
     val vPad = if (settings) (ChatPrefs.spacing.value / 2f).dp else 3.dp
     // Heure : la position du message dans la VOD (VodChat).
     val timestamp = settings && Features.chatTimestamps.value
+    // Fond alterné : réglage du chat, comme les tailles.
+    val altTint = if (settings) chatAltTint(ChatPrefs.altBg.value) else null
     val open = remember { { e: ChatToken.Emote -> card = e } }
     Box(modifier.background(background)) {
         LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
             items(chat.messages, key = { it.id }) { m ->
                 ChatMessageRow(m, emoteSize = emote, fontSize = font.sp, timestamp = timestamp, badgeSize = badge, vPad = vPad,
-                               onEmote = if (settings) open else null)
+                               onEmote = if (settings) open else null, stripe = if (m.alt) altTint else null)
             }
         }
         if (chat.messages.isEmpty()) {

@@ -16,6 +16,7 @@ import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Features
 import com.mxfia19.twitchunblock.core.IntPref
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.chat.CHAT_ALT_COLORS
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -74,6 +75,10 @@ fun ChatExtraSettings() {
     PrefSlider(AppState.t("cfg_emote_scale"), ChatPrefs.emoteScale, step = 5) { scaleLabel(it) }
     Choice(AppState.t("cfg_time_format"), listOf("auto" to AppState.t("time_auto"), "12" to "12 h", "24" to "24 h"),
            ChatPrefs.timeFormat.value, AppState.t("cfg_time_format_sub")) { ChatPrefs.timeFormat.set(it) }
+    // Fond alterné : une ligne sur deux teintée (commun avec le site et l'iPhone).
+    Choice(AppState.t("cfg_chat_alt"),
+           listOf("" to AppState.t("chat_alt_off")) + CHAT_ALT_COLORS.map { it to AppState.t("chat_alt_$it") },
+           ChatPrefs.altBg.value, AppState.t("cfg_chat_alt_sub")) { ChatPrefs.altBg.set(it) }
 
     // Paysage : largeur (aussi à la poignée du chat) et place sur l'image.
     PrefSlider(AppState.t("cfg_chat_width"), ChatPrefs.widthPercent, AppState.t("cfg_chat_width_sub")) { "$it %" }
@@ -89,6 +94,7 @@ fun ChatExtraSettings() {
         ChatPrefs.emoteScale.set(100)
         ChatPrefs.widthPercent.set(32)
         ChatPrefs.overlay.set("right-full")
+        ChatPrefs.altBg.set("")
         Logger.info("CHAT", "Tailles du chat", "valeurs par défaut")
     }
 

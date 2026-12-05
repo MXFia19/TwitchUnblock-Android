@@ -122,6 +122,18 @@ fun hiddenByFilters(m: ChatMessage): Boolean {
     return false
 }
 
+/** Fond alterné des lignes (ChatPrefs.altBg) : teinte d'un nom de
+ *  CHAT_ALT_COLORS, null = coupé ; « auto » : gris discret. */
+fun chatAltTint(key: String): Color? = when (key) {
+    "auto" -> TU.text.copy(alpha = 0.06f)
+    "purple" -> Color(0xFF9146FF).copy(alpha = 0.14f)
+    "blue" -> Color(0xFF2F7CF6).copy(alpha = 0.14f)
+    "green" -> Color(0xFF10B981).copy(alpha = 0.14f)
+    "orange" -> Color(0xFFF59E0B).copy(alpha = 0.14f)
+    "red" -> Color(0xFFEF4444).copy(alpha = 0.13f)
+    else -> null
+}
+
 private fun highlighted(m: ChatMessage): Boolean {
     if (m.highlight) return true
     val words = Features.highlightWords.value
@@ -280,13 +292,14 @@ private fun ChatBadgeImage(url: String, onEmote: ((ChatToken.Emote) -> Unit)?) {
 
 /** `badgeSize`, `vPad` (demi-espace entre deux messages) : tailles des
  *  réglages du chat ; `shadow` : texte ombré, lisible posé sur l'image ;
- *  `onOpenChannel` : « Voir la chaîne » d'un raid entrant. */
+ *  `onOpenChannel` : « Voir la chaîne » d'un raid entrant ; `stripe` : teinte
+ *  du fond alterné (une ligne sur deux), posée par la liste. */
 @Composable
 fun ChatMessageRow(m: ChatMessage, emoteSize: TextUnit = 24.sp, fontSize: TextUnit = 14.sp, timestamp: Boolean = false,
                    onClick: (() -> Unit)? = null, onEmote: ((ChatToken.Emote) -> Unit)? = null,
                    onUser: ((String) -> Unit)? = null, badgeSize: TextUnit = TextUnit.Unspecified,
                    vPad: Dp = 3.dp, shadow: Boolean = false, onOpenChannel: ((String) -> Unit)? = null,
-                   onReply: ((ChatMessage) -> Unit)? = null) {
+                   onReply: ((ChatMessage) -> Unit)? = null, stripe: Color? = null) {
     val keepDeleted = Features.chatKeepDeleted.value
     // Emotes masquées et format de l'heure : la ligne est refaite s'ils changent.
     val hiddenEmotes = EmoteLists.hiddenSet
@@ -301,7 +314,7 @@ fun ChatMessageRow(m: ChatMessage, emoteSize: TextUnit = 24.sp, fontSize: TextUn
         highlighted(m) -> TU.highlight
         m.notice != null -> TU.primaryDim
         m.firstMessage -> TU.primary.copy(alpha = 0.07f)
-        else -> Color.Transparent
+        else -> stripe ?: Color.Transparent
     }
     // Ligne assez haute pour la plus grande image (emote ou badge agrandis).
     val tallest = maxOf(emoteSize.value, if (badgeSize == TextUnit.Unspecified) 0f else badgeSize.value)
@@ -369,6 +382,8 @@ fun ChatPanel(client: ChatClient, modifier: Modifier = Modifier, onOpenChannel: 
     val emote = (font * 1.7f * ChatPrefs.emoteScale.value / 100f).sp
     val badge = (font * 1.19f * ChatPrefs.badgeScale.value / 100f).sp
     val vPad = (ChatPrefs.spacing.value / 2f).dp
+    // Fond alterné : pas sur l'image (texte ombré), comme l'iPhone.
+    val altTint = if (translucent) null else chatAltTint(ChatPrefs.altBg.value)
     LaunchedEffect(list) {
         snapshotFlow { list.isScrollInProgress }.collect { scrolling -> if (!scrolling) stick = atBottom(list) }
     }
@@ -387,7 +402,8 @@ fun ChatPanel(client: ChatClient, modifier: Modifier = Modifier, onOpenChannel: 
                     val open = if (m.login.isNotEmpty()) ({ userCard = Pair(m.login, m) }) else null
                     ChatMessageRow(m, emoteSize = emote, fontSize = font.sp, timestamp = Features.chatTimestamps.value,
                                    onClick = open, onEmote = openEmote, onUser = openUser, badgeSize = badge, vPad = vPad,
-                                   shadow = translucent, onOpenChannel = onOpenChannel, onReply = openConversation)
+                                   shadow = translucent, onOpenChannel = onOpenChannel, onReply = openConversation,
+                                   stripe = if (m.alt) altTint else null)
                 }
             }
             if (!client.connected && client.messages.isEmpty()) {

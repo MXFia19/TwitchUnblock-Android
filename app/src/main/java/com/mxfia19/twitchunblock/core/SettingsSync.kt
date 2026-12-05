@@ -157,6 +157,14 @@ object SettingsSync {
         register(Entry("common", "timeFormat", read = { chat.timeFormat.value },
             write = { v -> (v as? String)?.takeIf { it in listOf("auto", "12", "24") }?.let { chat.timeFormat.set(it) } },
             isDefault = { chat.timeFormat.value == "auto" }, late = true))
+        // Fond alterné des lignes du chat (null = coupé), même nom que le
+        // site et l'iPhone ; ajouté après coup.
+        register(Entry("common", "chatAltBg", read = { chat.altBg.value.ifEmpty { null } ?: JSONObject.NULL },
+            write = { v ->
+                if (v == null || v == JSONObject.NULL || v == "") chat.altBg.set("")
+                else (v as? String)?.takeIf { it in com.mxfia19.twitchunblock.chat.CHAT_ALT_COLORS }?.let { chat.altBg.set(it) }
+            },
+            isDefault = { chat.altBg.value.isEmpty() }, late = true))
         bool("ios", "ios_chatShowInput", chat.showInput, true, late = true)
         // Série 6 : réglages du chat ajoutés après coup (hors empreinte tant
         // qu'ils restent par défaut, comme l'iPhone).

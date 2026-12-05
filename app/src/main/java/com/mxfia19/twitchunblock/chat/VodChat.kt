@@ -159,7 +159,9 @@ class VodChat(private val videoId: String, private val scope: CoroutineScope, pr
     private fun release(upTo: Double) {
         var n = 0
         while (buffer.isNotEmpty() && buffer[0].first <= upTo) {
-            messages.add(buffer.removeAt(0).second)
+            // Fond alterné : l'inverse de la ligne d'avant (pas de filtre ici).
+            val m = buffer.removeAt(0).second
+            messages.add(m.copy(alt = !(messages.lastOrNull()?.alt ?: true)))
             n++
         }
         if (n > 0) trim()
