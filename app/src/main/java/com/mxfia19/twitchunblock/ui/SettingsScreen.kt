@@ -82,6 +82,8 @@ fun SettingsScreen(nav: Navigator) {
     val uri = rememberSafeUriHandler()
     // Déconnexion avec une session web connectée : son retrait est proposé.
     var askLogout by remember { mutableStateOf(false) }
+    // « Effacer » les personnes masquées du chat : confirmé d'abord.
+    var askClearUsers by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         PageHeader(AppState.t("settings"), nav)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -132,7 +134,9 @@ fun SettingsScreen(nav: Navigator) {
                     Features.updateTopLang(it.ifEmpty { null })
                 }
                 Toggle(AppState.t("show_recent"), AppState.t("show_recent_sub"), Features.showRecent.value) { Features.showRecent.set(it) }
-                LinkRow(AppState.t("hidden_title") + if (Hidden.isEmpty) "" else " (${Hidden.channels.size + Hidden.categories.size})") {
+                // Les tags masqués comptent aussi (même écran, comme sur l'iPhone).
+                LinkRow(AppState.t("hidden_title") + if (Hidden.isEmpty && Hidden.tags.isEmpty()) "" else
+                    " (${Hidden.channels.size + Hidden.categories.size + Hidden.tags.size})") {
                     nav.push(Screen.Hidden)
                 }
                 // Réglages ajoutés depuis la série 5 : chaque partie de l'app a
@@ -175,7 +179,7 @@ fun SettingsScreen(nav: Navigator) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(AppState.t("hidden_users").replace("{n}", Features.blockedUsers.value.size.toString()), color = TU.text,
                              fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { Features.blockedUsers.set(emptyList()) }) { Text(AppState.t("clear"), color = TU.danger) }
+                        TextButton(onClick = { askClearUsers = true }) { Text(AppState.t("clear"), color = TU.danger) }
                     }
                 }
                 Column(Modifier.padding(12.dp)) {
@@ -218,6 +222,23 @@ fun SettingsScreen(nav: Navigator) {
                 AboutExtraRows()
             }
         }
+    }
+    // Comme sur l'iPhone : la liste ne se refait qu'une personne à la fois.
+    if (askClearUsers) {
+        AlertDialog(
+            onDismissRequest = { askClearUsers = false },
+            title = { Text(AppState.t("hidden_users").replace("{n}", Features.blockedUsers.value.size.toString())) },
+            text = { Text(AppState.t("confirm")) },
+            confirmButton = {
+                TextButton(onClick = { askClearUsers = false; Features.blockedUsers.set(emptyList()) }) {
+                    Text(AppState.t("erase"), color = TU.danger)
+                }
+            },
+            dismissButton = { TextButton(onClick = { askClearUsers = false }) { Text(AppState.t("cancel"), color = TU.text) } },
+            containerColor = TU.surface,
+            titleContentColor = TU.text,
+            textContentColor = TU.muted,
+        )
     }
     if (askLogout) {
         AlertDialog(
