@@ -66,7 +66,6 @@ import com.mxfia19.twitchunblock.core.Usage
 import com.mxfia19.twitchunblock.feedback.Feedback
 import com.mxfia19.twitchunblock.notify.LiveNotifier
 import com.mxfia19.twitchunblock.notify.NotifChannels
-import com.mxfia19.twitchunblock.notify.Ntfy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -264,13 +263,13 @@ private fun openNotificationSettings(context: android.content.Context) {
     }
 }
 
-/** Réglages : notifications de live (natives et ntfy), comptage, mise à jour. */
+/** Réglages : notifications de live (celles de l'app, et le site ajouté à
+ *  l'écran d'accueil), comptage, mise à jour. */
 @Composable
 fun NotificationSettings() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val uri = rememberSafeUriHandler()
-    var ntfyResult by remember { mutableStateOf<String?>(null) }
     var channelsOpen by remember { mutableStateOf(false) }
     // Notifications de l'app permises par Android : relu au retour dans
     // l'app (depuis ses réglages, par exemple).
@@ -311,32 +310,21 @@ fun NotificationSettings() {
                 Text(AppState.t("notif_test"), color = TU.primary)
             }
         }
-        Toggle(AppState.t("ntfy_live"), AppState.t("ntfy_sub_android"), Ntfy.enabled) { on ->
-            scope.launch { if (on) Ntfy.enable(context) else Ntfy.disable() }
-        }
-        if (Ntfy.enabled) {
+        // Dans la minute, même app fermée : le site ajouté à l'écran
+        // d'accueil (ntfy retiré : Ntfy). Pas sur la TV. Comme pwaNotifRow (iOS).
+        if (!isTelevision(context)) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                Text(if (Ntfy.synced) AppState.tn("fn_ntfy_status", Ntfy.channels).replace("{n}", Ntfy.channels.toString())
-                     else AppState.t("ntfy_pending"), color = TU.muted, fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    OutlinedButton(onClick = { uri.openUri(Ntfy.subscribeUrl) }) { Text(AppState.t("ntfy_subscribe"), color = TU.text) }
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            // Texte gardé (et non sa clé) : clés vues par gen-i18n.
-                            ntfyResult = when (Ntfy.test()) {
-                                "sent" -> AppState.t("fn_ntfy_test_sent")
-                                "limited" -> AppState.t("fn_ntfy_limited")
-                                else -> AppState.t("fn_ntfy_failed")
-                            }
-                        }
-                    }) { Text(AppState.t("notif_test"), color = TU.text) }
+                Text(AppState.t("notif_pwa_title"), color = TU.text, fontSize = 15.sp)
+                Text(AppState.t("notif_pwa_sub_android"), color = TU.muted, fontSize = 12.sp)
+                OutlinedButton(onClick = { uri.openUri(com.mxfia19.twitchunblock.core.Config.NOTIF_INSTALL_URL) },
+                               modifier = Modifier.padding(top = 6.dp)) {
+                    Text(AppState.t("notif_pwa_open"), color = TU.text)
                 }
-                ntfyResult?.let { Text(it, color = TU.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
             }
         }
         // Chaînes notifiées : les suivies, moins celles coupées (ici, par leur
         // cloche ou par l'action d'une notification).
-        if (LiveNotifier.enabled || Ntfy.enabled) {
+        if (LiveNotifier.enabled) {
             val muted = NotifChannels.muted.size
             Column(Modifier.fillMaxWidth().focusCard({ channelsOpen = true }, RoundedCornerShape(0.dp)).padding(12.dp)) {
                 Text(AppState.t("notif_channels"), color = TU.text, fontSize = 15.sp)

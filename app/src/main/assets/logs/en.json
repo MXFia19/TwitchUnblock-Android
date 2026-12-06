@@ -238,6 +238,8 @@
   "Suivi du réseau indisponible": "Network monitoring unavailable",
   "Suivi refusé": "Follow refused",
   "Sujet ntfy oublié par le Worker": "ntfy topic forgotten by the Worker",
+  "Notifications ntfy retirées": "ntfy notifications retired",
+  "sujet à oublier par le Worker": "topic to be forgotten by the Worker",
   "Synchro du chat": "Chat sync",
   "Synchronisation des réglages interrompue": "Settings sync interrupted",
   "Tailles du chat": "Chat sizes",

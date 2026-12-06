@@ -456,7 +456,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Sans compte Twitch** (Paramètres → Général) masque tout ce qui demande un compte.
 
 #### Notifications, widget et raccourcis
-- **Notifications de live** (Paramètres → Notifications) : vérifiées toutes les 15 min, avec **Regarder** et **Ne plus notifier cette chaîne** ; choix des chaînes dans **Chaînes notifiées** ou avec la cloche d'une chaîne ; **Notifications instantanées (ntfy)** en option.
+- **Notifications de live** (Paramètres → Notifications) : vérifiées toutes les 15 min, avec **Regarder** et **Ne plus notifier cette chaîne** ; choix des chaînes dans **Chaînes notifiées** ou avec la cloche d'une chaîne. Dans la minute : le site ajouté à l'écran d'accueil (**Ouvrir le site**, mêmes paramètres) ; ntfy est retiré, et qui l'avait activé en est désabonné et l'apprend une fois. 🧪 Seulement dans les builds de test pour l'instant (avant : **Notifications instantanées (ntfy)** en option).
 - Avis dans l'app : réponses à tes signalements, drops.
 - **Widget** « Chaînes suivies en direct » : jusqu'à 30 directs, épinglées d'abord, ⟳ pour rafraîchir, mis à jour toutes les 15 min.
 - **Raccourcis** de l'icône (appui long sur l'icône) : les 4 dernières chaînes regardées, qui lancent leur direct ; retirés si « Streamers récents » est coupé.
@@ -616,8 +616,8 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 
 #### Paramètres → Notifications
 - **Notifications de live** (*Live notifications*) — coupé par défaut · prévient quand une chaîne suivie (compte Twitch ou appareil) passe en live, vérifié toutes les 15 minutes, même app fermée. Android 13 et plus demande l'autorisation ; si Android bloque les notifications, un lien ouvre ses réglages. Une fois activé : **Envoyer une notification de test** (*Send a test notification*).
-- **Notifications instantanées (ntfy)** (*Instant notifications (ntfy)*) — coupé par défaut · alertes dans la minute, avec l'app gratuite ntfy : active, puis **S'abonner dans ntfy** (*Subscribe in ntfy*) ; un bouton envoie une notification de test. Remplace les notifications de l'app tant qu'il marche.
-- **Chaînes notifiées** (*Notified channels*) — par défaut : toutes tes chaînes suivies · un interrupteur par chaîne, **Tout activer** / **Tout couper** ; une chaîne suivie plus tard est allumée d'office. Visible quand une des deux notifications est activée ; aussi la cloche de la page d'une chaîne et du champ du chat.
+- **Notifications instantanées : le site en web app** (*Instant notifications: the website as a web app*) · dans la minute, même app fermée : le site ajouté à l'écran d'accueil envoie lui-même les notifications ; **Ouvrir le site** (*Open the website*) ouvre son guide (`?install=notifications`). Pas sur Android TV. Remplace **Notifications instantanées (ntfy)**, retiré : qui l'avait activé en est désabonné (le Worker oublie son sujet, et ne lui envoyait plus qu'une invitation à passer au site) et l'apprend une fois (avis **Fin des notifications ntfy**, avec **Ouvrir le site**). 🧪 Seulement dans les builds de test pour l'instant.
+- **Chaînes notifiées** (*Notified channels*) — par défaut : toutes tes chaînes suivies · un interrupteur par chaîne, **Tout activer** / **Tout couper** ; une chaîne suivie plus tard est allumée d'office. Visible quand les notifications de live sont activées (🧪 builds de test ; avant : quand une des deux notifications l'était) ; aussi la cloche de la page d'une chaîne et du champ du chat.
 
 #### Paramètres → Confidentialité et mises à jour
 - **Compter mon utilisation** (*Count my usage*) — activé par défaut · un signal par heure au plus pour les statistiques publiques (/stats) : langue, type d'appareil, sources des directs ; jamais de chaîne regardée. Le couper efface aussi ton installation côté serveur. Les builds de test y ajoutent les pauses pub vues (heure, source, type) 🧪.

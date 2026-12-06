@@ -42,7 +42,7 @@ import com.mxfia19.twitchunblock.notify.NotifChannels
 /**
  * Cloche d'une chaîne (sa page, la saisie du chat) : coupe ou rallume ses
  * notifications de live, même réglage que « Chaînes notifiées ». Affichée
- * seulement si les notifications de live (Android ou ntfy) sont activées et
+ * seulement si les notifications de live de l'app sont activées et
  * la chaîne suivie : `followed` s'il est connu, sinon sur l'appareil ou par
  * le compte. Comme NotifBellButton (iOS).
  */

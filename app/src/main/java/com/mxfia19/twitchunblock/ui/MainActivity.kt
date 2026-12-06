@@ -92,11 +92,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** À chaque retour dans l'app : mise à jour, comptage, annonce,
-     *  réponses aux signalements, abonnement ntfy ; au premier, les
+    /** À chaque retour dans l'app : ntfy d'une version d'avant retiré, mise
+     *  à jour, comptage, annonce, réponses aux signalements ; au premier, les
      *  téléchargements interrompus reprennent. */
     override fun onStart() {
         super.onStart()
+        // ntfy d'une version d'avant : désabonné, avis une fois (Ntfy.retire).
+        Ntfy.retire()
         com.mxfia19.twitchunblock.download.Downloads.resumePending(this)
         lifecycleScope.launch {
             Updates.check()
@@ -106,7 +108,6 @@ class MainActivity : ComponentActivity() {
             // toutes les 10 min).
             Feedback.recoverFromAccount()
             Feedback.refresh()
-            if (Ntfy.enabled) Ntfy.sync()
             Usage.ping(this@MainActivity)
             // Historique et reprise des VODs, partagés avec l'iPhone et le site.
             com.mxfia19.twitchunblock.core.CloudSync.syncNow()
