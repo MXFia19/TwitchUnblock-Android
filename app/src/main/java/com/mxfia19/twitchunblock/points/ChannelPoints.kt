@@ -70,6 +70,10 @@ class ChannelPoints(private val scope: CoroutineScope) {
         private set
     var redeeming by mutableStateOf<String?>(null)
         private set
+    /** Réclamation du coffre en cours (bouton ou automatique) : le bouton
+     *  montre une roue et ne répond plus jusqu'au résultat. */
+    var claiming by mutableStateOf(false)
+        private set
 
     private var channelLogin = ""
     private var channelId = ""
@@ -78,7 +82,6 @@ class ChannelPoints(private val scope: CoroutineScope) {
     private val jobs = mutableListOf<Job>()
     private val failedClaims = HashSet<String>()
     private val claimAttempts = HashMap<String, Int>()
-    private var claiming = false
     private var generation = 0
 
     fun load(login: String, id: String) {

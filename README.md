@@ -452,7 +452,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 #### Compte Twitch, session web, points et drops
 - **Connexion par code** (twitch.tv/activate dans le navigateur ou dans une page de l'app) ; jusqu'à 5 comptes gardés, **Changer de compte** : Paramètres → Compte.
 - **Session web (points)** : Paramètres → Compte ; vérifiée au lancement (une session d'un autre compte est retirée), rappel sur l'accueil.
-- **Points de chaîne** : solde, gains, coffres réclamés tout seuls, récompenses ; suivi des points (Paramètres → Points, drops et prédictions → Points de chaîne) ; **Drops** (même groupe) ; **Regarder sans pub avec mon abonnement**.
+- **Points de chaîne** : solde, gains, coffres réclamés tout seuls, récompenses ; bouton « Réclamer le bonus » avec une roue, grisé jusqu'à la réponse de Twitch ; suivi des points (Paramètres → Points, drops et prédictions → Points de chaîne) ; **Drops** (même groupe) ; **Regarder sans pub avec mon abonnement**.
 - **Sans compte Twitch** (Paramètres → Général) masque tout ce qui demande un compte.
 
 #### Notifications, widget et raccourcis
