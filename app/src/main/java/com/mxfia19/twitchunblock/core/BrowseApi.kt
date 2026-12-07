@@ -69,11 +69,15 @@ object BrowseApi {
             ?: emptyList()
     }
 
-    suspend fun streamsByCategory(gameId: String, lang: String?, after: String?): Page<TwitchStream>? {
-        val q = "query(\$id: ID!, \$langs: [Language!], \$after: Cursor) { game(id: \$id) { streams(first: 100, " +
-            "after: \$after, options: { broadcasterLanguages: \$langs }) { edges { cursor node { $STREAM_FIELDS " +
-            "broadcaster { id login displayName } } } pageInfo { hasNextPage } } } }"
-        val page = Gql.listPage(q, Gql.vars("id" to gameId, "langs" to langs(lang)), after) ?: return null
+    /** `tags` : seulement les directs qui portent tous ces tags (filtre de
+     *  twitch.tv, sans tenir compte de la casse) ; vide = tous. */
+    suspend fun streamsByCategory(gameId: String, lang: String?, after: String?,
+                                  tags: List<String> = emptyList()): Page<TwitchStream>? {
+        val q = "query(\$id: ID!, \$langs: [Language!], \$tags: [String!], \$after: Cursor) { game(id: \$id) { " +
+            "streams(first: 100, after: \$after, options: { broadcasterLanguages: \$langs, freeformTags: \$tags }) { " +
+            "edges { cursor node { $STREAM_FIELDS broadcaster { id login displayName } } } pageInfo { hasNextPage } } } }"
+        val page = Gql.listPage(q, Gql.vars("id" to gameId, "langs" to langs(lang), "tags" to tags.ifEmpty { null }), after)
+            ?: return null
         if (page.second) return Page(emptyList(), refused = true)
         val streams = page.first?.obj("game")?.obj("streams") ?: return null
         return Page(streamsFrom(streams.arr("edges")), Gql.nextCursor(streams))

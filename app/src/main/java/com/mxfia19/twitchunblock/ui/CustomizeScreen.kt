@@ -83,6 +83,15 @@ fun CustomizeScreen(nav: Navigator) {
                     OrderRow(AppState.t(homePartKey(key)), null, i, parts.size, BrowsePrefs.showsHome(key), locked = false,
                              onMove = { BrowsePrefs.moveHome(key, it) }) { BrowsePrefs.setHomeShown(key, it) }
                 }
+                // Ordre des autres chaînes suivies (Suivies, Hors ligne) : comme l'iPhone et le site.
+                Choice(AppState.t("follow_sort"),
+                       listOf("viewers" to AppState.t("follow_sort_viewers"), "watched" to AppState.t("follow_sort_watched")),
+                       BrowsePrefs.followedSort.value, subtitle = AppState.t("follow_sort_sub")) {
+                    BrowsePrefs.followedSort.set(it)
+                    val watched = it == "watched"
+                    com.mxfia19.twitchunblock.core.Logger.info("SETTINGS", "Chaînes suivies · ordre",
+                        if (watched) "les plus regardées" else "spectateurs")
+                }
                 Toggle(AppState.t("cust_pinned_viewers"), AppState.t("cust_pinned_viewers_foot"), BrowsePrefs.pinnedByViewers.value) {
                     BrowsePrefs.pinnedByViewers.set(it)
                 }

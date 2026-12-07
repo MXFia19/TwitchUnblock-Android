@@ -550,7 +550,8 @@ object SettingsSync {
     private fun customizationIsDefault(): Boolean = BrowsePrefs.tabs == BrowsePrefs.defaultTabs &&
         BrowsePrefs.hiddenTabs.value.isEmpty() && BrowsePrefs.launchTab.value == "home" &&
         BrowsePrefs.hiddenHome.value.isEmpty() && BrowsePrefs.pinnedByViewers.value &&
-        !BrowsePrefs.compactCategories.value && BrowsePrefs.categorySort.value == "viewers"
+        !BrowsePrefs.compactCategories.value && BrowsePrefs.categorySort.value == "viewers" &&
+        BrowsePrefs.followedSort.value == "viewers"
 
     /** Personnalisation d'ici posée sur celle du compte : les champs de
      *  l'iPhone restent (boutons du lecteur, onglets de chaîne…), et dans les
@@ -565,7 +566,7 @@ object SettingsSync {
         keepUnknown("tabOrder", BrowsePrefs.defaultTabs)
         keepUnknown("hiddenTabs", BrowsePrefs.defaultTabs)
         keepUnknown("hiddenHome", BrowsePrefs.homeParts)
-        for (k in listOf("launchTab", "pinnedByViewers", "compactFollowedCategories", "followedCategoriesSort")) {
+        for (k in listOf("launchTab", "pinnedByViewers", "followedSort", "compactFollowedCategories", "followedCategoriesSort")) {
             out.put(k, mine.opt(k))
         }
         return out

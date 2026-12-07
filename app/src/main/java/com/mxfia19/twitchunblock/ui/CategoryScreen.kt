@@ -1,15 +1,23 @@
 package com.mxfia19.twitchunblock.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -30,8 +38,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.BrowseApi
 import com.mxfia19.twitchunblock.core.BrowsePrefs
@@ -40,6 +56,7 @@ import com.mxfia19.twitchunblock.core.FollowedCategories
 import com.mxfia19.twitchunblock.core.Hidden
 import com.mxfia19.twitchunblock.core.Category
 import com.mxfia19.twitchunblock.core.ListCursor
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.NavApi
 import com.mxfia19.twitchunblock.core.TopLanguage
 import com.mxfia19.twitchunblock.core.TwitchStream
@@ -61,24 +78,41 @@ class CategoryModel(val category: Category, private val scope: CoroutineScope) {
     /** Twitch refuse la suite et aucun compte ne prend le relais. */
     var locked by mutableStateOf(false)
         private set
+    /** Tags exigés (filtre de twitch.tv, tous à la fois), 5 au plus ; oubliés
+     *  avec la page (fb_mxcjo3rd). Avec des tags, la suite par Helix (après
+     *  un refus de GQL) est filtrée ici : Helix ne sait pas filtrer par tag. */
+    var tags by mutableStateOf<List<String>>(emptyList())
+        private set
     /** Langue des directs affichés (« » : toutes). */
     private var loadedLang: String? = null
+    /** Tags des directs affichés. */
+    private var loadedTags: List<String> = emptyList()
     /** Numéro du chargement : une réponse d'avant (autre langue) est écartée. */
     private var gen = 0
     private var started = false
 
     fun load() {
-        if (started && loadedLang == BrowsePrefs.categoryLang.value) return
+        if (started && loadedLang == BrowsePrefs.categoryLang.value && loadedTags == tags) return
         reload()
     }
 
-    /** Première page relue (langue changée, tirer pour actualiser) ; la liste
-     *  reste jusqu'à la réponse, sauf pour une autre langue. */
+    /** Nouvelle liste de tags : les directs sont rechargés. */
+    fun setTags(new: List<String>) {
+        if (new == tags) return
+        tags = new
+        Logger.info("CATEGORIES", "Filtre par tag", if (new.isEmpty()) "aucun" else new.joinToString(", "))
+        reload()
+    }
+
+    /** Première page relue (langue ou tags changés, tirer pour actualiser) ;
+     *  la liste reste jusqu'à la réponse, sauf pour une autre langue ou
+     *  d'autres tags. */
     fun reload() {
         started = true
         val lang = BrowsePrefs.categoryLang.value
+        val t = tags
         val g = ++gen
-        if (lang != loadedLang) {
+        if (lang != loadedLang || t != loadedTags) {
             streams.clear()
             next = null
             locked = false
@@ -86,7 +120,7 @@ class CategoryModel(val category: Category, private val scope: CoroutineScope) {
         loading = true
         failed = false
         scope.launch {
-            val page = BrowseApi.streamsByCategory(category.id, lang.ifEmpty { null }, null)
+            val page = BrowseApi.streamsByCategory(category.id, lang.ifEmpty { null }, null, t)
             if (g != gen) return@launch
             if (page == null) {
                 failed = streams.isEmpty()
@@ -96,6 +130,7 @@ class CategoryModel(val category: Category, private val scope: CoroutineScope) {
                 next = page.next?.let { ListCursor.Gql(it) }
                 locked = false
                 loadedLang = lang
+                loadedTags = t
             }
             loading = false
         }
@@ -107,10 +142,15 @@ class CategoryModel(val category: Category, private val scope: CoroutineScope) {
         loading = true
         val g = gen
         val lang = (loadedLang ?: "").ifEmpty { null }
+        val t = loadedTags
         scope.launch {
             val r = NavApi.more(c, streams, { it.login.lowercase() },
-                                gql = { BrowseApi.streamsByCategory(category.id, lang, it) },
-                                helix = { NavApi.helixStreams(category.id, lang, it) })
+                                gql = { BrowseApi.streamsByCategory(category.id, lang, it, t) },
+                                helix = { after ->
+                                    NavApi.helixStreams(category.id, lang, after)?.let { p ->
+                                        if (t.isEmpty()) p else p.copy(items = p.items.filter { hasTags(it, t) })
+                                    }
+                                })
             if (g == gen) {
                 streams.addAll(r.fresh)
                 next = r.cursor
@@ -139,6 +179,38 @@ private fun sorted(list: List<TwitchStream>, sort: String): List<TwitchStream> =
     else -> list.sortedByDescending { it.viewers }
 }
 
+/** Le direct porte tous ces tags, sans tenir compte de la casse. */
+private fun hasTags(s: TwitchStream, wanted: List<String>) =
+    wanted.all { w -> s.tags.any { it.equals(w, ignoreCase = true) } }
+
+/** Tags tapés ou touchés, ajoutés à `current` : séparés par des espaces ou
+ *  des virgules, « # » enlevé ; lettres et chiffres seulement, 25 caractères
+ *  au plus (comme sur Twitch) ; casse tapée gardée, sans doublon, 5 au plus. */
+private fun addTags(current: List<String>, raw: String): List<String> {
+    val out = current.toMutableList()
+    for (w in raw.split(' ', ',')) {
+        val v = w.trim().trimStart('#')
+        if (v.length in 1..25 && v.all { it.isLetterOrDigit() } && out.none { it.equals(v, ignoreCase = true) }) out += v
+    }
+    return out.take(5)
+}
+
+/** Les tags les plus courants des directs chargés (12 au plus), sans ceux
+ *  déjà choisis ; ceux qui commencent par ce qu'on tape, s'il y en a. */
+private fun tagSuggestions(streams: List<TwitchStream>, chosen: List<String>, typed: String): List<String> {
+    val skip = chosen.map { it.lowercase() }.toSet()
+    val prefix = typed.trim().trimStart('#').lowercase()
+    val counts = LinkedHashMap<String, Pair<String, Int>>()
+    for (s in streams) for (t in s.tags) {
+        val k = t.lowercase()
+        if (k in skip || (prefix.isNotEmpty() && !k.startsWith(prefix))) continue
+        val c = counts[k]
+        counts[k] = (c?.first ?: t) to ((c?.second ?: 0) + 1)
+    }
+    return counts.values.sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first.lowercase() })
+        .take(12).map { it.first }
+}
+
 @Composable
 fun CategoryScreen(category: Category, nav: Navigator) {
     // Gardé tant que la page reste dans la pile (PhoneApp) : au retour d'un
@@ -148,6 +220,8 @@ fun CategoryScreen(category: Category, nav: Navigator) {
     // Langue choisie (ici ou dans une autre catégorie) : la liste suit.
     LaunchedEffect(category.id, BrowsePrefs.categoryLang.value) { model.load() }
     var sort by rememberSaveable { mutableStateOf("viewers_desc") }
+    // Champ des tags ouvert (bouton « Tag »).
+    var tagBar by rememberSaveable { mutableStateOf(false) }
     val list = BrowsePrefs.homeList.value
     val scope = rememberCoroutineScope()
     // Suivi en cours d'envoi à Twitch : le cœur attend sa réponse.
@@ -174,12 +248,15 @@ fun CategoryScreen(category: Category, nav: Navigator) {
                      tint = if (local || onTwitch) TU.primary else TU.text)
             }
         }
-        // Langue et tri.
+        // Langue, tags et tri.
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LanguageChip()
+            SmallChip("🏷 " + (if (model.tags.isEmpty()) AppState.t("cat_tag") else model.tags.joinToString(", ")),
+                      model.tags.isNotEmpty()) { tagBar = !tagBar }
             for ((key, label) in sorts) SmallChip(AppState.t(label), sort == key) { sort = key }
         }
+        if (tagBar || model.tags.isNotEmpty()) TagBar(model)
         RefreshBox(loading = model.loading, onRefresh = { model.reload() }) {
         LazyVerticalGrid(
             columns = BrowseGrid.lives(list),
@@ -203,12 +280,55 @@ fun CategoryScreen(category: Category, nav: Navigator) {
                 model.failed -> item(span = FullSpan) {
                     MessageBox(AppState.t("err_network"), action = AppState.t("retry")) { model.reload() }
                 }
-                all.isEmpty() && !model.loading -> item(span = FullSpan) { MessageBox(AppState.t("tv_no_live")) }
+                all.isEmpty() && !model.loading -> item(span = FullSpan) {
+                    MessageBox(AppState.t(if (model.tags.isEmpty()) "tv_no_live" else "cat_tag_none"))
+                }
                 model.next != null -> item(span = FullSpan) { MoreButton(model.loading) { model.more() } }
                 model.locked && AppState.token != null -> item(span = FullSpan) { MoreButton(model.loading) { model.moreWithAccount() } }
                 model.locked -> item(span = FullSpan) { ListEndNote("more_needs_login") }
             }
         }
+        }
+    }
+}
+
+/** Tags exigés (✕ pour en retirer un), champ pour en ajouter (séparés par
+ *  des espaces, Rechercher sur le clavier), puis les tags les plus courants
+ *  des directs chargés, à toucher pour les ajouter. */
+@Composable
+private fun TagBar(model: CategoryModel) {
+    var draft by rememberSaveable { mutableStateOf("") }
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        for (tag in model.tags) SmallChip("✕ $tag", true) { model.setTags(model.tags - tag) }
+        if (model.tags.size < 5) {
+            BasicTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                singleLine = true,
+                textStyle = TextStyle(color = TU.text, fontSize = 13.sp),
+                cursorBrush = SolidColor(TU.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    model.setTags(addTags(model.tags, draft))
+                    draft = ""
+                }),
+                modifier = Modifier.width(150.dp).height(32.dp).clip(RoundedCornerShape(16.dp))
+                    .background(TU.surfaceHi).padding(horizontal = 12.dp)
+                    .semantics { contentDescription = AppState.t("cat_tag_sub") },
+                decorationBox = { inner ->
+                    Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                        if (draft.isEmpty()) Text(AppState.t("cat_tag_ph"), color = TU.muted, fontSize = 13.sp, maxLines = 1)
+                        inner()
+                    }
+                },
+            )
+            for (tag in tagSuggestions(model.streams, model.tags, draft)) {
+                SmallChip("+ $tag", false) {
+                    model.setTags(addTags(model.tags, tag))
+                    draft = ""
+                }
+            }
         }
     }
 }

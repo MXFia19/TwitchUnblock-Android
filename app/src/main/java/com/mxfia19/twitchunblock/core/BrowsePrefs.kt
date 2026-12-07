@@ -26,6 +26,10 @@ object BrowsePrefs {
     val pinned = wordsPref("pinned_streamers", 300)
     /** Directs épinglés triés entre eux par spectateurs ; sinon dans l'ordre d'épinglage. */
     val pinnedByViewers = boolPref("pinned_by_viewers", true)
+    /** Ordre des autres chaînes suivies : « viewers » (par spectateurs) ou
+     *  « watched » (les plus regardées sur cet appareil d'abord, WatchTime).
+     *  Comme followedSort (iOS) et followSort (site). */
+    val followedSort = stringPref("followed_sort", "viewers")
     /** Lives en liste (miniature à gauche) au lieu de la grille. */
     val homeList = boolPref("home_list", false)
     val tabOrder = wordsPref("tab_order", 10)
@@ -142,6 +146,7 @@ object BrowsePrefs {
         .put("launchTab", launchTab.value)
         .put("hiddenHome", JSONArray(hiddenHome.value))
         .put("pinnedByViewers", pinnedByViewers.value)
+        .put("followedSort", followedSort.value)
         .put("compactFollowedCategories", compactCategories.value)
         .put("followedCategoriesSort", categorySort.value)
         .put("homeOrder", JSONArray(homeSections))
@@ -158,6 +163,7 @@ object BrowsePrefs {
         o.str("launchTab")?.takeIf { it in defaultTabs }?.let { launchTab.set(it) }
         o.arr("hiddenHome")?.strings()?.filter { it in homeParts }?.let { hiddenHome.set(it) }
         o.bool("pinnedByViewers")?.let { pinnedByViewers.set(it) }
+        o.str("followedSort")?.takeIf { it == "viewers" || it == "watched" }?.let { followedSort.set(it) }
         o.bool("compactFollowedCategories")?.let { compactCategories.set(it) }
         o.str("followedCategoriesSort")?.takeIf { it == "viewers" || it == "name" }?.let { categorySort.set(it) }
         o.arr("homeOrder")?.strings()?.let { homeOrder.set(importedHomeOrder(it)) }
@@ -174,6 +180,7 @@ object BrowsePrefs {
         launchTab.set("home")
         hiddenHome.set(emptyList())
         pinnedByViewers.set(true)
+        followedSort.set("viewers")
         compactCategories.set(false)
         categorySort.set("viewers")
         homeOrder.set(emptyList())
@@ -208,7 +215,8 @@ object Pins {
     /** Deux directs : épinglés d'abord, entre eux par spectateurs (réglage)
      *  ou dans l'ordre d'épinglage — à égalité de spectateurs aussi, pour
      *  qu'ils ne s'échangent pas d'une lecture à l'autre. */
-    private fun compareLive(loginA: String, viewersA: Int, loginB: String, viewersB: Int): Int {
+    private fun compareLive(loginA: String, viewersA: Int, loginB: String, viewersB: Int,
+                            scores: Map<String, Double>?): Int {
         val ra = rank(loginA)
         val rb = rank(loginB)
         return when {
@@ -216,20 +224,38 @@ object Pins {
                 if (BrowsePrefs.pinnedByViewers.value && viewersA != viewersB) viewersB.compareTo(viewersA) else ra.compareTo(rb)
             ra != null -> -1
             rb != null -> 1
-            else -> viewersB.compareTo(viewersA)
+            else -> watchedFirst(scores, loginA, loginB).takeIf { it != 0 } ?: viewersB.compareTo(viewersA)
         }
     }
 
-    fun sortStreams(list: List<TwitchStream>): List<TwitchStream> =
-        list.sortedWith { a, b -> compareLive(a.login, a.viewers, b.login, b.viewers) }
+    /** Temps regardé par chaîne si les suivies sont rangées par « Les plus
+     *  regardées » (Réglages → Personnaliser), sinon null. */
+    private fun watchedScores(): Map<String, Double>? =
+        if (BrowsePrefs.followedSort.value == "watched") WatchTime.scores() else null
+
+    /** La plus regardée d'abord ; 0 à égalité ou sans ce tri. */
+    private fun watchedFirst(scores: Map<String, Double>?, a: String, b: String): Int {
+        if (scores == null) return 0
+        return (scores[b.lowercase()] ?: 0.0).compareTo(scores[a.lowercase()] ?: 0.0)
+    }
+
+    fun sortStreams(list: List<TwitchStream>): List<TwitchStream> {
+        val scores = watchedScores()
+        return list.sortedWith { a, b -> compareLive(a.login, a.viewers, b.login, b.viewers, scores) }
+    }
 
     /** Chaînes suivies : en direct d'abord (épinglées en tête), puis hors
      *  ligne (épinglées en tête, puis la plus récemment vue en direct). */
-    fun sortBriefs(list: List<ChannelBrief>): List<ChannelBrief> = list.sortedWith { a, b ->
+    fun sortBriefs(list: List<ChannelBrief>): List<ChannelBrief> {
+        val scores = watchedScores()
+        return list.sortedWith { a, b -> compareBriefs(a, b, scores) }
+    }
+
+    private fun compareBriefs(a: ChannelBrief, b: ChannelBrief, scores: Map<String, Double>?): Int {
         val sa = a.stream
         val sb = b.stream
-        when {
-            sa != null && sb != null -> compareLive(a.login, sa.viewers, b.login, sb.viewers)
+        return when {
+            sa != null && sb != null -> compareLive(a.login, sa.viewers, b.login, sb.viewers, scores)
             sa != null -> -1
             sb != null -> 1
             else -> {
@@ -239,7 +265,8 @@ object Pins {
                     ra != null && rb != null -> ra.compareTo(rb)
                     ra != null -> -1
                     rb != null -> 1
-                    else -> (b.lastEnd ?: 0L).compareTo(a.lastEnd ?: 0L)
+                    else -> watchedFirst(scores, a.login, b.login).takeIf { it != 0 }
+                        ?: (b.lastEnd ?: 0L).compareTo(a.lastEnd ?: 0L)
                 }
             }
         }

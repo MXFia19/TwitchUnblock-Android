@@ -190,6 +190,18 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
             }
         })
         if (main) PlayerHolder.attach(context, this)
+        // Temps regardé par chaîne (ordre « Les plus regardées » des suivies,
+        // WatchTime) : chaque minute de lecture d'un direct ou d'une VOD, pas
+        // d'un clip, comme le site. Lecture principale seulement.
+        if (main) scope.launch {
+            while (isActive) {
+                delay(60_000)
+                val login = channelLogin
+                if (isPlaying && login != null && request !is PlayRequest.Clip) {
+                    com.mxfia19.twitchunblock.core.WatchTime.add(login, 60.0)
+                }
+            }
+        }
     }
 
     /** Session web changée (autre compte, déconnexion, refus) pendant un

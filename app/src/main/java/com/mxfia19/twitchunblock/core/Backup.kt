@@ -157,7 +157,11 @@ object Backup {
             .put("chatAltBg", chat.altBg.value.ifEmpty { null } ?: JSONObject.NULL)
             .put("pinned", JSONArray(BrowsePrefs.pinned.value))
             .put("pinnedByViewers", BrowsePrefs.pinnedByViewers.value)
+            // Ordre des suivies, sous le nom du site (aussi dans android_customization).
+            .put("followSort", BrowsePrefs.followedSort.value)
             .put("homeList", BrowsePrefs.homeList.value)
+            // Taille du texte de l'app (0 : celle du système), propre à Android.
+            .put("android_textScale", TextScale.percent.value)
             .put("android_higherQualities", StreamPrefs.higherQualities.value)
             .put("android_preferVertical", StreamPrefs.preferVertical.value)
             .put("android_syncSettings", SettingsSync.enabled.value)
@@ -441,7 +445,9 @@ object Backup {
             else (v as? String)?.takeIf { it in com.mxfia19.twitchunblock.chat.CHAT_ALT_COLORS }?.let { chat.altBg.set(it); ok("chatAltBg") }
         }
         bool("pinnedByViewers") { BrowsePrefs.pinnedByViewers.set(it) }
+        str("followSort") { it == "viewers" || it == "watched" }?.let { BrowsePrefs.followedSort.set(it) }
         bool("homeList") { BrowsePrefs.homeList.set(it) }
+        int("android_textScale")?.let { TextScale.set(it) }
         bool("android_higherQualities") { StreamPrefs.higherQualities.set(it) }
         bool("android_preferVertical") { StreamPrefs.preferVertical.set(it) }
         bool("android_syncSettings", "ios_syncSettings") { SettingsSync.enabled.set(it) }

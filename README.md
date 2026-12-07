@@ -439,8 +439,10 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 
 #### Chaînes, catégories et suivis
 - **Suivies** (onglet) : chaînes suivies du compte et de l'appareil, en direct d'abord, puis hors ligne avec la date du dernier direct ; **Épingler en tête des suivis** (appui long, 300 au plus).
+- **Les plus regardées d'abord** : Paramètres → Général → Personnaliser l'app → Ordre des chaînes suivies ; après les épinglées, les chaînes que tu regardes le plus sur cet appareil passent devant (le temps récent compte plus). 🧪 Seulement dans les builds de test pour l'instant.
 - **Page d'une chaîne** : **Regarder le live**, cloche des notifications, **Suivre**, menu ⋮ (épingler, masquer), **Chat**, **Commandes des bots** ; onglets Vidéos (filtre par mot et par jeu, **Chercher dans les VODs plus anciennes**), Highlights, Playlists, Clips, VODs retirées, Planning, À propos (ordre et onglets masqués : Personnaliser l'app).
 - **Page d'une catégorie** : langue des lives (retenue pour toutes les catégories), tri, ♡ pour la suivre (200 au plus), grille ou liste.
+- **Filtre par tag** : bouton 🏷 Tag de la page d'une catégorie ; seulement les lives qui portent tous les tags choisis (5 au plus, ✕ pour en retirer un), avec les tags les plus courants à toucher. Oublié en quittant la page. 🧪 Seulement dans les builds de test pour l'instant.
 - **Masquer** une chaîne (500 au plus), une catégorie (200) ou un tag (100) : appui long sur une carte ; « … masqué(s) ici · Gérer » ; liste et **Réafficher** dans Paramètres → Général → Chaînes et catégories masquées.
 - **Suivre** : sur Twitch avec la session web, sinon sur l'appareil ; **Ne plus suivre** se confirme.
 
@@ -468,6 +470,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 
 #### Apparence et langues
 - 7 couleurs d'accent, 3 fonds et 6 icônes (téléphone) : Paramètres → Général. **Personnaliser l'app** : onglets, accueil, page d'une chaîne, taille des jaquettes.
+- **Taille du texte** de toute l'app, à la place de celle du système : Paramètres → Général (de 80 à 200 %). 🧪 Seulement dans les builds de test pour l'instant.
 - 7 langues : français, anglais, espagnol, russe, italien, japonais, chinois traditionnel (Paramètres → Général → Langue).
 - Tutoriel au premier lancement, avec le choix de la langue ; **Revoir le tutoriel** : Paramètres → À propos.
 
@@ -530,6 +533,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Couleur d'accent** (*Accent color*) — par défaut : Violet Twitch · couleur des boutons, de l'onglet actif et des liens : Violet Twitch, Bleu, Vert, Rose, Orange, Rouge ou Turquoise. Propre à l'appareil.
 - **Fond** (*Background*) — par défaut : Sombre · Sombre, Noir OLED ou Ardoise. Propre à l'appareil.
 - **Icône de l'app** (*App icon*) — par défaut : Classique · Classique, Violet, Nuit, Clair, Contraste ou Néon. Le lanceur peut mettre quelques secondes à l'afficher ; si l'app disparaît de l'écran d'accueil, remets-la depuis la liste des apps.
+- **Taille du texte** (*Text size*) — par défaut : Taille du système · 80, 90, 100, 110, 120, 130, 150, 175 ou 200 % pour tout le texte de l'app, appliqué tout de suite ; les icônes et les boutons gardent leur taille. Propre à l'appareil, dans la sauvegarde. 🧪 Seulement dans les builds de test pour l'instant.
 - **Synchroniser mes réglages** (*Sync my settings*) — activé par défaut · avec ton compte Twitch, les mêmes réglages sur le site, l'app iPhone et tes autres appareils : chat, emotes masquées et favorites, langue du top, vitesse des VODs, chaînes épinglées, masqués, personnalisation, événements du direct. La langue, la qualité, les notifications et l'apparence restent propres à chaque appareil.
 - **Sans compte Twitch** (*No Twitch account*) — coupé par défaut · masque tout ce qui demande un compte ou invite à se connecter : groupes Compte et Points, drops et prédictions, cartes de connexion de l'accueil, rappels du lecteur, du chat et des prédictions, création de clips. Grisé tant qu'un compte ou une session web est connecté. Les chaînes suivies restent sur l'appareil.
 - **Reprendre les VODs** (*Resume VODs*) — activé par défaut · retient où tu t'es arrêté dans chaque VOD (« Continuer à regarder », barre des vignettes). Coupé, aucune position n'est gardée ni envoyée à ton compte, et les VODs partent du début.
@@ -539,6 +543,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Onglet au lancement** (*Tab at launch*) — par défaut : Accueil · l'onglet ouvert au lancement, parmi ceux affichés.
 - **Accueil · cartes** (*Home · cards*) — activées par défaut · **Annonces du développeur**, **Invitation à se connecter** et **Rappel de la session web**, chacune seulement quand elle a lieu d'être. Les deux dernières sont masquées d'office avec « Sans compte Twitch ».
 - **Accueil · ordre des parties** (*Home · order of sections*) — par défaut : Continuer à regarder, Suivies, Catégories suivies, Top streams · flèches pour l'ordre, interrupteur pour masquer une partie.
+- **Ordre des chaînes suivies** (*Followed channels order*) — par défaut : Par spectateurs · « Les plus regardées » : après les épinglées, les chaînes que tu regardes le plus sur cet appareil passent devant, dans Suivies et sur l'accueil (le temps récent compte plus ; chaque minute de direct ou de VOD compte, pas les clips). Le temps regardé reste sur l'appareil. 🧪 Seulement dans les builds de test pour l'instant.
 - **Épinglées triées par spectateurs** (*Pinned sorted by viewers*) — activé par défaut · les directs des chaînes épinglées restent en tête des Suivies, la plus regardée d'abord ; coupé, dans l'ordre où tu les as épinglées.
 - **Page d'une chaîne · onglets** (*Channel page · tabs*) — par défaut : Vidéos, Highlights, Playlists, Clips, VODs retirées, Planning, À propos · ordre et onglets masqués ; la page s'ouvre sur le premier affiché, et le Planning n'apparaît que si la chaîne en a un.
 - **Taille des jaquettes** (*Cover size*) — par défaut : Normale · Normale ou Compacte, pour la rangée Catégories suivies de l'accueil.
@@ -676,6 +681,7 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **Appui long sur un live** — accueil, catégories, Top · **Ajouter au multi-live**, **Épingler en tête des suivis** / **Ne plus épingler** (chaînes suivies), **Masquer cette chaîne**, **Masquer la catégorie « … »**, **Masquer le tag « … »** (5 tags au plus). Aussi : menu ⋮ de la page d'une chaîne (épingler, masquer) et appui long sur une catégorie (masquer). Épinglées et masqués synchronisés avec le compte Twitch ; la sélection du multi-live est gardée d'une fois à l'autre.
 - **Grille / liste** (*Show as grid* / *Show as list*) — bouton de l'accueil et des catégories · le même réglage que « Lives en liste ».
 - **Langue des lives d'une catégorie** — page d'une catégorie · par défaut : Toutes les langues ; la même pour toutes les catégories.
+- **Filtre par tag** (*Tag*) — page d'une catégorie · bouton 🏷 : seulement les lives qui portent tous les tags choisis (5 au plus) ; pas retenu en quittant la page. 🧪 Seulement dans les builds de test pour l'instant.
 - **✕ de la carte « Session web »** — accueil · la masque pendant une semaine.
 - **Qualité, Chat, Garder pour toutes les chaînes, Revenir au réglage par défaut** (TV seulement) — menu du lecteur de la TV (↑ ou Menu) · la qualité choisie devient la préférée (pas en données mobiles) ; afficher, masquer ou déplacer le chat vaut pour la chaîne regardée, retenu par chaîne.
 
