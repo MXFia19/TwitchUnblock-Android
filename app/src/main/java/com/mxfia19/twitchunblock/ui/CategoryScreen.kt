@@ -97,7 +97,7 @@ class CategoryModel(val category: Category, private val scope: CoroutineScope) {
     }
 
     /** Nouvelle liste de tags : les directs sont rechargés. */
-    fun setTags(new: List<String>) {
+    fun chooseTags(new: List<String>) {
         if (new == tags) return
         tags = new
         Logger.info("CATEGORIES", "Filtre par tag", if (new.isEmpty()) "aucun" else new.joinToString(", "))
@@ -300,7 +300,7 @@ private fun TagBar(model: CategoryModel) {
     var draft by rememberSaveable { mutableStateOf("") }
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (tag in model.tags) SmallChip("✕ $tag", true) { model.setTags(model.tags - tag) }
+        for (tag in model.tags) SmallChip("✕ $tag", true) { model.chooseTags(model.tags - tag) }
         if (model.tags.size < 5) {
             BasicTextField(
                 value = draft,
@@ -310,7 +310,7 @@ private fun TagBar(model: CategoryModel) {
                 cursorBrush = SolidColor(TU.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = {
-                    model.setTags(addTags(model.tags, draft))
+                    model.chooseTags(addTags(model.tags, draft))
                     draft = ""
                 }),
                 modifier = Modifier.width(150.dp).height(32.dp).clip(RoundedCornerShape(16.dp))
@@ -325,7 +325,7 @@ private fun TagBar(model: CategoryModel) {
             )
             for (tag in tagSuggestions(model.streams, model.tags, draft)) {
                 SmallChip("+ $tag", false) {
-                    model.setTags(addTags(model.tags, tag))
+                    model.chooseTags(addTags(model.tags, tag))
                     draft = ""
                 }
             }
