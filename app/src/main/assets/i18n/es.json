@@ -638,7 +638,7 @@
   "fb_status_done": "Hecho",
   "fb_status_line": "Estado: {s}",
   "fb_status_new": "Recibido",
-  "fb_status_progress": "En curso",
+  "fb_status_progress": "En pruebas",
   "fb_status_refused": "Rechazado",
   "fb_status_seen": "Visto",
   "fb_team": "TwitchUnblock",

@@ -637,7 +637,7 @@
   "fb_status_done": "完了",
   "fb_status_line": "ステータス: {s}",
   "fb_status_new": "受付済み",
-  "fb_status_progress": "対応中",
+  "fb_status_progress": "テスト版で提供中",
   "fb_status_refused": "見送り",
   "fb_status_seen": "確認済み",
   "fb_team": "TwitchUnblock",

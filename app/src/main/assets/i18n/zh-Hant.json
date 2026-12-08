@@ -637,7 +637,7 @@
   "fb_status_done": "已完成",
   "fb_status_line": "狀態：{s}",
   "fb_status_new": "已收到",
-  "fb_status_progress": "處理中",
+  "fb_status_progress": "已在測試版",
   "fb_status_refused": "已婉拒",
   "fb_status_seen": "已查看",
   "fb_team": "TwitchUnblock",
