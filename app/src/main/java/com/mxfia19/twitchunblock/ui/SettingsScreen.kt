@@ -118,6 +118,7 @@ fun SettingsScreen(nav: Navigator) {
                 Group(AppState.t("settings_twitch_extras")) {
                     LinkRow(AppState.t("drops") + " · " + AppState.t("drops_sub")) { nav.push(Screen.Drops) }
                     LinkRow(AppState.t("points_tracker") + " · " + AppState.t("points_tracker_sub")) { nav.push(Screen.PointsTracker) }
+                    LinkRow(AppState.t("recap_title") + " · " + AppState.t("recap_sub")) { nav.push(Screen.Recap) }
                     Toggle(AppState.t("auto_claim"), AppState.t("auto_claim_sub"), Features.autoClaimChest.value) { Features.autoClaimChest.set(it) }
                     Toggle(AppState.t("sub_adfree"), AppState.t("sub_adfree_sub"), Features.subAdFree.value) { Features.subAdFree.set(it) }
                 }

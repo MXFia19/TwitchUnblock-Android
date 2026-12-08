@@ -460,6 +460,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Connexion par code** (twitch.tv/activate dans le navigateur ou dans une page de l'app) ; jusqu'à 5 comptes gardés, **Changer de compte** : Paramètres → Compte.
 - **Session web (points)** : Paramètres → Compte ; vérifiée au lancement (une session d'un autre compte est retirée), rappel sur l'accueil.
 - **Points de chaîne** : solde, gains, coffres réclamés tout seuls, récompenses ; bouton « Réclamer le bonus » avec une roue, grisé jusqu'à la réponse de Twitch ; suivi des points (Paramètres → Points, drops et prédictions → Points de chaîne) ; **Drops** (même groupe) ; **Regarder sans pub avec mon abonnement**.
+- 🧪 **Rétrospective Twitch** (build de test ; Paramètres → Points, drops et prédictions → Rétrospective Twitch, session web) : ton année sur Twitch comme twitch.tv/annual-recap — heures regardées, jours, messages, subs offerts, hype trains, clips, chaînes les plus regardées **avec leurs heures** (touchée : sa page s'ouvre), catégories (touchée : sa page), emotes, et la partie streamer si tu streames. Années passées (depuis 2023) en puces ; la nouvelle année arrive toute seule chaque décembre (requête qui s'adapte aux champs de Twitch, comme l'iPhone et le site).
 - **Sans compte Twitch** (Paramètres → Général) masque tout ce qui demande un compte.
 
 #### Notifications, widget et raccourcis
@@ -519,6 +520,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 
 #### Paramètres → Points, drops et prédictions
 - **Drops** (*Drops*) — page « Progression et récompenses » · campagnes en cours et ouvertes, **Réclamer**, **Lier** le compte de jeu ; ses trois interrupteurs sont détaillés juste en dessous. Demande la session web.
+- 🧪 **Rétrospective Twitch** (*Twitch Recap*) — page « Ton année sur Twitch » · build de test : la rétrospective annuelle de Twitch (session web), la dernière année d'office et les précédentes en puces ; lien vers la rétrospective complète sur twitch.tv.
 - **Points de chaîne** (*Channel points*) — page « Temps regardé et points gagnés » · minutes et points gagnés en regardant, comptés sur cet appareil par chaîne (avec la session web). **Effacer** (*Clear*) remet tout à zéro, après confirmation.
 - **Réclamer les coffres auto** (*Auto-claim chests*) — activé par défaut · récupère les coffres de points dès qu'ils apparaissent (session web). Synchronisé avec le compte Twitch.
 - **Regarder sans pub avec mon abonnement** (*Watch ad-free with my sub*) — activé par défaut · abonné à la chaîne (ou Turbo), le direct passe par ton compte Twitch : plus de pauses pub, et Twitch voit ton compte regarder la chaîne. Demande la session web. Synchronisé avec le compte Twitch.

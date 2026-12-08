@@ -78,6 +78,8 @@ sealed class Screen {
     object WebLogin : Screen()
     object Drops : Screen()
     object PointsTracker : Screen()
+    /** Rétrospective Twitch (session web), comme l'iPhone et le site. */
+    object Recap : Screen()
     object Hidden : Screen()
     /** Personnaliser l'app : onglets, accueil (SettingsBrowse). */
     object Customize : Screen()
@@ -240,6 +242,7 @@ fun PhoneApp(nav: Navigator) {
                 Screen.WebLogin -> WebLoginScreen(nav)
                 Screen.Drops -> DropsScreen(nav)
                 Screen.PointsTracker -> PointsTrackerScreen(nav)
+                Screen.Recap -> RecapScreen(nav)
                 Screen.Hidden -> HiddenScreen(nav)
                 Screen.Customize -> CustomizeScreen(nav)
                 is Screen.FeedbackThread -> FeedbackThreadScreen(screen.id, nav)
