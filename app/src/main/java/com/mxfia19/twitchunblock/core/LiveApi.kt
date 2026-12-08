@@ -14,14 +14,17 @@ import org.json.JSONObject
  */
 object LiveApi {
     /** Jeton de lecture anonyme (valeur, signature) d'un direct ou d'une VOD.
-     *  Celui du direct est demandé comme Streamlink (lecteur « embed »,
-     *  platform « site », sans Device-ID ; comme l'iPhone, PR #12
-     *  d'ihavenoface) : avec « site » ou un Device-ID, Twitch coud des
-     *  pré-rolls et des blocs de pubs. Le jeton des VODs ne change pas.
+     *  Celui du direct est demandé sans Device-ID (comme l'iPhone, PR #12
+     *  d'ihavenoface : avec un Device-ID, Twitch coud des pré-rolls et des
+     *  blocs de pubs), lecteur « popout » depuis le 08/12 et plus « embed »
+     *  comme Streamlink : depuis la nuit du 07 au 08/12, Twitch coud aux
+     *  séances « embed » une pub de 15 s que les autres n'ont pas (mesuré le
+     *  08/12 : pub à l'ouverture dans 17,8 % des séances « embed », 9,8 % en
+     *  « popout », même qualité). Le jeton des VODs ne change pas.
      *  `via` : demandé par Mon proxy (MyProxy.kt). */
     suspend fun accessToken(id: String, live: Boolean, via: OkHttpClient? = null): Pair<String, String>? {
         val field = if (live) "streamPlaybackAccessToken(channelName" else "videoPlaybackAccessToken(id"
-        val params = if (live) "platform: \"site\", playerBackend: \"mediaplayer\", playerType: \"embed\""
+        val params = if (live) "platform: \"web\", playerBackend: \"mediaplayer\", playerType: \"popout\""
             else "platform: \"web\", playerBackend: \"mediaplayer\", playerType: \"site\""
         val q = "query { $field: \"${Gql.str(id)}\", params: {$params}) { value signature } }"
         val data = Gql.raw(q, deviceId = !live, via = via)?.obj("data")

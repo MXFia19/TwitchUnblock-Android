@@ -56,7 +56,8 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
 - **Série 1** : directs (source **Bulgarie** en test — le relais TwitchUnblock d'un VPS à
   Sofia prend le jeton, la liste maîtresse et les playlists de la vidéo depuis la Bulgarie, par son IPv6,
   les segments restant en direct —, puis Twitch, dont le jeton est demandé comme Streamlink (lecteur
-  « embed », sans Device-ID : bien moins de pubs), Ma source, Mon proxy (série 7), Worker en secours ; les proxys publics
+  « embed », sans Device-ID : bien moins de pubs ; 🧪 lecteur « popout » dans la version de test, Twitch
+  cousant depuis le 08/12 une pub de plus aux séances « embed »), Ma source, Mon proxy (série 7), Worker en secours ; les proxys publics
   Luminous, PerfProd et nadeko/TTV.LOL ont été retirés le 18/11 : ils laissaient passer des centaines de
   pubs par jour, et un ordre rangé avec eux reprend l'ordre par défaut),
   qualité Auto (suit le débit) ou fixe, qualité en données mobiles, VODs (passages coupés lisibles, reprise),
