@@ -14,8 +14,9 @@ object BrowsePrefs {
      *  l'accueil, comme sur l'iPhone. */
     val defaultTabs = listOf("home", "discover", "search", "following", "library")
     /** Parties de l'accueil qu'on peut masquer : les cartes du haut (annonce,
-     *  invitation à se connecter, session web), puis celles qu'on range. */
-    val homeParts = listOf("announcement", "login", "web", "continue", "followed", "categories", "top")
+     *  invitation à se connecter, session web, rétrospective Twitch sortie),
+     *  puis celles qu'on range. */
+    val homeParts = listOf("announcement", "login", "web", "recap", "continue", "followed", "categories", "top")
     /** Parties de l'accueil qu'on peut ranger (série 6), dans l'ordre par défaut. */
     val homeMovable = listOf("continue", "followed", "categories", "top")
     /** Onglets de la page d'une chaîne, comme defaultChannelTabs (iOS) ;

@@ -151,6 +151,7 @@ private fun homePartKey(part: String): String = when (part) {
     "announcement" -> "cust_announcement"
     "login" -> "cust_login_card"
     "web" -> "cust_web_banner"
+    "recap" -> "cust_recap_card"
     "continue" -> "continue_watching"
     "followed" -> "home_followed"
     "categories" -> "cust_followed_cats"

@@ -46,6 +46,7 @@ import com.mxfia19.twitchunblock.core.BrowsePrefs
 import com.mxfia19.twitchunblock.core.BrowseRules
 import com.mxfia19.twitchunblock.core.FollowedCategories
 import com.mxfia19.twitchunblock.core.Pins
+import com.mxfia19.twitchunblock.web.RecapAnnouncer
 import com.mxfia19.twitchunblock.web.WebSession
 import com.mxfia19.twitchunblock.feedback.Feedback
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -246,6 +247,8 @@ fun HomeScreen(model: HomeModel, nav: Navigator) {
     LaunchedEffect(History.vods.joinToString(",") { it.term }) { ContinueWatching.load() }
     // Catégories suivies : celles du compte (session web) et leur audience.
     LaunchedEffect(WebSession.token, FollowedCategories.local.size) { FollowedCategories.refresh() }
+    // Rétrospective Twitch de l'année sortie : vérifiée en décembre et janvier, au plus toutes les 6 h.
+    LaunchedEffect(WebSession.token) { if (BrowsePrefs.showsHome("recap") && !com.mxfia19.twitchunblock.core.NoAccount.active) RecapAnnouncer.refresh() }
     // Chaîne ou catégorie masquée, page lue : le top se complète.
     LaunchedEffect(Hidden.channels.size, Hidden.categories.size, Hidden.tags.size, model.top.size, model.loading, model.loadingTop, model.loadingMore) {
         model.refill()
@@ -286,6 +289,8 @@ fun HomeScreen(model: HomeModel, nav: Navigator) {
         }
         if (HomeCards.showsLogin) item(span = { GridItemSpan(maxLineSpan) }) { LoginCard(nav) }
         if (HomeCards.showsWeb) item(span = { GridItemSpan(maxLineSpan) }) { WebSessionCard(nav) }
+        val recapYear = RecapAnnouncer.year
+        if (recapYear != null && HomeCards.showsRecap) item(span = { GridItemSpan(maxLineSpan) }) { RecapReadyCard(recapYear, nav) }
         if (actionsOn.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End,

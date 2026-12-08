@@ -48,6 +48,7 @@ import com.mxfia19.twitchunblock.web.AnnualRecapPage
 import com.mxfia19.twitchunblock.web.CreatorRecap
 import com.mxfia19.twitchunblock.web.RecapCategory
 import com.mxfia19.twitchunblock.web.RecapChannel
+import com.mxfia19.twitchunblock.web.RecapAnnouncer
 import com.mxfia19.twitchunblock.web.RecapEmote
 import com.mxfia19.twitchunblock.web.RecapException
 import com.mxfia19.twitchunblock.web.ViewerRecap
@@ -81,6 +82,8 @@ fun RecapScreen(nav: Navigator) {
             try {
                 page = AnnualRecap.load(year)
                 errorKey = null
+                // Année vue ici : la carte de l'accueil ne l'annonce plus.
+                page?.year?.let { RecapAnnouncer.markSeen(it) }
             } catch (e: RecapException) {
                 errorKey = if (e.session) "recap_session" else "recap_error"
             } catch (e: kotlinx.coroutines.CancellationException) {
