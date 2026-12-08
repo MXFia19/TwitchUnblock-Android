@@ -392,6 +392,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Sans pub avec ton abonnement** : sur les chaînes où tu es abonné, le direct passe par ton compte (session web ; réglage dans Paramètres → Points, drops et prédictions). **Qualités supérieures** (1440p et plus des chaînes qui les proposent, quand ton compte regarde sans pub) et **Mode faible latence** : Paramètres → Lecteur.
 - **Retard** : pastille « ⏭ Direct · −45 s » quand tu es en retard ou en pause, un toucher revient au direct ; pastille « ⏱ … s » de latence si « Afficher la latence » est activé. **Rembobiner** (menu ⋮) ouvre l'enregistrement du direct en cours pour revenir en arrière, **Revenir au direct** y ramène.
 - **Pause pub de la chaîne** : bandeau avec le compte à rebours ; le son est coupé pendant la pause (**Activer le son** pour le garder).
+- **Son coupé** (haut-parleur du lecteur, ou volume d'une tuile du multi-live à zéro) : l'app laisse le son aux autres apps, une vidéo lancée ailleurs joue avec son pendant que le direct tourne muet en PiP ; le son remis, l'app le reprend comme toute vidéo. 🧪 Seulement dans les builds de test pour l'instant.
 - **Pauses pub dans /stats** : chaque pause vue est comptée (heure, source, type) avec « Compter mon utilisation ». 🧪 Seulement dans les builds de test pour l'instant.
 - **Image verticale** du streamer : bouton rond sur l'image d'un direct qui en a une (choix retenu). Message clair si la chaîne est bloquée dans ton pays ; avis quand la chaîne a un délai ou n'a que la qualité Source.
 

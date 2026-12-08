@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -44,9 +45,11 @@ object PlayerFactory {
                                        else C.SPATIALIZATION_BEHAVIOR_AUTO)
             .build()
 
-    /** Lecteurs créés ici et leur focus audio (fil principal) : l'audio
+    /** Lecteurs créés ici et leur focus audio voulu (fil principal) : l'audio
      *  spatial changé leur est appliqué tout de suite. */
     private val players = java.util.WeakHashMap<ExoPlayer, Boolean>()
+    /** Focus audio vraiment demandé : le voulu, seulement si le lecteur a du son. */
+    private val applied = java.util.WeakHashMap<ExoPlayer, Boolean>()
 
     /** Lecteur : lit d'abord les VODs téléchargées (cache des téléchargements,
      *  sans y écrire), focus audio, pause au débranchement du casque, et
@@ -68,17 +71,37 @@ object PlayerFactory {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
             // Journal détaillé : ce que dit le lecteur (rien réglage coupé).
-            .also {
-                it.addAnalyticsListener(PlayerTrace(if (audioFocus) "lecteur" else "tuile"))
-                players[it] = audioFocus
+            .also { player ->
+                player.addAnalyticsListener(PlayerTrace(if (audioFocus) "lecteur" else "tuile"))
+                players[player] = audioFocus
+                applied[player] = audioFocus
+                // Son coupé (bouton du lecteur, pause pub, volume d'une tuile) :
+                // le focus audio est rendu, une vidéo d'une autre app joue avec
+                // son pendant que celle-ci tourne muette (PiP) ; le son remis,
+                // il est repris. Comme l'iPhone (« vrai muet », retour du 08/12).
+                player.addListener(object : Player.Listener {
+                    override fun onVolumeChanged(volume: Float) = applyFocus(player)
+                })
             }
     }
 
-    /** Focus audio pris (pause quand une autre app le prend) ou rendu. */
-    @OptIn(UnstableApi::class)
+    /** Focus audio voulu (pause quand une autre app le prend) ou rendu. */
     fun setAudioFocus(player: ExoPlayer, on: Boolean) {
         players[player] = on
-        player.setAudioAttributes(audio(), on)
+        applyFocus(player)
+    }
+
+    /** Focus pris si voulu ET si le lecteur a du son ; reposé seulement quand
+     *  il change. */
+    @OptIn(UnstableApi::class)
+    private fun applyFocus(player: ExoPlayer) {
+        val want = (players[player] ?: return) && player.volume > 0f
+        if (applied[player] == want) return
+        applied[player] = want
+        player.setAudioAttributes(audio(), want)
+        if (players[player] == true) {
+            Logger.info("PLAYER", if (want) "Son remis : focus audio repris" else "Son coupé : focus audio rendu aux autres apps")
+        }
     }
 
     /** Audio spatial changé : chaque lecteur garde son focus audio (un
@@ -86,7 +109,7 @@ object PlayerFactory {
     @OptIn(UnstableApi::class)
     fun applySpatialAudio() {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
-            for ((player, focus) in players.entries.toList()) player.setAudioAttributes(audio(), focus)
+            for (player in players.keys.toList()) player.setAudioAttributes(audio(), applied[player] ?: false)
         }
     }
 }

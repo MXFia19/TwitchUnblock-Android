@@ -382,5 +382,7 @@
   "Taille du texte": "Text size",
   "les plus regardées": "most watched",
   "spectateurs": "viewers",
-  "taille du système": "system size"
+  "taille du système": "system size",
+  "Son coupé : focus audio rendu aux autres apps": "Sound off: audio focus given back to other apps",
+  "Son remis : focus audio repris": "Sound back on: audio focus taken back"
 }
