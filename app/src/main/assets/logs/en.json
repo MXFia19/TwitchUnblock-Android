@@ -384,5 +384,14 @@
   "spectateurs": "viewers",
   "taille du système": "system size",
   "Son coupé : focus audio rendu aux autres apps": "Sound off: audio focus given back to other apps",
-  "Son remis : focus audio repris": "Sound back on: audio focus taken back"
+  "Son remis : focus audio repris": "Sound back on: audio focus taken back",
+  "Bannissement levé": "Ban lifted",
+  "Message retiré du chat": "Message deleted from the chat",
+  "Modération : Twitch injoignable": "Moderation: Twitch unreachable",
+  "Modération refusée par Twitch": "Moderation refused by Twitch",
+  "Outils de modération activés": "Moderation tools enabled",
+  "Personne bannie du chat": "User banned from the chat",
+  "Personne exclue du chat": "User timed out from the chat",
+  "Emotes et badges rechargés": "Emotes and badges reloaded",
+  "Reconnexion demandée": "Reconnection requested"
 }

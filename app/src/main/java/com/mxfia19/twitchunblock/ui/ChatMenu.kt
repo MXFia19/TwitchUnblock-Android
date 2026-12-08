@@ -141,42 +141,6 @@ private fun MenuEntry(title: String, subtitle: String, enabled: Boolean = true, 
     )
 }
 
-/** Personnes présentes dans le chat (IRC) : un toucher ouvre leur fiche.
- *  Twitch n'annonce les arrivées que sur les chaînes de taille modeste. */
-@Composable
-private fun ChattersDialog(client: ChatClient, onUser: (String) -> Unit, onClose: () -> Unit) {
-    var filter by remember { mutableStateOf("") }
-    val all = remember(client.chattersVersion) { client.chatters() }
-    val q = filter.trim().lowercase()
-    val shown = if (q.isEmpty()) all else all.filter { it.contains(q) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(AppState.t("menu_chatters") + if (all.isNotEmpty()) " · ${all.size}" else "") },
-        text = {
-            Column {
-                if (all.isEmpty()) {
-                    Text(AppState.t(if (client.presenceSupported) "menu_chatters_empty" else "menu_chatters_waiting"),
-                         color = TU.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                } else {
-                    OutlinedTextField(value = filter, onValueChange = { filter = it }, singleLine = true,
-                                      placeholder = { Text(AppState.t("menu_chatters_search"), color = TU.muted) },
-                                      colors = fieldColors(), modifier = Modifier.fillMaxWidth())
-                    LazyColumn(Modifier.heightIn(max = 320.dp).padding(top = 6.dp)) {
-                        items(shown, key = { it }) { name ->
-                            Text(name, color = TU.text, fontSize = 14.sp,
-                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { onUser(name) }
-                                     .padding(horizontal = 6.dp, vertical = 7.dp))
-                        }
-                    }
-                }
-                Text(AppState.t("menu_chatters_note"), color = TU.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text(AppState.t("close"), color = TU.primary) } },
-        containerColor = TU.surface, titleContentColor = TU.text, textContentColor = TU.text,
-    )
-}
-
 /**
  * Commandes des bots d'une chaîne (Nightbot, StreamElements, Fossabot,
  * Moobot), sans taper « !commands » : du menu ⋯ du chat, ou de la page de la

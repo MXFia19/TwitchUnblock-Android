@@ -62,13 +62,17 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
      *  badges arrivés après eux) : le chat se recolle en bas. */
     var assetsRevision by mutableStateOf(0)
         private set
-    /** Personnes présentes (liste NAMES puis JOIN/PART de l'IRC) : Twitch ne
-     *  les envoie que sur les chaînes de taille modeste. */
-    private val present = HashSet<String>()
-    var chattersVersion by mutableStateOf(0)
-        private set
-    /** Twitch a envoyé au moins une liste de noms pour ce salon. */
-    var presenceSupported by mutableStateOf(false)
+    /** Personne qui a écrit dans ce chat (direct ou historique rejoué). */
+    data class Chatter(val login: String, val name: String, val color: Int, val badgeIds: List<String>, val userId: String?)
+    /** Personnes qui ont écrit depuis l'ouverture du chat, par pseudo (la
+     *  dernière à avoir écrit au bout) : la liste « Dans le chat » en part
+     *  quand Twitch ne donne pas la sienne (pas modérateur, Moderation.kt) ;
+     *  l'IRC (NAMES, JOIN) n'annonce plus que le compte lui-même. Au plus
+     *  5000, celles restées muettes le plus longtemps sortent. */
+    private val writers = LinkedHashMap<String, Chatter>()
+    /** Le compte modère ce chat (badge moderator, lead_moderator ou
+     *  broadcaster du USERSTATE) : outils de modération de la fiche. */
+    var isModerator by mutableStateOf(false)
         private set
     /** Chaîne suivie en direct par BetterTTV (emotes ajoutées, BTTV Pro). */
     private var bttvChannel: String? = null
@@ -149,6 +153,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         socket = null
         connected = false
         canSend = false
+        isModerator = false
     }
 
     /** Bandeau « Réessayer avec mon compte » : Twitch ne dit rien d'un déban
@@ -190,7 +195,16 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
     }
 
     /** Personnes présentes, par ordre alphabétique. */
-    fun chatters(): List<String> = present.sorted()
+    /** Personnes qui ont écrit (voir writers). */
+    fun chatters(): List<Chatter> = writers.values.toList()
+
+    private fun noteChatter(m: ChatMessage) {
+        val login = m.login.lowercase()
+        if (login.isEmpty()) return
+        writers.remove(login)
+        writers[login] = Chatter(login, m.name, m.color, m.badgeIds, m.userId)
+        if (writers.size > 5000) writers.remove(writers.keys.first())
+    }
 
     /** Fil de réponses dont la racine est `rootId`, du plus ancien au plus récent. */
     fun threadMessages(rootId: String): List<ChatMessage> =
@@ -280,12 +294,8 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
     private fun connect() {
         if (stopped) return
         val gen = ++generation
-        // Présents relus à chaque connexion (liste NAMES) : ceux partis pendant
-        // une coupure n'y restent pas.
-        if (present.isNotEmpty()) {
-            present.clear()
-            chattersVersion++
-        }
+        // Modérateur ou non : redit par le USERSTATE de cette connexion.
+        isModerator = false
         val token = if (anonymous) null else AppState.token
         val login = AppState.user?.login
         usedToken = token
@@ -396,7 +406,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         for (line in lines) {
             when (line.command) {
                 "PING" -> ws.send("PONG :tmi.twitch.tv")
-                "PRIVMSG" -> build(line)?.let { noteTraffic(); publish(it) }
+                "PRIVMSG" -> build(line)?.let { noteTraffic(); noteChatter(it); publish(it) }
                 "USERNOTICE" -> notice(line)
                 "CLEARMSG" -> line.tags["target-msg-id"]?.let { id -> markDeleted { it.id == id } }
                 "CLEARCHAT" -> clearChat(line)
@@ -405,6 +415,12 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
                     if (line.command == "USERSTATE") sentEchoes.removeFirstOrNull()
                     line.tags["color"]?.let { myColor = ChatColors.parse(it, AppState.user?.login ?: "") }
                     line.tags["badges"]?.let { b -> myBadges = b.split(',').filter { it.contains('/') } }
+                    // Modérateur de ce chat (badges du salon : USERSTATE seulement).
+                    if (line.command == "USERSTATE") {
+                        isModerator = usedToken != null && !readOnly && myBadges.any {
+                            it.startsWith("moderator/") || it.startsWith("lead_moderator/") || it.startsWith("broadcaster/")
+                        }
+                    }
                     line.tags["display-name"]?.takeIf { it.isNotEmpty() }?.let { myName = it }
                     // Jeux d'emotes du compte : « Mes emotes », emotes d'abonné
                     // verrouillées, écho de nos messages.
@@ -413,19 +429,6 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
                     if (login != null && usedToken != null && !sets.isNullOrEmpty()) {
                         scope.launch { TwitchEmotes.setUserSets(sets, login) }
                     }
-                }
-                "353" -> {
-                    // Liste des présents à l'arrivée : « = #salon :nom1 nom2… ».
-                    line.trailing?.split(' ')?.filter { it.isNotEmpty() }?.let { names ->
-                        // Sans les spectateurs anonymes (justinfan…), dont nous sans compte.
-                        present.addAll(names.map { it.lowercase() }.filter { !it.startsWith("justinfan") })
-                        presenceSupported = true
-                        chattersVersion++
-                    }
-                }
-                "366" -> presenceSupported = true
-                "JOIN" -> (line.tags["login"] ?: line.nick)?.lowercase()?.takeIf { !it.startsWith("justinfan") }?.let { who ->
-                    if (present.add(who)) chattersVersion++
                 }
                 "ROOMSTATE" -> {
                     roomState(line.tags)
@@ -449,7 +452,6 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
                     val who = (line.tags["login"] ?: line.nick)?.lowercase()
                     val me = AppState.user?.login?.lowercase()
                     if (who != null && who == me && usedToken != null && !readOnly) rejoinWithAccount("PART")
-                    else if (who != null && present.remove(who)) chattersVersion++
                 }
                 "RECONNECT" -> reconnectNow()
             }
@@ -830,6 +832,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
             when (line.command) {
                 "PRIVMSG" -> {
                     val m = build(line, historical = true) ?: continue
+                    noteChatter(m)
                     // Supprimé depuis par la modération (marqué par le service).
                     if (line.tags["rm-deleted"] == "1") {
                         if (keep) old += m.copy(deleted = true)

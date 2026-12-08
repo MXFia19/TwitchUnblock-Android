@@ -391,9 +391,10 @@ fun qrBitmap(text: String, size: Int): ImageBitmap {
     return bmp.asImageBitmap()
 }
 
-/** Connexion par code : le code, et le lien qui le préremplit. */
+/** Connexion par code : le code, et le lien qui le préremplit. `mod` : avec
+ *  les droits des outils de modération du chat (ModToolsDialog). */
 @Composable
-fun LoginPanel(onDone: () -> Unit, showQr: Boolean) {
+fun LoginPanel(onDone: () -> Unit, showQr: Boolean, mod: Boolean = false) {
     val uri = rememberSafeUriHandler()
     var code by remember { mutableStateOf<Auth.DeviceCode?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -401,7 +402,7 @@ fun LoginPanel(onDone: () -> Unit, showQr: Boolean) {
     LaunchedEffect(attempt) {
         failed = false
         code = null
-        val c = Auth.requestCode()
+        val c = Auth.requestCode(mod)
         if (c == null) {
             failed = true
             return@LaunchedEffect

@@ -171,6 +171,19 @@ object Http {
         return send(b.post(body).build(), timeout)
     }
 
+    /** Autre méthode (DELETE…), corps JSON facultatif ; null aussi si la
+     *  méthode refuse ce corps (POST sans corps). */
+    suspend fun request(method: String, url: String, headers: Map<String, String> = emptyMap(),
+                        json: String? = null, timeout: Long = 15): HttpResult? {
+        val b = builder(url, headers) ?: return null
+        val req = try {
+            b.method(method, json?.toRequestBody(JSON)).build()
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        return send(req, timeout)
+    }
+
     /** Valeur encodée pour une adresse (RFC 3986 : seuls A-Z a-z 0-9 - . _ ~ restent). */
     fun encode(value: String): String {
         val out = StringBuilder()

@@ -27,6 +27,7 @@ One app for phones, tablets and Android TV.
 
 - 📺 **Lives and VODs without a subscription**: lives from the Bulgaria relay (test) or official Twitch (or your own source or proxy), VODs from Twitch itself.
 - 💬 **The real chat:** Twitch, BTTV, FFZ and 7TV emotes, badges, polls, predictions, hype trains and raids. Settings → Chat: **Timestamps** (the time in front of each message, on by default — turn it off to hide it), deleted messages, bots, gifted subs.
+- 🛡️ **Who's in the chat, and tools for moderators:** delete a message, timeout, ban. 🧪
 - 🎬 **Picture in picture, background playback, sleep timer, multi-live and downloads.**
 - 🎁 **With your Twitch account:** writing in the chat and your account's follows; channel points, drops and predictions also need the web session (Settings → Account). Following channels and live notifications work without an account too.
 - 📡 **Android TV:** the same app, made for the remote.
@@ -420,6 +421,8 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Modes du salon** affichés (emotes uniquement, abonnés, followers, mode lent…) et règles du chat à accepter.
 - **Synchro avec la vidéo** : le chat attend l'image (pastille « ⏱ −6 s ») ; toucher la pastille coupe ou rallume la synchro, appui long pour avancer ou retarder d'une seconde.
 - Menu **⋯** du chat : **Chat seul**, **Recharger emotes et badges**, **Reconnecter le chat**, **Couleur du pseudo**, **Chatteurs**, **Commandes des bots**.
+- **Dans le chat** (menu ⋯, à la place de « Chatteurs ») : comme l'onglet Communauté de Twitch, la chaîne, ses modérateurs, ses VIP puis les autres, avec une recherche ; toucher quelqu'un ouvre sa fiche. Twitch ne donne la liste entière qu'aux modérateurs (après **Activer les outils de modération**) ; pour les autres, les personnes qui ont écrit depuis l'ouverture du chat, rangées d'après leurs badges. 🧪 Seulement dans les builds de test pour l'instant.
+- **Outils de modération** : si tu modères la chaîne, la fiche d'une personne propose **Retirer le message**, **Bannir** (confirmé), **Débannir** et l'exclusion 1 min, 10 min, 1 h ou 24 h. La première fois, **Activer les outils de modération** refait la connexion par code avec ce droit en plus. 🧪 Seulement dans les builds de test pour l'instant.
 - **Identité dans le chat** (badges montrés à côté de ton nom, session web) et **Couleur du pseudo** : Paramètres → Chat.
 - **Chat hors ligne** d'une chaîne : bouton **Chat** de sa page.
 - **Chaîne qui passe en direct** pendant son chat hors ligne : bandeau « … est en direct » avec **Regarder**. 🧪 Seulement dans les builds de test pour l'instant.
@@ -678,6 +681,7 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **Masquer dans le chat** / **Réafficher dans le chat** (*Hide in chat*) — fiche d'une personne (toucher un message ou un pseudo) · ses messages disparaissent du chat ; liste dans Paramètres → Chat. Synchronisé avec le compte Twitch.
 - **Ajouter aux favoris** / **Masquer cette emote** (*Add to favorites* / *Hide this emote*) — appui long sur une emote, ou sa fiche · favorites en tête du sélecteur et de l'autocomplétion (100 au plus), masquées affichées comme le mot tapé (200 au plus). Synchronisé avec le compte Twitch.
 - **Couleur du pseudo** (*Username color*) — menu ⋯ du chat · comme dans Paramètres → Chat.
+- **Activer les outils de modération** (*Enable moderation tools*) — liste « Dans le chat » ou fiche d'une personne, quand tu modères la chaîne · connexion par code avec le droit de modération en plus, redemandé aux connexions suivantes jusqu'à la déconnexion. 🧪 Seulement dans les builds de test pour l'instant.
 - **Cloche** — page d'une chaîne et champ du chat · notifications de live de cette chaîne (« Chaînes notifiées »).
 - **Appui long sur un live** — accueil, catégories, Top · **Ajouter au multi-live**, **Épingler en tête des suivis** / **Ne plus épingler** (chaînes suivies), **Masquer cette chaîne**, **Masquer la catégorie « … »**, **Masquer le tag « … »** (5 tags au plus). Aussi : menu ⋮ de la page d'une chaîne (épingler, masquer) et appui long sur une catégorie (masquer). Épinglées et masqués synchronisés avec le compte Twitch ; la sélection du multi-live est gardée d'une fois à l'autre.
 - **Grille / liste** (*Show as grid* / *Show as list*) — bouton de l'accueil et des catégories · le même réglage que « Lives en liste ».
