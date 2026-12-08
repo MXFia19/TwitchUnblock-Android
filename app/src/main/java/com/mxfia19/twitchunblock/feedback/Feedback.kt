@@ -275,7 +275,7 @@ object Feedback {
         for ((base, list) in followed.groupBy { it.origin }) {
             for (chunk in list.chunked(30)) {
                 val items = JSONArray(chunk.map { JSONObject().put("id", it.id).put("token", it.token) })
-                val r = Http.postJson("$base/api/feedback/thread", JSONObject().put("items", items).toString(), timeout = 20)
+                val r = Http.postJson("$base/api/feedback/thread?testStatus=1", JSONObject().put("items", items).toString(), timeout = 20)
                 if (r == null || r.code != 200) {
                     Logger.warn("FEEDBACK", "Requête refusée", "/api/feedback/thread · " + (r?.code?.let { "HTTP $it" } ?: "réseau"))
                     continue
@@ -349,7 +349,7 @@ object Feedback {
         val now = System.currentTimeMillis()
         if (!force && now - (accountCheckedAt[userId] ?: 0L) < 600_000L) return
         accountCheckedAt[userId] = now
-        val r = Http.postJson("$base/api/feedback/mine", "{}", mapOf("Authorization" to "Bearer $token"), timeout = 20)
+        val r = Http.postJson("$base/api/feedback/mine?testStatus=1", "{}", mapOf("Authorization" to "Bearer $token"), timeout = 20)
         if (r?.code == 404) { accountRouteMissing += base; return }
         if (r == null || r.code != 200) {
             Logger.warn("FEEDBACK", "Requête refusée", "/api/feedback/mine · " + (r?.code?.let { "HTTP $it" } ?: "réseau"))
@@ -393,7 +393,7 @@ object Feedback {
         // Réglage « Journal détaillé » actif : joint à la réponse aussi (le
         // développeur peut demander de l'activer et de refaire le bug).
         Logger.journalForReport().takeIf { it.isNotEmpty() }?.let { body.put("journal", JSONArray(it)) }
-        val r = Http.postJson("${report.origin}/api/feedback/reply", body.toString(), timeout = 30) ?: return "fb_reply_failed"
+        val r = Http.postJson("${report.origin}/api/feedback/reply?testStatus=1", body.toString(), timeout = 30) ?: return "fb_reply_failed"
         val j = parseJson(r.body)
         val i = reports.indexOfFirst { it.id == id }
         if ((r.code == 403 || r.code == 409) && i >= 0) {
