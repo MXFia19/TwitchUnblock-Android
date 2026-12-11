@@ -22,6 +22,8 @@
   "account_api_sub": "Chat, canali seguiti e dirette più viste",
   "account_web": "Sessione web (punti)",
   "account_web_sub": "Punti canale, drop e visione senza pubblicità sui canali a cui sei abbonato",
+  "ad_backup": "Durante le pause pubblicitarie: diretta in 360p",
+  "ad_backup_sub": "Quando Twitch inserisce una pausa pubblicitaria nella diretta, il player passa al flusso di anteprima di Twitch (“autoplay”), quasi sempre senza pubblicità ma al massimo in 360p, poi torna alla tua qualità alla fine della pausa. Se anche lì c'è una pubblicità, non cambia nulla: compaiono il banner e il suo conto alla rovescia, con l'audio disattivato, come senza questa impostazione.",
   "ad_break_login_hint": "Sei abbonato a questo canale? Connetti la sessione web (Impostazioni → Account Twitch) per guardare senza pubblicità.",
   "ad_break_setting_hint": "Sei abbonato a questo canale? Attiva «Guarda senza pubblicità con il mio abbonamento» (Impostazioni → Lettore video) per guardare senza pubblicità.",
   "ad_break_short": "Pausa pubblicitaria · {n}s",

@@ -232,6 +232,40 @@ class AdBreakWatcher(private val player: Player, scope: CoroutineScope, private 
         const val AD_CLASS = "twitch-stitched-ad"
         private const val MAX_LENGTH_MS = 200_000L
 
+        /** Secondes à attendre pour que les `windowSec` dernières secondes de
+         *  la playlist de direct `text` soient sans pub cousue (pauses passées
+         *  ou annoncées) : 0 si c'est déjà le cas, null si elle est illisible.
+         *  Même calcul que l'iPhone (AdBreakMonitor.adWait) et le site
+         *  (edgeAdWait, hq.js) : 30 s pour une pause sans durée, 200 s au plus.
+         *  Pour AdBackup (pauses pub sur le flux autoplay). */
+        fun edgeAdWait(text: String?, windowSec: Int): Int? {
+            if (text == null || !text.startsWith("#EXTM3U")) return null
+            var adEnd = 0L
+            var edge = 0L
+            var segStart: Long? = null
+            for (raw in text.lineSequence()) {
+                val line = raw.trim()
+                if (line.startsWith("#EXT-X-PROGRAM-DATE-TIME:")) {
+                    segStart = isoMs(line.removePrefix("#EXT-X-PROGRAM-DATE-TIME:"))
+                } else if (line.startsWith("#EXTINF:")) {
+                    val start = segStart ?: edge.takeIf { it > 0 }
+                    val dur = line.removePrefix("#EXTINF:").substringBefore(',').toDoubleOrNull() ?: 0.0
+                    if (start != null) edge = start + (dur * 1000).toLong()
+                    segStart = null
+                } else if (line.startsWith("#EXT-X-DATERANGE") && line.contains("CLASS=\"$AD_CLASS\"")) {
+                    val start = isoMs(attribute(line, "START-DATE"))
+                    if (start != null) {
+                        val end = isoMs(attribute(line, "END-DATE"))
+                            ?: attribute(line, "DURATION")?.toDoubleOrNull()?.let { start + (it * 1000).toLong() }
+                            ?: (start + 30_000)
+                        adEnd = maxOf(adEnd, minOf(end, start + MAX_LENGTH_MS))
+                    }
+                }
+            }
+            if (adEnd == 0L || edge == 0L) return 0
+            return maxOf(0L, (adEnd + windowSec * 1000L - edge + 999) / 1000).toInt()
+        }
+
         /** Valeur d'une balise (`,NOM="valeur"` ou `,NOM=valeur`) : précédé d'une
          *  virgule ou des deux-points, « DURATION » ne prend pas
          *  « X-TV-TWITCH-AD-POD-FILLED-DURATION ». */

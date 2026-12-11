@@ -22,6 +22,8 @@
   "account_api_sub": "Chat, chaînes suivies et Top",
   "account_web": "Session web (points)",
   "account_web_sub": "Points de chaîne, drops, et sans pub sur les chaînes où tu es abonné",
+  "ad_backup": "Pendant les pubs : direct en 360p",
+  "ad_backup_sub": "Quand Twitch coud une pause pub dans le direct, le lecteur passe sur le flux d'aperçu de Twitch (« autoplay »), presque toujours sans pub mais en 360p au plus, puis revient à ta qualité à la fin de la pause. S'il a une pub lui aussi, rien ne change : le bandeau et son compte à rebours s'affichent, son coupé, comme sans ce réglage.",
   "ad_break_login_hint": "Abonné à cette chaîne ? Connecte la session web (Paramètres → Compte Twitch) pour regarder sans pub.",
   "ad_break_setting_hint": "Abonné à cette chaîne ? Active « Regarder sans pub avec mon abonnement » (Paramètres → Lecteur vidéo) pour regarder sans pub.",
   "ad_break_short": "Pause pub · {n} s",

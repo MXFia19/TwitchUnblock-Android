@@ -22,6 +22,8 @@
   "account_api_sub": "Chat, followed channels and Top",
   "account_web": "Web session (points)",
   "account_web_sub": "Channel points, drops, and ad-free viewing on channels you're subbed to",
+  "ad_backup": "During ad breaks: live in 360p",
+  "ad_backup_sub": "When Twitch puts an ad break into the live, the player switches to Twitch’s preview stream (“autoplay”), which almost never has ads but stops at 360p, then comes back to your quality when the break is over. If it has an ad too, nothing changes: the banner and its countdown show, with the sound muted, as without this setting.",
   "ad_break_login_hint": "Subscribed to this channel? Connect the web session (Settings → Twitch Account) to watch ad-free.",
   "ad_break_setting_hint": "Subscribed to this channel? Turn on “Watch ad-free with my sub” (Settings → Video player) to watch ad-free.",
   "ad_break_short": "Ad break · {n}s",

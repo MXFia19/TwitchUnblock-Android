@@ -76,7 +76,9 @@ class VerticalFeed(private val session: PlaybackSession, private val scope: Coro
         if (value == on || !available) return
         if (value) {
             val p = portrait ?: return
-            backup = Pair(session.currentMaster, session.source)
+            // Pause pub passée sur le flux autoplay (AdBackup) : la source
+            // d'avant, pas ce flux en 360p, et plus de retour prévu.
+            backup = session.leaveAdBackup() ?: Pair(session.currentMaster, session.source)
             // Elle vient de Twitch lui-même (jeton anonyme), pauses pub comprises.
             session.swapMaster(p, "twitch")
             onFlag = true

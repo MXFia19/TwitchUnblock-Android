@@ -82,5 +82,14 @@
     "it": "Il dispositivo non è riuscito a riprodurre questa diretta. Prova un'altra qualità.",
     "ja": "デバイスでこの配信を再生できませんでした。別の画質をお試しください。",
     "zh-Hant": "裝置無法播放這個直播，請試試其他畫質。"
+  },
+  "ad_backup_sub": {
+    "fr": "Quand Twitch coud une pause pub dans le direct, le lecteur passe sur le flux d'aperçu de Twitch (« autoplay »), presque toujours sans pub mais en 360p au plus, puis revient à ta qualité à la fin de la pause. S'il a une pub lui aussi, rien ne change : le bandeau et son compte à rebours s'affichent, son coupé, comme sans ce réglage.",
+    "en": "When Twitch puts an ad break into the live, the player switches to Twitch’s preview stream (“autoplay”), which almost never has ads but stops at 360p, then comes back to your quality when the break is over. If it has an ad too, nothing changes: the banner and its countdown show, with the sound muted, as without this setting.",
+    "es": "Cuando Twitch mete una pausa publicitaria en el directo, el reproductor pasa al flujo de vista previa de Twitch (“autoplay”), que casi nunca tiene anuncios pero llega como máximo a 360p, y vuelve a tu calidad al acabar la pausa. Si también tiene un anuncio, nada cambia: se muestran el aviso y su cuenta atrás, con el sonido silenciado, como sin este ajuste.",
+    "ru": "Когда Twitch вставляет в трансляцию рекламную паузу, плеер переключается на поток предпросмотра Twitch («autoplay»), где реклама почти не встречается, но качество не выше 360p, а после паузы возвращается к вашему качеству. Если реклама есть и там, ничего не меняется: показывается баннер с обратным отсчётом, звук выключен, как без этой настройки.",
+    "it": "Quando Twitch inserisce una pausa pubblicitaria nella diretta, il player passa al flusso di anteprima di Twitch (“autoplay”), quasi sempre senza pubblicità ma al massimo in 360p, poi torna alla tua qualità alla fine della pausa. Se anche lì c'è una pubblicità, non cambia nulla: compaiono il banner e il suo conto alla rovescia, con l'audio disattivato, come senza questa impostazione.",
+    "ja": "Twitch が配信に広告枠を入れると、プレーヤーは Twitch のプレビュー用ストリーム（「autoplay」）に切り替わります。こちらにはほとんど広告が入りませんが、画質は最大 360p です。広告枠が終わると元の画質に戻ります。こちらにも広告がある場合は何も変わらず、これまでどおりバナーとカウントダウンが表示され、音声はミュートされます。",
+    "zh-Hant": "Twitch 在直播中插入廣告時間時，播放器會切到 Twitch 的預覽串流（「autoplay」），它幾乎沒有廣告，但最高只有 360p；廣告時間結束後再回到你的畫質。如果它也有廣告，就不會有任何改變：會顯示橫幅與倒數並靜音，和關閉此設定時一樣。"
   }
 }

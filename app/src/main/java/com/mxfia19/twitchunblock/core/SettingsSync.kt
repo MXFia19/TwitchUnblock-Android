@@ -133,6 +133,8 @@ object SettingsSync {
         bool("ios", "ios_enableRaids", Features.enableRaids, true)
         bool("ios", "ios_showWatchStreak", Features.showWatchStreak, true)
         bool("ios", "ios_subAdFree", Features.subAdFree, true)
+        // Ajouté après coup (11/12, activé par défaut) : comme ios_chatShowInput.
+        bool("ios", "ios_adBackup", Features.adBackup, true, late = true)
         // Emotes masquées et favorites (chat), les plus récentes à la fin.
         register(Entry("common", "hiddenEmotes", read = { JSONArray(com.mxfia19.twitchunblock.chat.EmoteLists.hidden) },
             write = { v -> (v as? JSONArray)?.let { com.mxfia19.twitchunblock.chat.EmoteLists.replaceHidden(it.strings()) } },

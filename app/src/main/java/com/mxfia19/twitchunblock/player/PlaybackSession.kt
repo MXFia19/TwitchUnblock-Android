@@ -129,6 +129,13 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     }
     /** Image verticale (Dual Format) du direct en cours. */
     val vertical by lazy { VerticalFeed(this, scope) }
+    /** Pauses pub sur le flux autoplay de Twitch (lecture principale), créé
+     *  au premier direct. */
+    private var adBackup: AdBackup? = null
+
+    /** Image verticale demandée pendant une pause pub passée sur le flux
+     *  autoplay : la source d'avant (où revenir), et plus de retour prévu. */
+    fun leaveAdBackup(): Pair<Master, String?>? = adBackup?.leave()
 
     /** Multi-live : toujours la qualité Auto, plafonnée à cette hauteur. */
     var forceAuto = false
@@ -266,6 +273,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         // Enregistrement du direct (rembobiner) : gardé pour la même chaîne seulement.
         if (!sameLive) dvrVideoId = null
         player.stop()
+        adBackup?.reset()
         if (main && req !is PlayRequest.Live) com.mxfia19.twitchunblock.drops.DropsHeartbeat.stop()
         job = scope.launch { resolve(req) }
     }
@@ -319,6 +327,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                 subscriber = r.subscriber
                 isClip = false
                 start(r.master, startMs = -1)
+                if (main && adBackup == null) adBackup = AdBackup(this, scope)
                 tickJob = scope.launch { refreshStats(req.login) }
                 if (history) com.mxfia19.twitchunblock.core.History.addChannel(r.info.login, r.info.avatar)
                 if (main) {
@@ -436,14 +445,18 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         }
     }
 
-    private fun start(m: Master, startMs: Long) {
+    /** `prefer` : qualité à reprendre si la liste l'a (retour d'une pause pub
+     *  passée sur le flux autoplay, AdBackup : sans elle, la qualité des
+     *  préférences, pas celle choisie ou baissée pendant ce direct). */
+    private fun start(m: Master, startMs: Long, prefer: String? = null) {
         master = m
         val keys = m.links.keys.toMutableList()
         if (m.text != null) keys += Quality.AUTO
         qualities = Quality.sort(keys, m.variants)
         // Son seul demandé (multi-live) : la variante audio, s'il y en a une.
         val audio = m.links.keys.firstOrNull { Quality.isAudio(it) }
-        val key = if (audioOnly && audio != null) audio else videoKey(m)
+        val kept = prefer?.takeIf { m.links.containsKey(it) || (Quality.isAuto(it) && m.text != null) }
+        val key = kept ?: if (audioOnly && audio != null) audio else videoKey(m)
         Logger.info("PLAYER", "Qualité au lancement", key + if (NetworkStatus.isCellular) " (données mobiles)" else "")
         play(key, startMs)
         state = State.Ready
@@ -515,13 +528,14 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     /** Liste en cours (image verticale : gardée pour le retour). */
     val currentMaster: Master get() = master
 
-    /** Autre liste du même direct (image verticale, retour) : relancée comme un
-     *  changement de qualité, sans chercher les sources. */
-    fun swapMaster(m: Master, src: String?) {
+    /** Autre liste du même direct (image verticale, flux autoplay d'une pause
+     *  pub, retour) : relancée comme un changement de qualité, sans chercher
+     *  les sources. `prefer` : voir start. */
+    fun swapMaster(m: Master, src: String?, prefer: String? = null) {
         if (!isLive || m.isEmpty) return
         val held = liveHeldMs()
         source = src
-        start(m, startMs = -1)
+        start(m, startMs = -1, prefer = prefer)
         held?.let { keepLiveDelay(it) }
         // Drops : un jeton anonyme ne compte pas, la pulsation relit les segments.
         val login = channelLogin

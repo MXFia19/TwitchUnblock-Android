@@ -127,6 +127,7 @@ object Backup {
             .put("android_enableRaids", Features.enableRaids.value)
             .put("android_showWatchStreak", Features.showWatchStreak.value)
             .put("android_subAdFree", Features.subAdFree.value)
+            .put("android_adBackup", Features.adBackup.value)
             .put("android_lowLatency", AppState.lowLatency)
             .put("android_cellularQuality", AppState.cellularQuality)
             .put("android_chatFontSize", Features.chatFontSize.value)
@@ -384,6 +385,7 @@ object Backup {
         bool("android_enableRaids", "ios_enableRaids") { Features.enableRaids.set(it) }
         bool("android_showWatchStreak", "ios_showWatchStreak") { Features.showWatchStreak.set(it) }
         bool("android_subAdFree", "ios_subAdFree") { Features.subAdFree.set(it) }
+        bool("android_adBackup", "ios_adBackup") { Features.adBackup.set(it) }
         bool("android_lowLatency", "ios_lowLatency") { AppState.updateLowLatency(it) }
         bool("android_backgroundPlay") { AppState.updateBackgroundPlay(it) }
         bool("android_autoPip") { AppState.updateAutoPip(it) }

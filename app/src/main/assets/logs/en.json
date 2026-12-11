@@ -393,5 +393,18 @@
   "Personne bannie du chat": "User banned from the chat",
   "Personne exclue du chat": "User timed out from the chat",
   "Emotes et badges rechargés": "Emotes and badges reloaded",
-  "Reconnexion demandée": "Reconnection requested"
+  "Reconnexion demandée": "Reconnection requested",
+  "Direct en 360p pendant les pubs": "Live in 360p during ad breaks",
+  "Fin de la pause pub : retour à la source d'avant": "Ad break over: back to the previous source",
+  "Flux autoplay de Twitch": "Twitch's autoplay stream",
+  "Flux autoplay injoignable": "Autoplay stream unreachable",
+  "Pause pub : flux autoplay de Twitch": "Ad break: Twitch's autoplay stream",
+  "Pub aussi sur le flux autoplay": "Ad on the autoplay stream too",
+  "Pub encore au bord de la source d'avant": "Ad still at the edge of the previous source",
+  "Pub toujours là après 20 vérifications": "Ad still there after 20 checks",
+  "Pubs répétées après le retour": "Ads again right after returning",
+  "nouvel essai dans": "new try in",
+  "plus de flux autoplay pour ce direct": "no more autoplay stream for this live",
+  "pub gardée": "ad kept",
+  "retour à la source d'avant": "back to the previous source"
 }
