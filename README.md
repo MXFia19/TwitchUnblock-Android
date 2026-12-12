@@ -691,6 +691,7 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **Grille / liste** (*Show as grid* / *Show as list*) — bouton de l'accueil et des catégories · le même réglage que « Lives en liste ».
 - **Langue des lives d'une catégorie** — page d'une catégorie · par défaut : Toutes les langues ; la même pour toutes les catégories.
 - **Filtre par tag** (*Tag*) — page d'une catégorie · bouton 🏷 : seulement les lives qui portent tous les tags choisis (5 au plus) ; pas retenu en quittant la page. 🧪 Seulement dans les builds de test pour l'instant.
+- **Filtre par tag du top** (*Tag*) — accueil, à côté de la langue du Top · bouton 🏷 : seulement les lives du top qui portent tous les tags choisis (5 au plus), dans ta langue ou dans le monde, page après page avec « Charger plus » (aussi avec un compte) ; gardé tant que l'app tourne. 🧪 Seulement dans les builds de test pour l'instant.
 - **✕ de la carte « Session web »** — accueil · la masque pendant une semaine.
 - **Qualité, Chat, Garder pour toutes les chaînes, Revenir au réglage par défaut** (TV seulement) — menu du lecteur de la TV (↑ ou Menu) · la qualité choisie devient la préférée (pas en données mobiles) ; afficher, masquer ou déplacer le chat vaut pour la chaîne regardée, retenu par chaîne.
 

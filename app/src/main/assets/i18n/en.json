@@ -1337,6 +1337,7 @@
   "top_lang": "Top streams",
   "top_lang_sub": "Streamer language. Defaults to your device language ({l}).",
   "top_streams": "Top streams",
+  "top_tag_none": "No stream with this tag right now.",
   "top_world": "World",
   "transfer_ask_title": "Import settings from {app}?",
   "transfer_bad": "These settings can’t be read. Send them again from the other app, or use Export, then Import.",

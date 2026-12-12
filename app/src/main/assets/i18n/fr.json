@@ -1337,6 +1337,7 @@
   "top_lang": "Top des lives",
   "top_lang_sub": "Langue des streamers. Par défaut celle de ton appareil ({l}).",
   "top_streams": "Top streams",
+  "top_tag_none": "Aucun live avec ce tag en ce moment.",
   "top_world": "Monde",
   "transfer_ask_title": "Importer les réglages de {app} ?",
   "transfer_bad": "Ces réglages sont illisibles. Renvoie-les depuis l’autre app, ou passe par Exporter puis Importer.",

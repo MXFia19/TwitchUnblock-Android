@@ -180,13 +180,13 @@ private fun sorted(list: List<TwitchStream>, sort: String): List<TwitchStream> =
 }
 
 /** Le direct porte tous ces tags, sans tenir compte de la casse. */
-private fun hasTags(s: TwitchStream, wanted: List<String>) =
+internal fun hasTags(s: TwitchStream, wanted: List<String>) =
     wanted.all { w -> s.tags.any { it.equals(w, ignoreCase = true) } }
 
 /** Tags tapés ou touchés, ajoutés à `current` : séparés par des espaces ou
  *  des virgules, « # » enlevé ; lettres et chiffres seulement, 25 caractères
  *  au plus (comme sur Twitch) ; casse tapée gardée, sans doublon, 5 au plus. */
-private fun addTags(current: List<String>, raw: String): List<String> {
+internal fun addTags(current: List<String>, raw: String): List<String> {
     val out = current.toMutableList()
     for (w in raw.split(' ', ',')) {
         val v = w.trim().trimStart('#')
@@ -197,7 +197,7 @@ private fun addTags(current: List<String>, raw: String): List<String> {
 
 /** Les tags les plus courants des directs chargés (12 au plus), sans ceux
  *  déjà choisis ; ceux qui commencent par ce qu'on tape, s'il y en a. */
-private fun tagSuggestions(streams: List<TwitchStream>, chosen: List<String>, typed: String): List<String> {
+internal fun tagSuggestions(streams: List<TwitchStream>, chosen: List<String>, typed: String): List<String> {
     val skip = chosen.map { it.lowercase() }.toSet()
     val prefix = typed.trim().trimStart('#').lowercase()
     val counts = LinkedHashMap<String, Pair<String, Int>>()
@@ -256,7 +256,7 @@ fun CategoryScreen(category: Category, nav: Navigator) {
                       model.tags.isNotEmpty()) { tagBar = !tagBar }
             for ((key, label) in sorts) SmallChip(AppState.t(label), sort == key) { sort = key }
         }
-        if (tagBar || model.tags.isNotEmpty()) TagBar(model)
+        if (tagBar || model.tags.isNotEmpty()) TagBar(model.tags, model.streams) { model.chooseTags(it) }
         RefreshBox(loading = model.loading, onRefresh = { model.reload() }) {
         LazyVerticalGrid(
             columns = BrowseGrid.lives(list),
@@ -294,14 +294,17 @@ fun CategoryScreen(category: Category, nav: Navigator) {
 
 /** Tags exigés (✕ pour en retirer un), champ pour en ajouter (séparés par
  *  des espaces, Rechercher sur le clavier), puis les tags les plus courants
- *  des directs chargés, à toucher pour les ajouter. */
+ *  des directs chargés, à toucher pour les ajouter. Catégories et top de
+ *  l'accueil ; `horizontal` : marge sur les côtés (0 dans la grille de
+ *  l'accueil, qui a déjà la sienne). */
 @Composable
-private fun TagBar(model: CategoryModel) {
+internal fun TagBar(tags: List<String>, streams: List<TwitchStream>, horizontal: androidx.compose.ui.unit.Dp = 12.dp,
+                    onChange: (List<String>) -> Unit) {
     var draft by rememberSaveable { mutableStateOf("") }
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = horizontal, end = horizontal, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (tag in model.tags) SmallChip("✕ $tag", true) { model.chooseTags(model.tags - tag) }
-        if (model.tags.size < 5) {
+        for (tag in tags) SmallChip("✕ $tag", true) { onChange(tags - tag) }
+        if (tags.size < 5) {
             BasicTextField(
                 value = draft,
                 onValueChange = { draft = it },
@@ -310,7 +313,7 @@ private fun TagBar(model: CategoryModel) {
                 cursorBrush = SolidColor(TU.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = {
-                    model.chooseTags(addTags(model.tags, draft))
+                    onChange(addTags(tags, draft))
                     draft = ""
                 }),
                 modifier = Modifier.width(150.dp).height(32.dp).clip(RoundedCornerShape(16.dp))
@@ -323,9 +326,9 @@ private fun TagBar(model: CategoryModel) {
                     }
                 },
             )
-            for (tag in tagSuggestions(model.streams, model.tags, draft)) {
+            for (tag in tagSuggestions(streams, tags, draft)) {
                 SmallChip("+ $tag", false) {
-                    model.chooseTags(addTags(model.tags, tag))
+                    onChange(addTags(tags, tag))
                     draft = ""
                 }
             }

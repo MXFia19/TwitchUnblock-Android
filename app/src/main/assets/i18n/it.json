@@ -1337,6 +1337,7 @@
   "top_lang": "Dirette più seguite",
   "top_lang_sub": "Lingua degli streamer. Per impostazione predefinita viene usata quella del dispositivo ({l}).",
   "top_streams": "Dirette più seguite",
+  "top_tag_none": "Nessuna diretta con questo tag al momento.",
   "top_world": "Mondo",
   "transfer_ask_title": "Importare le impostazioni di {app}?",
   "transfer_bad": "Queste impostazioni sono illeggibili. Inviale di nuovo dall’altra app, oppure usa Esporta, poi Importa.",

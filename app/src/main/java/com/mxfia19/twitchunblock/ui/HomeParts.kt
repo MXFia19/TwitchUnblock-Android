@@ -2,6 +2,8 @@ package com.mxfia19.twitchunblock.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -129,11 +131,15 @@ fun RecapReadyCard(year: Int, nav: Navigator) {
     }
 }
 
-/** Top de ma langue ou du monde entier, d'un toucher. */
+/** Top de ma langue ou du monde entier, d'un toucher ; « Tag » ouvre la
+ *  ligne des tags (TagBar), et montre ceux qui sont choisis. */
 @Composable
 fun TopLangChips(model: HomeModel) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SmallChip(TopLanguage.name(TopLanguage.resolved()), !model.world) { model.chooseWorld(false) }
         SmallChip(AppState.t("top_world"), model.world) { model.chooseWorld(true) }
+        SmallChip("🏷 " + (if (model.tags.isEmpty()) AppState.t("cat_tag") else model.tags.joinToString(", ")),
+                  model.tags.isNotEmpty()) { model.tagBarOpen = !model.tagBarOpen }
     }
 }

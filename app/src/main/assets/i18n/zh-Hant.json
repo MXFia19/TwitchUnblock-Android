@@ -1336,6 +1336,7 @@
   "top_lang": "熱門直播",
   "top_lang_sub": "實況主語言。預設為你的裝置語言（{l}）。",
   "top_streams": "熱門直播",
+  "top_tag_none": "目前沒有帶有此標籤的直播。",
   "top_world": "全球",
   "transfer_ask_title": "要匯入 {app} 的設定嗎？",
   "transfer_bad": "無法讀取這些設定。請從另一個 App 重新傳送，或改用「匯出」再「匯入」。",

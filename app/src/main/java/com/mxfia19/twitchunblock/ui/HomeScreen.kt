@@ -79,6 +79,14 @@ class HomeModel(private val scope: CoroutineScope) {
      *  gardé d'un lancement à l'autre (comme l'iPhone). */
     var world by mutableStateOf(false)
         private set
+    /** Tags exigés dans le top (carte de la to-do du 09/12, comme dans les
+     *  catégories), 5 au plus ; gardés tant que l'app tourne. La suite par
+     *  Helix (après un refus de GQL) est filtrée ici : Helix ne sait pas
+     *  filtrer par tag. */
+    var tags by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** Ligne des tags ouverte (bouton « Tag » à côté de la langue). */
+    var tagBarOpen by mutableStateOf(false)
     private var langPref: String? = Features.topLang
     /** Numéro de la première page du top : une page plus ancienne est écartée. */
     private var topGen = 0
@@ -100,7 +108,8 @@ class HomeModel(private val scope: CoroutineScope) {
 
     private fun topLang(): String? = if (world) null else TopLanguage.resolved()
 
-    private fun who(): String = (AppState.user?.id ?: AppState.localFollows.joinToString(",")) + "|" + (topLang() ?: "*")
+    private fun who(): String = (AppState.user?.id ?: AppState.localFollows.joinToString(",")) + "|" + (topLang() ?: "*") +
+        "|" + tags.joinToString(",").lowercase()
 
     private fun setNext(c: ListCursor?) {
         next = c
@@ -137,7 +146,7 @@ class HomeModel(private val scope: CoroutineScope) {
     /** Première page du top ; en cas d'échec, la liste affichée reste. */
     private suspend fun fetchTop(who: String) {
         val g = ++topGen
-        val page = BrowseApi.topStreams(topLang(), null)
+        val page = BrowseApi.topStreams(topLang(), null, tags)
         if (g != topGen) return
         if (page != null) {
             top.clear()
@@ -156,6 +165,23 @@ class HomeModel(private val scope: CoroutineScope) {
     fun chooseWorld(on: Boolean) {
         if (on == world) return
         world = on
+        top.clear()
+        setNext(null)
+        locked = false
+        failed = false
+        loadingTop = true
+        val who = who()
+        scope.launch {
+            fetchTop(who)
+            loadingTop = false
+        }
+    }
+
+    /** Nouveaux tags du top : il repart de la 1ʳᵉ page. */
+    fun chooseTags(new: List<String>) {
+        if (new == tags) return
+        tags = new
+        Logger.info("HOME", "Filtre par tag", if (new.isEmpty()) "aucun" else new.joinToString(", "))
         top.clear()
         setNext(null)
         locked = false
@@ -199,10 +225,15 @@ class HomeModel(private val scope: CoroutineScope) {
         loadingMore = true
         val g = topGen
         val lang = topLang()
+        val t = tags
         scope.launch {
-            val r = NavApi.more(c, top, { it.login.lowercase() }, gql = { BrowseApi.topStreams(lang, it) },
-                                helix = { NavApi.helixStreams(null, lang, it) })
-            // Top relu entre-temps (langue, actualisation) : il est reparti de la 1ʳᵉ page.
+            val r = NavApi.more(c, top, { it.login.lowercase() }, gql = { BrowseApi.topStreams(lang, it, t) },
+                                helix = { after ->
+                                    NavApi.helixStreams(null, lang, after)?.let { p ->
+                                        if (t.isEmpty()) p else p.copy(items = p.items.filter { hasTags(it, t) })
+                                    }
+                                })
+            // Top relu entre-temps (langue, tags, actualisation) : il est reparti de la 1ʳᵉ page.
             if (g == topGen) {
                 top.addAll(r.fresh)
                 setNext(r.cursor)
@@ -357,6 +388,9 @@ private fun LazyGridScope.topSection(model: HomeModel, nav: Navigator, list: Boo
         }
     }
     item(span = { GridItemSpan(maxLineSpan) }) { TopLangChips(model) }
+    if (model.tagBarOpen || model.tags.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+        TagBar(model.tags, model.top, horizontal = 0.dp) { model.chooseTags(it) }
+    }
     when {
         (model.loading || model.loadingTop) && model.top.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { LoadingBox() }
         model.failed -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -367,7 +401,9 @@ private fun LazyGridScope.topSection(model: HomeModel, nav: Navigator, list: Boo
             items(shown, key = { "t-" + it.login }) { s ->
                 BrowseStreamItem(s, list, hideable = true) { play(s) }
             }
-            if (shown.isEmpty() && !model.hasMore) item(span = { GridItemSpan(maxLineSpan) }) { MessageBox(AppState.t("no_live")) }
+            if (shown.isEmpty() && !model.hasMore) item(span = { GridItemSpan(maxLineSpan) }) {
+                MessageBox(AppState.t(if (model.tags.isEmpty()) "no_live" else "top_tag_none"))
+            }
             // Visible même si tout est masqué : sinon on croirait à une panne.
             if (model.top.size > shown.size) {
                 item(span = { GridItemSpan(maxLineSpan) }) { HiddenFooter(model.top.size - shown.size, nav) }

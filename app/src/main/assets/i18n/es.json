@@ -1337,6 +1337,7 @@
   "top_lang": "Top directos",
   "top_lang_sub": "Idioma de los streamers. Por defecto, el de tu dispositivo ({l}).",
   "top_streams": "Top streams",
+  "top_tag_none": "Ningún directo con esta etiqueta ahora mismo.",
   "top_world": "Mundo",
   "transfer_ask_title": "¿Importar los ajustes de {app}?",
   "transfer_bad": "No se pueden leer estos ajustes. Vuelve a enviarlos desde la otra app, o usa Exportar y luego Importar.",
