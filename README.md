@@ -27,7 +27,7 @@ One app for phones, tablets and Android TV.
 
 - 📺 **Lives and VODs without a subscription**: lives from the Bulgaria relay (test) or official Twitch (or your own source or proxy), VODs from Twitch itself.
 - 💬 **The real chat:** Twitch, BTTV, FFZ and 7TV emotes, badges, polls, predictions, hype trains and raids. Settings → Chat: **Timestamps** (the time in front of each message, on by default — turn it off to hide it), deleted messages, bots, gifted subs.
-- 🛡️ **Who's in the chat, and tools for moderators:** delete a message, timeout, ban. 🧪
+- 🛡️ **Who's in the chat, and tools for moderators:** delete a message, timeout, ban.
 - 🎬 **Picture in picture, background playback, sleep timer, multi-live and downloads.**
 - 🎁 **With your Twitch account:** writing in the chat and your account's follows; channel points, drops and predictions also need the web session (Settings → Account). Following channels and live notifications work without an account too.
 - 📡 **Android TV:** the same app, made for the remote.
@@ -373,12 +373,12 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Un seul lecteur** : directs, VODs, clips, VODs téléchargées et VODs retirées s'ouvrent d'un toucher sur leur carte. En cas d'erreur, un message et **Réessayer** ; la lecture repart toute seule après un calage ou au retour du réseau.
 - **Qualité** : bouton en haut du lecteur (Source avec sa définition, Auto, les autres qualités, Audio seul) ; celle choisie en Wi-Fi devient la qualité préférée. Qualités par défaut en Wi-Fi et en données mobiles : Paramètres → Lecteur.
 - **Qualité d'origine des VODs** : quand Twitch garde l'original d'une VOD (souvent du 1440p), il s'ajoute au menu de qualité, par exemple « 1440p (Source) » ; écarté si l'appareil ne sait pas décoder son format (HEVC, AV1).
-- **Qualité de VOD refusée** : si le CDN refuse une qualité, la VOD reprend au même endroit dans une autre au lieu de s'arrêter (aussi sur Android TV). 🧪 Seulement dans les builds de test pour l'instant.
-- **Connexion lente** : après deux calages en une minute sur une qualité fixe, l'app passe en Auto (sinon une qualité en dessous) et l'annonce : « Connexion lente : qualité automatique ». 🧪 Seulement dans les builds de test pour l'instant.
+- **Qualité de VOD refusée** : si le CDN refuse une qualité, la VOD reprend au même endroit dans une autre au lieu de s'arrêter (aussi sur Android TV).
+- **Connexion lente** : après deux calages en une minute sur une qualité fixe, l'app passe en Auto (sinon une qualité en dessous) et l'annonce : « Connexion lente : qualité automatique ».
 - **Gestes sur l'image** : double-toucher à gauche ou à droite pour −10 s / +10 s (chaque toucher suivant ajoute 10 s) ; appui long pour passer en 2× tant que le doigt reste posé (« 2× ▶▶ », sur une VOD, un clip ou un direct en retard) ; pincer pour zoomer jusqu'à 4× ; glisser verticalement à droite pour le volume, à gauche pour la luminosité ; glisser vers le bas pour le mini-lecteur.
 - **Vitesse** de 0,25× à 2× (de 1× à 2× en direct, pour rattraper) : menu ⋮ du lecteur.
 - **Son** : bouton pour couper le son, **Compresseur audio** (menu ⋮ ou Paramètres → Lecteur), **Remplir l'écran (paysage)** (Paramètres → Lecteur) ; bouton **Recharger** ; l'écran reste allumé pendant la lecture.
-- **Audio spatial (écouteurs)** : Automatique ou Désactivé, Paramètres → Lecteur (Android 12L ou plus). 🧪 Seulement dans les builds de test pour l'instant.
+- **Audio spatial (écouteurs)** : Automatique ou Désactivé, Paramètres → Lecteur (Android 12L ou plus).
 - **Minuteur de veille** : menu ⋮ du lecteur ; 15, 30 ou 45 min, 1 h, 2 h ou une durée au choix (1 à 720 min), prolongeable de 15 min.
 - **Fin du direct** : « Le live est terminé », avec **Regarder …** si la chaîne a lancé un raid, et **Voir les VODs**.
 
@@ -393,9 +393,9 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Sans pub avec ton abonnement** : sur les chaînes où tu es abonné, le direct passe par ton compte (session web ; réglage dans Paramètres → Points, drops et prédictions). **Qualités supérieures** (1440p et plus des chaînes qui les proposent, quand ton compte regarde sans pub) et **Mode faible latence** : Paramètres → Lecteur.
 - **Retard** : pastille « ⏭ Direct · −45 s » quand tu es en retard ou en pause, un toucher revient au direct ; pastille « ⏱ … s » de latence si « Afficher la latence » est activé. **Rembobiner** (menu ⋮) ouvre l'enregistrement du direct en cours pour revenir en arrière, **Revenir au direct** y ramène.
 - **Pause pub de la chaîne** : bandeau avec le compte à rebours ; le son est coupé pendant la pause (**Activer le son** pour le garder).
-- 🧪 **Pendant les pubs, le direct continue en 360p** : quand Twitch met une pause pub (ou une pub à l’ouverture), le lecteur passe sur le flux d’aperçu de Twitch (lecteur « autoplay », 360p au plus, presque jamais de pub : sans pub pendant 301 des 304 pubs d’un jeton « embed » les 08 et 09/12), comme un changement de qualité, puis revient dans ta qualité quand la pause est finie. S’il a une pub lui aussi, rien ne change. Pas avec le flux du compte, l’image verticale ni le multi-live. Paramètres → Lecteur → *Pendant les pubs : direct en 360p*.
-- **Son coupé** (haut-parleur du lecteur, ou volume d'une tuile du multi-live à zéro) : l'app laisse le son aux autres apps, une vidéo lancée ailleurs joue avec son pendant que le direct tourne muet en PiP ; le son remis, l'app le reprend comme toute vidéo. 🧪 Seulement dans les builds de test pour l'instant.
-- **Pauses pub dans /stats** : chaque pause vue est comptée (heure, source, type) avec « Compter mon utilisation ». 🧪 Seulement dans les builds de test pour l'instant.
+- **Pendant les pubs, le direct continue en 360p** : quand Twitch met une pause pub (ou une pub à l’ouverture), le lecteur passe sur le flux d’aperçu de Twitch (lecteur « autoplay », 360p au plus, presque jamais de pub : sans pub pendant 301 des 304 pubs d’un jeton « embed » les 08 et 09/12), comme un changement de qualité, puis revient dans ta qualité quand la pause est finie. S’il a une pub lui aussi, rien ne change. Pas avec le flux du compte, l’image verticale ni le multi-live. Paramètres → Lecteur → *Pendant les pubs : direct en 360p*.
+- **Son coupé** (haut-parleur du lecteur, ou volume d'une tuile du multi-live à zéro) : l'app laisse le son aux autres apps, une vidéo lancée ailleurs joue avec son pendant que le direct tourne muet en PiP ; le son remis, l'app le reprend comme toute vidéo.
+- **Pauses pub dans /stats** : chaque pause vue est comptée (heure, source, type) avec « Compter mon utilisation ».
 - **Image verticale** du streamer : bouton rond sur l'image d'un direct qui en a une (choix retenu). Message clair si la chaîne est bloquée dans ton pays ; avis quand la chaîne a un délai ou n'a que la qualité Source.
 
 #### VODs et clips
@@ -412,7 +412,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 
 #### Chromecast et autres lecteurs
 - **Diffuser sur un appareil (Chromecast)** : menu ⋮ du lecteur, directs seulement.
-- **Ouvrir dans un autre lecteur** et **Copier le lien du flux** : menu ⋮ du lecteur. 🧪 Seulement dans les builds de test pour l'instant.
+- **Ouvrir dans un autre lecteur** et **Copier le lien du flux** : menu ⋮ du lecteur.
 
 #### Chat
 - Chat lisible sans compte, **écrire** avec ton compte Twitch ; emotes Twitch, 7TV, BTTV et FFZ (animées), badges ; historique récent à l'ouverture ; messages supprimés gardés (réglable).
@@ -422,14 +422,14 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Modes du salon** affichés (emotes uniquement, abonnés, followers, mode lent…) et règles du chat à accepter.
 - **Synchro avec la vidéo** : le chat attend l'image (pastille « ⏱ −6 s ») ; toucher la pastille coupe ou rallume la synchro, appui long pour avancer ou retarder d'une seconde.
 - Menu **⋯** du chat : **Chat seul**, **Recharger emotes et badges**, **Reconnecter le chat**, **Couleur du pseudo**, **Chatteurs**, **Commandes des bots**.
-- **Dans le chat** (menu ⋯, à la place de « Chatteurs ») : comme l'onglet Communauté de Twitch, la chaîne, ses modérateurs, ses VIP puis les autres, avec une recherche ; toucher quelqu'un ouvre sa fiche. Twitch ne donne la liste entière qu'aux modérateurs (après **Activer les outils de modération**) ; pour les autres, les personnes qui ont écrit depuis l'ouverture du chat, rangées d'après leurs badges. 🧪 Seulement dans les builds de test pour l'instant.
-- **Outils de modération** : si tu modères la chaîne, la fiche d'une personne propose **Retirer le message**, **Bannir** (confirmé), **Débannir** et l'exclusion 1 min, 10 min, 1 h ou 24 h. La première fois, **Activer les outils de modération** refait la connexion par code avec ce droit en plus. 🧪 Seulement dans les builds de test pour l'instant.
+- **Dans le chat** (menu ⋯, à la place de « Chatteurs ») : comme l'onglet Communauté de Twitch, la chaîne, ses modérateurs, ses VIP puis les autres, avec une recherche ; toucher quelqu'un ouvre sa fiche. Twitch ne donne la liste entière qu'aux modérateurs (après **Activer les outils de modération**) ; pour les autres, les personnes qui ont écrit depuis l'ouverture du chat, rangées d'après leurs badges.
+- **Outils de modération** : si tu modères la chaîne, la fiche d'une personne propose **Retirer le message**, **Bannir** (confirmé), **Débannir** et l'exclusion 1 min, 10 min, 1 h ou 24 h. La première fois, **Activer les outils de modération** refait la connexion par code avec ce droit en plus.
 - **Identité dans le chat** (badges montrés à côté de ton nom, session web) et **Couleur du pseudo** : Paramètres → Chat.
 - **Chat hors ligne** d'une chaîne : bouton **Chat** de sa page.
-- **Chaîne qui passe en direct** pendant son chat hors ligne : bandeau « … est en direct » avec **Regarder**. 🧪 Seulement dans les builds de test pour l'instant.
+- **Chaîne qui passe en direct** pendant son chat hors ligne : bandeau « … est en direct » avec **Regarder**.
 - **En paysage** : chat en colonne, posé sur l'image ou masqué (bouton du chat) ; largeur à la poignée ; posé sur l'image, il se déplace et s'aimante à 6 places.
-- **Chat masqué sur cette chaîne** : en paysage, masquer le chat ne vaut que pour la chaîne regardée (appui long sur le bouton : pour toutes les chaînes, ou le réglage par défaut). 🧪 Seulement dans les builds de test pour l'instant.
-- **Fond alterné des lignes** du chat : Paramètres → Chat → Taille du chat. 🧪 Seulement dans les builds de test pour l'instant.
+- **Chat masqué sur cette chaîne** : en paysage, masquer le chat ne vaut que pour la chaîne regardée (appui long sur le bouton : pour toutes les chaînes, ou le réglage par défaut).
+- **Fond alterné des lignes** du chat : Paramètres → Chat → Taille du chat.
 
 #### Bandeaux du direct
 - **Raid** (bannière, l'app rejoint toute seule la chaîne raidée), **message épinglé**, **sondages** et **prédictions** (voter, miser des points avec la session web), **hype train**, cartes des **drops** et des **Special Events**, bouton **Suivre** au-dessus du chat.
@@ -444,10 +444,10 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 
 #### Chaînes, catégories et suivis
 - **Suivies** (onglet) : chaînes suivies du compte et de l'appareil, en direct d'abord, puis hors ligne avec la date du dernier direct ; **Épingler en tête des suivis** (appui long, 300 au plus).
-- **Les plus regardées d'abord** : Paramètres → Général → Personnaliser l'app → Ordre des chaînes suivies ; après les épinglées, les chaînes que tu regardes le plus sur cet appareil passent devant (le temps récent compte plus). 🧪 Seulement dans les builds de test pour l'instant.
+- **Les plus regardées d'abord** : Paramètres → Général → Personnaliser l'app → Ordre des chaînes suivies ; après les épinglées, les chaînes que tu regardes le plus sur cet appareil passent devant (le temps récent compte plus).
 - **Page d'une chaîne** : **Regarder le live**, cloche des notifications, **Suivre**, menu ⋮ (épingler, masquer), **Chat**, **Commandes des bots** ; onglets Vidéos (filtre par mot et par jeu, **Chercher dans les VODs plus anciennes**), Highlights, Playlists, Clips, VODs retirées, Planning, À propos (ordre et onglets masqués : Personnaliser l'app).
 - **Page d'une catégorie** : langue des lives (retenue pour toutes les catégories), tri, ♡ pour la suivre (200 au plus), grille ou liste.
-- **Filtre par tag** : bouton 🏷 Tag de la page d'une catégorie ; seulement les lives qui portent tous les tags choisis (5 au plus, ✕ pour en retirer un), avec les tags les plus courants à toucher. Oublié en quittant la page. 🧪 Seulement dans les builds de test pour l'instant.
+- **Filtre par tag** : bouton 🏷 Tag de la page d'une catégorie ; seulement les lives qui portent tous les tags choisis (5 au plus, ✕ pour en retirer un), avec les tags les plus courants à toucher. Oublié en quittant la page.
 - **Masquer** une chaîne (500 au plus), une catégorie (200) ou un tag (100) : appui long sur une carte ; « … masqué(s) ici · Gérer » ; liste et **Réafficher** dans Paramètres → Général → Chaînes et catégories masquées.
 - **Suivre** : sur Twitch avec la session web, sinon sur l'appareil ; **Ne plus suivre** se confirme.
 
@@ -460,11 +460,11 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Connexion par code** (twitch.tv/activate dans le navigateur ou dans une page de l'app) ; jusqu'à 5 comptes gardés, **Changer de compte** : Paramètres → Compte.
 - **Session web (points)** : Paramètres → Compte ; vérifiée au lancement (une session d'un autre compte est retirée), rappel sur l'accueil.
 - **Points de chaîne** : solde, gains, coffres réclamés tout seuls, récompenses ; bouton « Réclamer le bonus » avec une roue, grisé jusqu'à la réponse de Twitch ; suivi des points (Paramètres → Points, drops et prédictions → Points de chaîne) ; **Drops** (même groupe) ; **Regarder sans pub avec mon abonnement**.
-- 🧪 **Rétrospective Twitch** (build de test ; Paramètres → Points, drops et prédictions → Rétrospective Twitch, session web) : ton année sur Twitch comme twitch.tv/annual-recap — heures regardées, jours, messages, subs offerts, hype trains, clips, chaînes les plus regardées **avec leurs heures** (touchée : sa page s'ouvre), catégories (touchée : sa page), emotes, et la partie streamer si tu streames. Années passées (depuis 2023) en puces ; la nouvelle année arrive toute seule chaque décembre (requête qui s'adapte aux champs de Twitch, comme l'iPhone et le site). Quand la nouvelle sort (vérifié en décembre, et en janvier pour l'année d'avant), une carte de l'accueil l'annonce : « Voir ma rétrospective » l'ouvre, ✕ la retire jusqu'à l'an prochain ; plus de carte une fois cette année ouverte, et elle se masque dans Personnaliser (Accueil · cartes).
+- **Rétrospective Twitch** (Paramètres → Points, drops et prédictions → Rétrospective Twitch, session web) : ton année sur Twitch comme twitch.tv/annual-recap — heures regardées, jours, messages, subs offerts, hype trains, clips, chaînes les plus regardées **avec leurs heures** (touchée : sa page s'ouvre), catégories (touchée : sa page), emotes, et la partie streamer si tu streames. Années passées (depuis 2023) en puces ; la nouvelle année arrive toute seule chaque décembre (requête qui s'adapte aux champs de Twitch, comme l'iPhone et le site). Quand la nouvelle sort (vérifié en décembre, et en janvier pour l'année d'avant), une carte de l'accueil l'annonce : « Voir ma rétrospective » l'ouvre, ✕ la retire jusqu'à l'an prochain ; plus de carte une fois cette année ouverte, et elle se masque dans Personnaliser (Accueil · cartes).
 - **Sans compte Twitch** (Paramètres → Général) masque tout ce qui demande un compte.
 
 #### Notifications, widget et raccourcis
-- **Notifications de live** (Paramètres → Notifications) : vérifiées toutes les 15 min, avec **Regarder** et **Ne plus notifier cette chaîne** ; choix des chaînes dans **Chaînes notifiées** ou avec la cloche d'une chaîne. Dans la minute : le site ajouté à l'écran d'accueil (**Ouvrir le site**, mêmes paramètres) ; ntfy est retiré, et qui l'avait activé en est désabonné et l'apprend une fois. 🧪 Seulement dans les builds de test pour l'instant (avant : **Notifications instantanées (ntfy)** en option).
+- **Notifications de live** (Paramètres → Notifications) : vérifiées toutes les 15 min, avec **Regarder** et **Ne plus notifier cette chaîne** ; choix des chaînes dans **Chaînes notifiées** ou avec la cloche d'une chaîne. Dans la minute : le site ajouté à l'écran d'accueil (**Ouvrir le site**, mêmes paramètres) ; ntfy est retiré, et qui l'avait activé en est désabonné et l'apprend une fois.
 - Avis dans l'app : réponses à tes signalements, drops.
 - **Widget** « Chaînes suivies en direct » : jusqu'à 30 directs, épinglées d'abord, ⟳ pour rafraîchir, mis à jour toutes les 15 min.
 - **Raccourcis** de l'icône (appui long sur l'icône) : les 4 dernières chaînes regardées, qui lancent leur direct ; retirés si « Streamers récents » est coupé.
@@ -472,22 +472,22 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 #### Synchronisation et sauvegarde
 - **Synchroniser mes réglages** avec le compte Twitch (les mêmes que sur le site et l'iPhone) : Paramètres → Général. **Synchroniser l'historique** : Paramètres → Sauvegarde.
 - **Exporter** / **Importer** tes réglages (Tout ou Chaînes seulement, avec un résumé) : Paramètres → Sauvegarde.
-- **Envoyer mes réglages à TU Test** (et à TwitchUnblock depuis TU Test) : Paramètres → Sauvegarde. 🧪 Seulement dans les builds de test pour l'instant.
+- **Envoyer mes réglages à TU Test** (et à TwitchUnblock depuis TU Test) : Paramètres → Sauvegarde.
 
 #### Apparence et langues
 - 7 couleurs d'accent, 3 fonds et 6 icônes (téléphone) : Paramètres → Général. **Personnaliser l'app** : onglets, accueil, page d'une chaîne, taille des jaquettes.
-- **Taille du texte** de toute l'app, à la place de celle du système : Paramètres → Général (de 80 à 200 %). 🧪 Seulement dans les builds de test pour l'instant.
+- **Taille du texte** de toute l'app, à la place de celle du système : Paramètres → Général (de 80 à 200 %).
 - 7 langues : français, anglais, espagnol, russe, italien, japonais, chinois traditionnel (Paramètres → Général → Langue).
 - Tutoriel au premier lancement, avec le choix de la langue ; **Revoir le tutoriel** : Paramètres → À propos.
 
 #### Signalements, annonces et mises à jour
 - **Signaler un bug ou une idée** : bouton de la barre du haut (un point quand une réponse t'attend), menu ⋮ du lecteur, Paramètres → À propos ; Bug, Idée ou Autre, contact, 3 photos, signé avec ton compte ou un pseudo ; **Mes signalements** avec les réponses.
-- **Signalements rattachés au compte Twitch** : ceux signés avec ton compte reviennent dans « Mes signalements » après une réinstallation, sur un autre appareil ou depuis le site. 🧪 Seulement dans les builds de test pour l'instant.
+- **Signalements rattachés au compte Twitch** : ceux signés avec ton compte reviennent dans « Mes signalements » après une réinstallation, sur un autre appareil ou depuis le site.
 - **Annonces et sondages** sur l'accueil, avec **Signaler un bug** / **Proposer une idée** (pas sur la TV).
 - **Mises à jour** cherchées sur GitHub (au plus toutes les 6 h), **Plus tard** ; **Journal des modifications** et **Vérifier les mises à jour** : Paramètres → À propos et Paramètres → Confidentialité et mises à jour.
-- **Discord** et **Ko-fi** dans la barre du haut, avec une confirmation « Ouvrir … ? » ; **Me soutenir sur Ko-fi** dans Paramètres → À propos. 🧪 Seulement dans les builds de test pour l'instant.
+- **Discord** et **Ko-fi** dans la barre du haut, avec une confirmation « Ouvrir … ? » ; **Me soutenir sur Ko-fi** dans Paramètres → À propos.
 - **Journal** de l'app (Paramètres → À propos → Journal, à exporter).
-- **Journal détaillé** : en tête de la page Journal ; note bien plus de choses, ses 400 dernières lignes partent avec ton signalement. 🧪 Seulement dans les builds de test pour l'instant.
+- **Journal détaillé** : en tête de la page Journal ; note bien plus de choses, ses 400 dernières lignes partent avec ton signalement.
 
 #### Pour les experts
 - **Worker personnel** (Paramètres → Worker personnel), avec « Tout passer par ce Worker » ; **Ma source** et **Mon proxy** (Paramètres → Lecteur).
@@ -520,7 +520,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 
 #### Paramètres → Points, drops et prédictions
 - **Drops** (*Drops*) — page « Progression et récompenses » · campagnes en cours et ouvertes, **Réclamer**, **Lier** le compte de jeu ; ses trois interrupteurs sont détaillés juste en dessous. Demande la session web.
-- 🧪 **Rétrospective Twitch** (*Twitch Recap*) — page « Ton année sur Twitch » · build de test : la rétrospective annuelle de Twitch (session web), la dernière année d'office et les précédentes en puces ; lien vers la rétrospective complète sur twitch.tv.
+- **Rétrospective Twitch** (*Twitch Recap*) — page « Ton année sur Twitch » · la rétrospective annuelle de Twitch (session web), la dernière année d'office et les précédentes en puces ; lien vers la rétrospective complète sur twitch.tv.
 - **Points de chaîne** (*Channel points*) — page « Temps regardé et points gagnés » · minutes et points gagnés en regardant, comptés sur cet appareil par chaîne (avec la session web). **Effacer** (*Clear*) remet tout à zéro, après confirmation.
 - **Réclamer les coffres auto** (*Auto-claim chests*) — activé par défaut · récupère les coffres de points dès qu'ils apparaissent (session web). Synchronisé avec le compte Twitch.
 - **Regarder sans pub avec mon abonnement** (*Watch ad-free with my sub*) — activé par défaut · abonné à la chaîne (ou Turbo), le direct passe par ton compte Twitch : plus de pauses pub, et Twitch voit ton compte regarder la chaîne. Demande la session web. Synchronisé avec le compte Twitch.
@@ -534,13 +534,13 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Langue** (*Language*) — par défaut : celle de l'appareil (sinon English) · Français, English, Español, Русский, Italiano, 日本語 ou 繁體中文. Aussi sur Android TV.
 - **Top des lives** (*Top streams*) — par défaut : Appareil (la langue de ton appareil) · langue des streamers du Top, parmi 33 langues. Synchronisé avec le compte Twitch.
 - **Streamers récents** (*Recent Streamers*) — activé par défaut · raccourcis vers les dernières chaînes ouvertes, dans Recherche et sur l'icône de l'app. Coupé, les chaînes ouvertes ne sont plus retenues. Synchronisé avec le compte Twitch.
-- **Chaînes et catégories masquées** (*Hidden channels and categories*) — page · chaînes et catégories masquées (appui long sur un live ou une catégorie → « Masquer »), à réafficher avec **Retirer**, et champ **Tags masqués** (*Hidden tags*) : tags séparés par des virgules, dont les lives sortent du Top, des catégories et de la recherche. Ce que tu suis n'est jamais masqué. Synchronisé avec le compte Twitch. Le nombre à côté du titre compte aussi les tags masqués : 🧪 Seulement dans les builds de test pour l'instant.
+- **Chaînes et catégories masquées** (*Hidden channels and categories*) — page · chaînes et catégories masquées (appui long sur un live ou une catégorie → « Masquer »), à réafficher avec **Retirer**, et champ **Tags masqués** (*Hidden tags*) : tags séparés par des virgules, dont les lives sortent du Top, des catégories et de la recherche. Ce que tu suis n'est jamais masqué. Synchronisé avec le compte Twitch. Le nombre à côté du titre compte aussi les tags masqués.
 - **Lives en liste** (*Streams as a list*) — coupé par défaut · lives en liste comme sur Twitch (miniature à gauche) au lieu de la grille, sur l'accueil et dans les catégories. Aussi au bouton grille / liste de ces pages.
 - **Personnaliser l'app** (*Customize the app*) — page « Onglets, accueil, catégories suivies » (détail juste en dessous). Toute la page est synchronisée avec le compte Twitch.
 - **Couleur d'accent** (*Accent color*) — par défaut : Violet Twitch · couleur des boutons, de l'onglet actif et des liens : Violet Twitch, Bleu, Vert, Rose, Orange, Rouge ou Turquoise. Propre à l'appareil.
 - **Fond** (*Background*) — par défaut : Sombre · Sombre, Noir OLED ou Ardoise. Propre à l'appareil.
 - **Icône de l'app** (*App icon*) — par défaut : Classique · Classique, Violet, Nuit, Clair, Contraste ou Néon. Le lanceur peut mettre quelques secondes à l'afficher ; si l'app disparaît de l'écran d'accueil, remets-la depuis la liste des apps.
-- **Taille du texte** (*Text size*) — par défaut : Taille du système · 80, 90, 100, 110, 120, 130, 150, 175 ou 200 % pour tout le texte de l'app, appliqué tout de suite ; les icônes et les boutons gardent leur taille. Propre à l'appareil, dans la sauvegarde. 🧪 Seulement dans les builds de test pour l'instant.
+- **Taille du texte** (*Text size*) — par défaut : Taille du système · 80, 90, 100, 110, 120, 130, 150, 175 ou 200 % pour tout le texte de l'app, appliqué tout de suite ; les icônes et les boutons gardent leur taille. Propre à l'appareil, dans la sauvegarde.
 - **Synchroniser mes réglages** (*Sync my settings*) — activé par défaut · avec ton compte Twitch, les mêmes réglages sur le site, l'app iPhone et tes autres appareils : chat, emotes masquées et favorites, langue du top, vitesse des VODs, chaînes épinglées, masqués, personnalisation, événements du direct. La langue, la qualité, les notifications et l'apparence restent propres à chaque appareil.
 - **Sans compte Twitch** (*No Twitch account*) — coupé par défaut · masque tout ce qui demande un compte ou invite à se connecter : groupes Compte et Points, drops et prédictions, cartes de connexion de l'accueil, rappels du lecteur, du chat et des prédictions, création de clips. Grisé tant qu'un compte ou une session web est connecté. Les chaînes suivies restent sur l'appareil.
 - **Reprendre les VODs** (*Resume VODs*) — activé par défaut · retient où tu t'es arrêté dans chaque VOD (« Continuer à regarder », barre des vignettes). Coupé, aucune position n'est gardée ni envoyée à ton compte, et les VODs partent du début.
@@ -550,7 +550,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Onglet au lancement** (*Tab at launch*) — par défaut : Accueil · l'onglet ouvert au lancement, parmi ceux affichés.
 - **Accueil · cartes** (*Home · cards*) — activées par défaut · **Annonces du développeur**, **Invitation à se connecter** et **Rappel de la session web**, chacune seulement quand elle a lieu d'être. Les deux dernières sont masquées d'office avec « Sans compte Twitch ».
 - **Accueil · ordre des parties** (*Home · order of sections*) — par défaut : Continuer à regarder, Suivies, Catégories suivies, Top streams · flèches pour l'ordre, interrupteur pour masquer une partie.
-- **Ordre des chaînes suivies** (*Followed channels order*) — par défaut : Par spectateurs · « Les plus regardées » : après les épinglées, les chaînes que tu regardes le plus sur cet appareil passent devant, dans Suivies et sur l'accueil (le temps récent compte plus ; chaque minute de direct ou de VOD compte, pas les clips). Le temps regardé reste sur l'appareil. 🧪 Seulement dans les builds de test pour l'instant.
+- **Ordre des chaînes suivies** (*Followed channels order*) — par défaut : Par spectateurs · « Les plus regardées » : après les épinglées, les chaînes que tu regardes le plus sur cet appareil passent devant, dans Suivies et sur l'accueil (le temps récent compte plus ; chaque minute de direct ou de VOD compte, pas les clips). Le temps regardé reste sur l'appareil.
 - **Épinglées triées par spectateurs** (*Pinned sorted by viewers*) — activé par défaut · les directs des chaînes épinglées restent en tête des Suivies, la plus regardée d'abord ; coupé, dans l'ordre où tu les as épinglées.
 - **Page d'une chaîne · onglets** (*Channel page · tabs*) — par défaut : Vidéos, Highlights, Playlists, Clips, VODs retirées, Planning, À propos · ordre et onglets masqués ; la page s'ouvre sur le premier affiché, et le Planning n'apparaît que si la chaîne en a un.
 - **Taille des jaquettes** (*Cover size*) — par défaut : Normale · Normale ou Compacte, pour la rangée Catégories suivies de l'accueil.
@@ -570,7 +570,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Volume et luminosité en glissant** (*Swipe for volume and brightness*) — activé par défaut · en paysage, glisser verticalement sur la moitié droite de l'image règle le volume, sur la moitié gauche la luminosité du lecteur (rendue en le quittant). Pas en portrait.
 - **Masquer les infos sous la vidéo** (*Hide the info under the video*) — coupé par défaut · en portrait, la barre de progression, le titre et les points de chaîne partent avec les commandes pour laisser la place au chat ; toucher la vidéo les fait revenir.
 - **Compresseur audio** (*Audio compressor*) — coupé par défaut · rabote les pics de son et remonte les passages calmes, comme celui de FrankerFaceZ, en direct, en VOD et dans le multi-live. Aussi dans le menu ⋮ du lecteur.
-- **Audio spatial (écouteurs)** (*Spatial audio (headphones)*) — par défaut : Automatique · « Désactivé » garde le son en stéréo, sans suivi de la tête, même avec des écouteurs compatibles ; « Automatique » laisse Android choisir. Android 12L ou plus. 🧪 Seulement dans les builds de test pour l'instant.
+- **Audio spatial (écouteurs)** (*Spatial audio (headphones)*) — par défaut : Automatique · « Désactivé » garde le son en stéréo, sans suivi de la tête, même avec des écouteurs compatibles ; « Automatique » laisse Android choisir. Android 12L ou plus.
 - **Son seul en arrière-plan** (*Audio only in the background*) — coupé par défaut · écran verrouillé ou autre app, sans image dans l'image : seul le son est chargé (beaucoup moins de données) ; l'image revient, dans la même qualité, au retour. Visible quand « Lecture en arrière-plan » est activée.
 - **PiP en quittant le lecteur** (*PiP when leaving the player*) — coupé par défaut · réduire un direct ou une VOD (glissé vers le bas, Retour) l'ouvre en image dans l'image au lieu du mini-lecteur, si la vidéo joue. Android 8 ou plus.
 - **Afficher la latence** (*Show latency*) — coupé par défaut · pastille sur le lecteur : le retard du direct, en secondes.
@@ -578,7 +578,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Ma source** (*My source*) — vide par défaut · adresse de ton propre serveur luminous-ttv (https://, un nom de domaine, sans port ni paramètres), essayé avant les autres sources. **Enregistrer**, **Retirer** ; **Ajouter une source** (*Add a source*) pour en avoir jusqu'à 5.
 - **Mon proxy** (*My proxy*) — vide par défaut · ton propre proxy HTTP (hôte:port, identifiant et mot de passe facultatifs) : quand il sert, le jeton, la liste maîtresse et les playlists passent par lui, les segments restent en direct ; il se place en tête de l'ordre. **Ajouter un proxy** (*Add a proxy*) pour en avoir jusqu'à 5. Propre à l'appareil : ni dans la sauvegarde ni synchronisé.
 - **Qualités supérieures (si la chaîne les propose)** (*Higher qualities (if the channel offers them)*) — coupé par défaut · 1440p et plus, parfois en HEVC ou AV1, des chaînes en Enhanced Broadcasting ; sur Android, seulement quand ton compte regarde la chaîne sans pub (abonnement ou Turbo, session web et « Regarder sans pub avec mon abonnement »). Le texte dit quels codecs l'appareil décode. S'applique au prochain direct lancé.
-- 🧪 **Pendant les pubs : direct en 360p** (*During ad breaks: live in 360p*) — activé par défaut · pendant une pause pub de Twitch, le lecteur passe sur le flux d’aperçu de Twitch (« autoplay », 360p au plus), presque toujours sans pub, puis revient dans ta qualité à la fin de la pause ; s’il a une pub lui aussi, rien ne change (bandeau, son coupé). Pas avec le flux du compte, l’image verticale ni le multi-live. Synchronisé avec le compte Twitch.
+- **Pendant les pubs : direct en 360p** (*During ad breaks: live in 360p*) — activé par défaut · pendant une pause pub de Twitch, le lecteur passe sur le flux d’aperçu de Twitch (« autoplay », 360p au plus), presque toujours sans pub, puis revient dans ta qualité à la fin de la pause ; s’il a une pub lui aussi, rien ne change (bandeau, son coupé). Pas avec le flux du compte, l’image verticale ni le multi-live. Synchronisé avec le compte Twitch.
 - **Rétablir le son des passages coupés** (*Restore muted sound*) — activé par défaut · un jour ou deux après le live, l'app remet le son d'origine des passages coupés pour musique protégée, en lecture comme dans les téléchargements.
 - **Chat dans le multi-live** (*Chat in multi-live*) — activé par défaut · en paysage, le chat de la vidéo qui a le son (rejoué pour une VOD), à droite de la mosaïque. Aussi au bouton du chat sur la mosaïque.
 
@@ -591,7 +591,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Masquer les commandes** (*Hide commands*) — coupé par défaut · les messages qui commencent par « ! ». Synchronisé avec le compte Twitch.
 - **Mots masqués** (*Muted words*) — vide par défaut · mots séparés par des virgules (50 au plus) : les messages qui les contiennent ne s'affichent pas. Synchronisé avec le compte Twitch.
 - **Mots surlignés** (*Highlighted words*) — vide par défaut · mots séparés par des virgules (30 au plus) : les messages qui les contiennent, ou qui te mentionnent, sont mis en avant. Synchronisé avec le compte Twitch.
-- **{n} personne(s) masquée(s)** (*{n} hidden user(s)*) — visible quand tu as masqué quelqu'un (fiche d'une personne → « Masquer dans le chat ») · **Effacer** (*Clear*) les réaffiche toutes. Synchronisé avec le compte Twitch. « Confirmer ? » avant d'effacer : 🧪 Seulement dans les builds de test pour l'instant.
+- **{n} personne(s) masquée(s)** (*{n} hidden user(s)*) — visible quand tu as masqué quelqu'un (fiche d'une personne → « Masquer dans le chat ») · **Effacer** (*Clear*) les réaffiche toutes, après « Confirmer ? ». Synchronisé avec le compte Twitch.
 - **Taille du texte** (*Font size*) — par défaut : 14 · curseur de 10 à 22.
 - **Chat synchronisé avec la vidéo** (*Chat synced with the video*) — activé par défaut · les messages du direct attendent que l'image les rattrape, le retard suit le lecteur ; les tiens s'affichent tout de suite. La pastille ⏱ au-dessus du chat coupe ou rallume la synchro.
 - **Ajustement de la synchro** (*Sync adjustment*) — par défaut : 0 s · de −20 à +20 s : ajoute des secondes si le chat est encore en avance sur l'image, retires-en s'il est en retard. Visible quand la synchro est activée ; aussi par un appui long sur la pastille ⏱.
@@ -611,10 +611,10 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **Taille des badges** (*Badge scale*) — par défaut : 1.00× · de 0.50× à 2.00× ; les badges suivent aussi la taille du texte.
 - **Taille des emotes** (*Emote scale*) — par défaut : 1.00× · de 0.50× à 2.00× ; les emotes suivent aussi la taille du texte.
 - **Format de l'heure** (*Time format*) — par défaut : Auto · Auto (réglage de l'appareil), 12 h ou 24 h, pour l'heure des messages du chat et du journal. Synchronisé avec le compte Twitch.
-- **Fond alterné des lignes** (*Alternating line background*) — par défaut : Non · une ligne sur deux sur un fond teinté, Gris, Violet, Bleu, Vert, Orange ou Rouge, pour suivre le chat plus facilement (pas quand le chat est posé sur la vidéo). Synchronisé avec le compte Twitch. 🧪 Seulement dans les builds de test pour l'instant.
+- **Fond alterné des lignes** (*Alternating line background*) — par défaut : Non · une ligne sur deux sur un fond teinté, Gris, Violet, Bleu, Vert, Orange ou Rouge, pour suivre le chat plus facilement (pas quand le chat est posé sur la vidéo). Synchronisé avec le compte Twitch.
 - **Largeur du chat** (*Chat width*) — par défaut : 32 % · de 20 à 60 %, en paysage seulement, que le chat soit en colonne ou posé sur l'image ; aussi en glissant la poignée du chat.
 - **Place du chat en paysage** (*Chat position in landscape*) — par défaut : Droite · Toute la hauteur · à gauche ou à droite, en colonne à côté de l'image ou posé dessus ; posé sur l'image, il peut aussi aller en haut ou en bas (dans un coin), et se déplace en glissant sa poignée du haut : lâché, il se cale dans le coin ou au milieu du bord le plus proche.
-- **Rétablir les valeurs par défaut** (*Reset to defaults*) — bouton · remet la taille du texte (14), l'horodatage (activé), l'espace entre messages (6 dp), les badges et les emotes (1.00×), la largeur (32 %) et la place du chat (Droite · Toute la hauteur) ; dans les builds de test, aussi le fond alterné (Non).
+- **Rétablir les valeurs par défaut** (*Reset to defaults*) — bouton · remet la taille du texte (14), l'horodatage (activé), l'espace entre messages (6 dp), les badges et les emotes (1.00×), la largeur (32 %), la place du chat (Droite · Toute la hauteur) et le fond alterné (Non).
 
 #### Paramètres → Chat → bas du groupe
 - **Emotes masquées** (*Hidden emotes*) — aucune par défaut · liste des emotes masquées (appui long sur une emote dans le chat, ou sa fiche → « Masquer cette emote ») : dans le chat, elles s'affichent comme le mot tapé. 👁 en réaffiche une, **Tout réafficher** (*Show them all again*) les réaffiche toutes. Synchronisé avec le compte Twitch.
@@ -629,17 +629,17 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 
 #### Paramètres → Notifications
 - **Notifications de live** (*Live notifications*) — coupé par défaut · prévient quand une chaîne suivie (compte Twitch ou appareil) passe en live, vérifié toutes les 15 minutes, même app fermée. Android 13 et plus demande l'autorisation ; si Android bloque les notifications, un lien ouvre ses réglages. Une fois activé : **Envoyer une notification de test** (*Send a test notification*).
-- **Notifications instantanées : le site en web app** (*Instant notifications: the website as a web app*) · dans la minute, même app fermée : le site ajouté à l'écran d'accueil envoie lui-même les notifications ; **Ouvrir le site** (*Open the website*) ouvre son guide (`?install=notifications`). Pas sur Android TV. Remplace **Notifications instantanées (ntfy)**, retiré : qui l'avait activé en est désabonné (le Worker oublie son sujet, et ne lui envoyait plus qu'une invitation à passer au site) et l'apprend une fois (avis **Fin des notifications ntfy**, avec **Ouvrir le site**). 🧪 Seulement dans les builds de test pour l'instant.
-- **Chaînes notifiées** (*Notified channels*) — par défaut : toutes tes chaînes suivies · un interrupteur par chaîne, **Tout activer** / **Tout couper** ; une chaîne suivie plus tard est allumée d'office. Visible quand les notifications de live sont activées (🧪 builds de test ; avant : quand une des deux notifications l'était) ; aussi la cloche de la page d'une chaîne et du champ du chat.
+- **Notifications instantanées : le site en web app** (*Instant notifications: the website as a web app*) · dans la minute, même app fermée : le site ajouté à l'écran d'accueil envoie lui-même les notifications ; **Ouvrir le site** (*Open the website*) ouvre son guide (`?install=notifications`). Pas sur Android TV. Remplace **Notifications instantanées (ntfy)**, retiré : qui l'avait activé en est désabonné (le Worker oublie son sujet, et ne lui envoyait plus qu'une invitation à passer au site) et l'apprend une fois (avis **Fin des notifications ntfy**, avec **Ouvrir le site**).
+- **Chaînes notifiées** (*Notified channels*) — par défaut : toutes tes chaînes suivies · un interrupteur par chaîne, **Tout activer** / **Tout couper** ; une chaîne suivie plus tard est allumée d'office. Visible quand les notifications de live sont activées ; aussi la cloche de la page d'une chaîne et du champ du chat.
 
 #### Paramètres → Confidentialité et mises à jour
-- **Compter mon utilisation** (*Count my usage*) — activé par défaut · un signal par heure au plus pour les statistiques publiques (/stats) : langue, type d'appareil, sources des directs ; jamais de chaîne regardée. Le couper efface aussi ton installation côté serveur. Les builds de test y ajoutent les pauses pub vues (heure, source, type) 🧪.
+- **Compter mon utilisation** (*Count my usage*) — activé par défaut · un signal par heure au plus pour les statistiques publiques (/stats) : langue, type d'appareil, sources des directs ; jamais de chaîne regardée. Le couper efface aussi ton installation côté serveur. Les pauses pub vues (heure, source, type) y sont aussi comptées.
 - **Vérifier les mises à jour** (*Check for updates*) — bouton · cherche tout de suite une nouvelle version sur GitHub (l'app le fait d'elle-même au plus toutes les 6 h) ; dit « L'app est à jour », ou la version disponible, même une version écartée par « Plus tard ».
 
 #### Paramètres → Sauvegarde
 - **Exporter** (*Export*) — bouton · un fichier .json avec tes chaînes (suivies, épinglées, masquées), tes réglages, ta personnalisation et « Continuer à regarder », à reprendre dans TU Test, après une réinstallation ou sur le site. Tes connexions Twitch n'y sont jamais.
 - **Importer** (*Import*) — bouton · lit une sauvegarde TwitchUnblock (de l'app, du site ou de l'iPhone) et demande **Tout** (*Everything*) ou **Chaînes seulement** (*Channels only*) ; rien n'est retiré, et un résumé dit ce qui a été repris (300 chaînes suivies au plus sur l'appareil).
-- **Envoyer mes réglages à TU Test** / **à TwitchUnblock** (*Send my settings to …*) — visible quand l'autre app est installée · sans fichier : l'autre app s'ouvre et reprend tes chaînes, tes réglages et « Continuer à regarder » après ta confirmation (Tout, Chaînes seulement ou Annuler). 🧪 Seulement dans les builds de test pour l'instant.
+- **Envoyer mes réglages à TU Test** / **à TwitchUnblock** (*Send my settings to …*) — visible quand l'autre app est installée · sans fichier : l'autre app s'ouvre et reprend tes chaînes, tes réglages et « Continuer à regarder » après ta confirmation (Tout, Chaînes seulement ou Annuler).
 - **Synchroniser l'historique** (*Sync history*) — activé par défaut · chaînes et VODs récentes, et la reprise des VODs, partagées avec l'app iPhone et le site (avec ton compte Twitch). L'heure de la dernière synchronisation s'affiche dessous.
 
 #### Paramètres → Worker personnel
@@ -650,10 +650,10 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **TwitchUnblock + numéro de version** — « · TU Test » pour l'app de test.
 - **Versions sur GitHub** (*Releases on GitHub*) — ouvre la page des versions (APK).
 - **Discord** (*Discord*) — ouvre le serveur Discord.
-- **Me soutenir sur Ko-fi** (*Support me on Ko-fi*) — ouvre ko-fi.com/mxfia19. 🧪 Seulement dans les builds de test pour l'instant.
+- **Me soutenir sur Ko-fi** (*Support me on Ko-fi*) — ouvre ko-fi.com/mxfia19.
 - **Signaler un bug ou proposer une idée** (*Report a bug or suggest an idea*) — formulaire (Bug, Idée ou Autre ; message, contact, 3 photos, signé avec ton compte Twitch ou un pseudo) et **Mes signalements**, avec les réponses.
 - **Journal** (*Log*) — page · ce que l'app a fait, avec un menu d'export (copier, partager, fichier .txt) et **Effacer** (*Clear*).
-- **Journal détaillé** (*Detailed log*) — coupé par défaut · en tête de la page Journal : note bien plus de choses (lecteur, réseau, chat) pour comprendre un bug ; à activer avant de refaire le bug, ses 400 dernières lignes partent alors avec ton signalement, sans mot de passe ni jeton. Le filtre **Détail** les mêle au journal. 🧪 Seulement dans les builds de test pour l'instant.
+- **Journal détaillé** (*Detailed log*) — coupé par défaut · en tête de la page Journal : note bien plus de choses (lecteur, réseau, chat) pour comprendre un bug ; à activer avant de refaire le bug, ses 400 dernières lignes partent alors avec ton signalement, sans mot de passe ni jeton. Le filtre **Détail** les mêle au journal.
 - **Journal des modifications** (*Changelog*) — chaque version publiée avec ses nouveautés, marquée « Installée » ou « Disponible ».
 - **Revoir le tutoriel** (*Replay the tutorial*) — relance la visite guidée.
 
@@ -677,7 +677,7 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **Compresseur audio** (*Audio compressor*) — menu ⋮ du lecteur · le même réglage que dans Paramètres → Lecteur.
 - **Image verticale** (*Vertical video*) — bouton rond sur l'image d'un direct qui en a une · choix retenu : les directs suivants qui ont une image verticale partent dessus.
 - **Bouton du chat en paysage** — dans le lecteur · passe par « Chat : colonne », « Chat : superposé » et « Chat : masqué » (masqué par défaut) ; le choix est retenu.
-- **Chat masqué sur cette chaîne** (*Chat hidden on this channel*) — bouton du chat en paysage · masquer le chat ne vaut que pour la chaîne regardée (200 chaînes au plus) ; appui long sur le bouton : **Garder pour toutes les chaînes** (*Use for all channels*) ou **Revenir au réglage par défaut** (*Back to the default*). 🧪 Seulement dans les builds de test pour l'instant.
+- **Chat masqué sur cette chaîne** (*Chat hidden on this channel*) — bouton du chat en paysage · masquer le chat ne vaut que pour la chaîne regardée (200 chaînes au plus) ; appui long sur le bouton : **Garder pour toutes les chaînes** (*Use for all channels*) ou **Revenir au réglage par défaut** (*Back to the default*).
 - **Poignée du chat** — en paysage · la glisser change la « Largeur du chat » ; posé sur l'image, glisser sa poignée du haut change la « Place du chat en paysage ».
 - **Pastille ⏱** — au-dessus du chat d'un direct · toucher coupe ou rallume « Chat synchronisé avec la vidéo » ; appui long : **Retarder le chat (+1 s)**, **Avancer le chat (−1 s)**, **Revenir à la synchro auto seule** (« Ajustement de la synchro »).
 - **Ligne des bandeaux** — en paysage · replier les bandeaux en une ligne, ou la toucher pour les déplier, change « Bandeaux repliés en paysage ».
@@ -685,13 +685,13 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **Masquer dans le chat** / **Réafficher dans le chat** (*Hide in chat*) — fiche d'une personne (toucher un message ou un pseudo) · ses messages disparaissent du chat ; liste dans Paramètres → Chat. Synchronisé avec le compte Twitch.
 - **Ajouter aux favoris** / **Masquer cette emote** (*Add to favorites* / *Hide this emote*) — appui long sur une emote, ou sa fiche · favorites en tête du sélecteur et de l'autocomplétion (100 au plus), masquées affichées comme le mot tapé (200 au plus). Synchronisé avec le compte Twitch.
 - **Couleur du pseudo** (*Username color*) — menu ⋯ du chat · comme dans Paramètres → Chat.
-- **Activer les outils de modération** (*Enable moderation tools*) — liste « Dans le chat » ou fiche d'une personne, quand tu modères la chaîne · connexion par code avec le droit de modération en plus, redemandé aux connexions suivantes jusqu'à la déconnexion. 🧪 Seulement dans les builds de test pour l'instant.
+- **Activer les outils de modération** (*Enable moderation tools*) — liste « Dans le chat » ou fiche d'une personne, quand tu modères la chaîne · connexion par code avec le droit de modération en plus, redemandé aux connexions suivantes jusqu'à la déconnexion.
 - **Cloche** — page d'une chaîne et champ du chat · notifications de live de cette chaîne (« Chaînes notifiées »).
 - **Appui long sur un live** — accueil, catégories, Top · **Ajouter au multi-live**, **Épingler en tête des suivis** / **Ne plus épingler** (chaînes suivies), **Masquer cette chaîne**, **Masquer la catégorie « … »**, **Masquer le tag « … »** (5 tags au plus). Aussi : menu ⋮ de la page d'une chaîne (épingler, masquer) et appui long sur une catégorie (masquer). Épinglées et masqués synchronisés avec le compte Twitch ; la sélection du multi-live est gardée d'une fois à l'autre.
 - **Grille / liste** (*Show as grid* / *Show as list*) — bouton de l'accueil et des catégories · le même réglage que « Lives en liste ».
 - **Langue des lives d'une catégorie** — page d'une catégorie · par défaut : Toutes les langues ; la même pour toutes les catégories.
-- **Filtre par tag** (*Tag*) — page d'une catégorie · bouton 🏷 : seulement les lives qui portent tous les tags choisis (5 au plus) ; pas retenu en quittant la page. 🧪 Seulement dans les builds de test pour l'instant.
-- **Filtre par tag du top** (*Tag*) — accueil, à côté de la langue du Top · bouton 🏷 : seulement les lives du top qui portent tous les tags choisis (5 au plus), dans ta langue ou dans le monde, page après page avec « Charger plus » (aussi avec un compte) ; gardé tant que l'app tourne. 🧪 Seulement dans les builds de test pour l'instant.
+- **Filtre par tag** (*Tag*) — page d'une catégorie · bouton 🏷 : seulement les lives qui portent tous les tags choisis (5 au plus) ; pas retenu en quittant la page.
+- **Filtre par tag du top** (*Tag*) — accueil, à côté de la langue du Top · bouton 🏷 : seulement les lives du top qui portent tous les tags choisis (5 au plus), dans ta langue ou dans le monde, page après page avec « Charger plus » (aussi avec un compte) ; gardé tant que l'app tourne.
 - **✕ de la carte « Session web »** — accueil · la masque pendant une semaine.
 - **Qualité, Chat, Garder pour toutes les chaînes, Revenir au réglage par défaut** (TV seulement) — menu du lecteur de la TV (↑ ou Menu) · la qualité choisie devient la préférée (pas en données mobiles) ; afficher, masquer ou déplacer le chat vaut pour la chaîne regardée, retenu par chaîne.
 
