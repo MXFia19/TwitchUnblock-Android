@@ -28,7 +28,10 @@ import com.mxfia19.twitchunblock.core.stringPref
 import com.mxfia19.twitchunblock.notify.InAppNotice
 import com.mxfia19.twitchunblock.notify.InAppNotices
 import com.mxfia19.twitchunblock.web.WebSession
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,7 +40,9 @@ import java.io.ByteArrayOutputStream
 /**
  * Signalements (bug, idée) envoyés au développeur, et leur discussion : ses
  * réponses, l'état (vu, en cours, fait…), répondre à son tour avec des
- * photos. Gardés sur l'appareil (identifiant et jeton). Comme FeedbackStore (iOS).
+ * photos. Gardés sur l'appareil (identifiant et jeton). Signés avec le compte
+ * Twitch de l'app : rattachés au compte par le Worker, retrouvés en s'y
+ * reconnectant (recoverFromAccount). Comme FeedbackStore (iOS).
  */
 object Feedback {
     data class Message(val fromTeam: Boolean, val text: String, val status: String?, val at: Long, val photos: List<Int>)
@@ -85,6 +90,13 @@ object Feedback {
     /** Type où s'ouvrira le formulaire (« idea » depuis le bouton d'une
      *  annonce) ; lu une fois par FeedbackScreen, « bug » sinon. */
     var pendingKind: String? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** Dernière demande des signalements du compte (identifiant → date) : une
+     *  toutes les 10 min au plus sans geste (lancement, connexion, écran). */
+    private val accountCheckedAt = HashMap<String, Long>()
+    /** Workers sans la route (pas encore à jour, Worker personnel ancien) :
+     *  plus redemandée avant le prochain lancement. */
+    private val accountRouteMissing = HashSet<String>()
 
     /** Nom joint, pour que le développeur reconnaisse qui revient d'un
      *  signalement à l'autre : le compte Twitch (interrupteur allumé
@@ -213,20 +225,30 @@ object Feedback {
             .put("platform", "android").put("version", BuildConfig.VERSION_NAME).put("info", info)
             .put("errors", JSONArray(errors)).put("photos", JSONArray(photos))
         // Champs « name » et « nameSource » du Worker (gardés en nm/ns), comme l'iPhone.
-        signedName()?.let { (name, source) -> body.put("name", name).put("nameSource", source) }
+        val signed = signedName()
+        signed?.let { (name, source) -> body.put("name", name).put("nameSource", source) }
+        // Signé avec le compte de l'app : son jeton part avec (jamais la
+        // session web), le Worker vérifie le login et rattache le signalement
+        // au compte — retrouvé après une réinstallation, ou ailleurs.
+        val withAccount = signed != null && signed.second == "twitch" && AppState.user?.login == signed.first
+        val token = AppState.token?.takeIf { it.isNotEmpty() && withAccount }
+        val headers = token?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
+        // Réglage « Journal détaillé » actif : ses 400 dernières lignes (dit
+        // dans le formulaire avant l'envoi).
+        Logger.journalForReport().takeIf { it.isNotEmpty() }?.let { body.put("journal", JSONArray(it)) }
         // Worker des signalements : le personnel avec « Tout passer par ce Worker ».
         val base = CustomWorker.base
-        val r = Http.postJson("$base/api/feedback", body.toString(), timeout = 30) ?: return "fb_failed"
+        val r = Http.postJson("$base/api/feedback", body.toString(), headers, timeout = 30) ?: return "fb_failed"
         if (r.code == 429) return "fb_too_many"
         val j = parseJson(r.body)
         val id = j?.str("id")
-        val token = j?.str("token")
-        if (r.code != 200 || id == null || token == null) return "fb_failed"
+        val reportToken = j?.str("token")
+        if (r.code != 200 || id == null || reportToken == null) return "fb_failed"
         val now = System.currentTimeMillis()
         // `seen` à 0 : rien du développeur n'est encore arrivé ; la date du
         // serveur prendra le relais (l'horloge de l'appareil, décalée, faisait
         // manquer une réponse).
-        reports.add(0, Report(id, token, now, kind, message.take(200), updatedAt = now, seen = 0L, base = base))
+        reports.add(0, Report(id, reportToken, now, kind, message.take(200), updatedAt = now, seen = 0L, base = base))
         save()
         Logger.success("FEEDBACK", "Signalement envoyé")
         return null
@@ -253,7 +275,7 @@ object Feedback {
         for ((base, list) in followed.groupBy { it.origin }) {
             for (chunk in list.chunked(30)) {
                 val items = JSONArray(chunk.map { JSONObject().put("id", it.id).put("token", it.token) })
-                val r = Http.postJson("$base/api/feedback/thread", JSONObject().put("items", items).toString(), timeout = 20)
+                val r = Http.postJson("$base/api/feedback/thread?testStatus=1", JSONObject().put("items", items).toString(), timeout = 20)
                 if (r == null || r.code != 200) {
                     Logger.warn("FEEDBACK", "Requête refusée", "/api/feedback/thread · " + (r?.code?.let { "HTTP $it" } ?: "réseau"))
                     continue
@@ -306,6 +328,57 @@ object Feedback {
         full = st.bool("full") == true,
     )
 
+    /** Connexion, autre compte (AppState.updateUser) : recoverFromAccount sans attendre. */
+    fun recoverSoon() {
+        scope.launch { recoverFromAccount() }
+    }
+
+    /**
+     * Signalements signés avec le compte Twitch de l'app — envoyés d'un autre
+     * appareil, du site, ou avant une réinstallation — ajoutés à la liste avec
+     * leur jeton de compte (Worker, /api/feedback/mine), marqués lus : la
+     * liste revient, sans un point rouge par ancien signalement. Seul le jeton
+     * du compte de l'app part au Worker, jamais la session web. Au plus toutes
+     * les 10 min par compte sans `force`. Comme recoverFromAccount (iOS).
+     */
+    suspend fun recoverFromAccount(force: Boolean = false) {
+        val token = AppState.token?.takeIf { it.isNotEmpty() } ?: return
+        val userId = AppState.user?.id?.takeIf { it.isNotEmpty() } ?: return
+        val base = CustomWorker.base
+        if (base in accountRouteMissing) return
+        val now = System.currentTimeMillis()
+        if (!force && now - (accountCheckedAt[userId] ?: 0L) < 600_000L) return
+        accountCheckedAt[userId] = now
+        val r = Http.postJson("$base/api/feedback/mine?testStatus=1", "{}", mapOf("Authorization" to "Bearer $token"), timeout = 20)
+        if (r?.code == 404) { accountRouteMissing += base; return }
+        if (r == null || r.code != 200) {
+            Logger.warn("FEEDBACK", "Requête refusée", "/api/feedback/mine · " + (r?.code?.let { "HTTP $it" } ?: "réseau"))
+            return
+        }
+        // Compte changé pendant la requête : rien n'est ajouté.
+        if (AppState.user?.id != userId) return
+        val items = parseJson(r.body)?.arr("items")?.objects() ?: return
+        val known = reports.map { it.id }.toHashSet()
+        val added = items.mapNotNull { o ->
+            val id = o.str("id")?.takeIf { it !in known } ?: return@mapNotNull null
+            val access = o.str("token")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val thread = parseThread(o.optJSONArray("thread"))
+            val at = o.long("at")?.takeIf { it > 0 } ?: thread.firstOrNull()?.at ?: o.long("updatedAt") ?: now
+            val updated = o.long("updatedAt") ?: at
+            Report(id, access, at, o.str("kind") ?: "other",
+                   (thread.firstOrNull { !it.fromTeam && it.text.isNotEmpty() }?.text ?: "").take(200),
+                   status = o.str("status") ?: "new", updatedAt = updated, lastFrom = o.str("lastFrom") ?: "u",
+                   seen = updated, closed = o.bool("closed") == true, full = o.bool("full") == true,
+                   thread = thread, base = base)
+        }
+        if (added.isEmpty()) return
+        val next = (reports + added).sortedByDescending { it.at }
+        reports.clear()
+        reports.addAll(next)
+        save()
+        Logger.success("FEEDBACK", "Signalements du compte retrouvés", added.size.toString())
+    }
+
     fun markSeen(id: String) {
         val i = reports.indexOfFirst { it.id == id }
         if (i < 0) return
@@ -317,7 +390,10 @@ object Feedback {
     suspend fun reply(id: String, message: String, photos: List<String>): String? {
         val report = reports.firstOrNull { it.id == id } ?: return "fb_reply_failed"
         val body = JSONObject().put("id", id).put("token", report.token).put("message", message).put("photos", JSONArray(photos))
-        val r = Http.postJson("${report.origin}/api/feedback/reply", body.toString(), timeout = 30) ?: return "fb_reply_failed"
+        // Réglage « Journal détaillé » actif : joint à la réponse aussi (le
+        // développeur peut demander de l'activer et de refaire le bug).
+        Logger.journalForReport().takeIf { it.isNotEmpty() }?.let { body.put("journal", JSONArray(it)) }
+        val r = Http.postJson("${report.origin}/api/feedback/reply?testStatus=1", body.toString(), timeout = 30) ?: return "fb_reply_failed"
         val j = parseJson(r.body)
         val i = reports.indexOfFirst { it.id == id }
         if ((r.code == 403 || r.code == 409) && i >= 0) {

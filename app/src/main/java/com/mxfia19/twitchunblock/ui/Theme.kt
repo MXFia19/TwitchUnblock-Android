@@ -3,7 +3,11 @@ package com.mxfia19.twitchunblock.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.mxfia19.twitchunblock.core.TextScale
 
 /** Couleurs de l'app iPhone : fond et accent selon le thème choisi
  *  (AppTheme ; sombre et violet de Twitch par défaut), lus à chaque
@@ -23,8 +27,20 @@ object TU {
     val highlight = Color(0x40FF4F4D)
 }
 
+/** Thème de l'app ; la taille du texte choisie dans l'app (TextScale)
+ *  remplace le fontScale du système. Toujours le même CompositionLocalProvider :
+ *  changer de taille ne refait pas l'interface (la lecture continue). */
 @Composable
 fun TUTheme(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val factor = TextScale.factor
+    CompositionLocalProvider(LocalDensity provides (factor?.let { Density(density.density, it) } ?: density)) {
+        TUColors(content)
+    }
+}
+
+@Composable
+private fun TUColors(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = TU.primary,

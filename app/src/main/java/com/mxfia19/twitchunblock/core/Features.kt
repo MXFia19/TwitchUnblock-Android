@@ -77,6 +77,8 @@ object Features {
 
     // ── Session web ──
     val subAdFree = BoolPref("sub_ad_free", true)
+    /** Pendant les pubs : direct en 360p (AdBackup, flux autoplay de Twitch). */
+    val adBackup = BoolPref("ad_backup", true)
     val dropsProgress = BoolPref("drops_progress", true)
     val dropsAutoClaim = BoolPref("drops_autoclaim", true)
     val dropsNotify = BoolPref("drops_notify", true)
@@ -96,7 +98,7 @@ object Features {
 
     private val all get() = listOf(chatTimestamps, chatKeepDeleted, chatLoadHistory, chatHideBots, chatHideGiftSubs, chatHideCommands,
                                    autoClaimChest, showPinned, showLiveEvents, enableRaids, showWatchStreak,
-                                   subAdFree, dropsProgress, dropsAutoClaim, dropsNotify, cloudSync, showRecent,
+                                   subAdFree, adBackup, dropsProgress, dropsAutoClaim, dropsNotify, cloudSync, showRecent,
                                    dlWifiOnly)
 
     fun init() {

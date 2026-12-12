@@ -28,6 +28,19 @@ object PlayerPrefs {
      *  dans la sauvegarde. */
     val autoHideInfo = boolPref("autohide_info", false)
 
+    /** Audio spatial (écouteurs compatibles, Android 12L et plus) : « auto » =
+     *  choix d'Android, « off » = jamais spatialisé dans l'app, suivi de la
+     *  tête compris (PlayerFactory). Comme l'iPhone (SpatialAudio).
+     *  « android_spatialAudio » dans la sauvegarde. */
+    val spatialAudio = stringPref("spatial_audio", "auto")
+
+    fun setSpatialAudio(v: String) {
+        if (v != "auto" && v != "off") return
+        spatialAudio.set(v)
+        com.mxfia19.twitchunblock.player.PlayerFactory.applySpatialAudio()
+        Logger.info("PLAYER", "Audio spatial", if (v == "off") "désactivé" else "automatique")
+    }
+
     fun setCompressor(on: Boolean) {
         audioCompressor.set(on)
         com.mxfia19.twitchunblock.player.AudioCompressor.enabled = on

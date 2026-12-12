@@ -133,6 +133,8 @@ object SettingsSync {
         bool("ios", "ios_enableRaids", Features.enableRaids, true)
         bool("ios", "ios_showWatchStreak", Features.showWatchStreak, true)
         bool("ios", "ios_subAdFree", Features.subAdFree, true)
+        // Ajouté après coup (11/12, activé par défaut) : comme ios_chatShowInput.
+        bool("ios", "ios_adBackup", Features.adBackup, true, late = true)
         // Emotes masquées et favorites (chat), les plus récentes à la fin.
         register(Entry("common", "hiddenEmotes", read = { JSONArray(com.mxfia19.twitchunblock.chat.EmoteLists.hidden) },
             write = { v -> (v as? JSONArray)?.let { com.mxfia19.twitchunblock.chat.EmoteLists.replaceHidden(it.strings()) } },
@@ -157,6 +159,14 @@ object SettingsSync {
         register(Entry("common", "timeFormat", read = { chat.timeFormat.value },
             write = { v -> (v as? String)?.takeIf { it in listOf("auto", "12", "24") }?.let { chat.timeFormat.set(it) } },
             isDefault = { chat.timeFormat.value == "auto" }, late = true))
+        // Fond alterné des lignes du chat (null = coupé), même nom que le
+        // site et l'iPhone ; ajouté après coup.
+        register(Entry("common", "chatAltBg", read = { chat.altBg.value.ifEmpty { null } ?: JSONObject.NULL },
+            write = { v ->
+                if (v == null || v == JSONObject.NULL || v == "") chat.altBg.set("")
+                else (v as? String)?.takeIf { it in com.mxfia19.twitchunblock.chat.CHAT_ALT_COLORS }?.let { chat.altBg.set(it) }
+            },
+            isDefault = { chat.altBg.value.isEmpty() }, late = true))
         bool("ios", "ios_chatShowInput", chat.showInput, true, late = true)
         // Série 6 : réglages du chat ajoutés après coup (hors empreinte tant
         // qu'ils restent par défaut, comme l'iPhone).
@@ -542,7 +552,8 @@ object SettingsSync {
     private fun customizationIsDefault(): Boolean = BrowsePrefs.tabs == BrowsePrefs.defaultTabs &&
         BrowsePrefs.hiddenTabs.value.isEmpty() && BrowsePrefs.launchTab.value == "home" &&
         BrowsePrefs.hiddenHome.value.isEmpty() && BrowsePrefs.pinnedByViewers.value &&
-        !BrowsePrefs.compactCategories.value && BrowsePrefs.categorySort.value == "viewers"
+        !BrowsePrefs.compactCategories.value && BrowsePrefs.categorySort.value == "viewers" &&
+        BrowsePrefs.followedSort.value == "viewers"
 
     /** Personnalisation d'ici posée sur celle du compte : les champs de
      *  l'iPhone restent (boutons du lecteur, onglets de chaîne…), et dans les
@@ -557,7 +568,7 @@ object SettingsSync {
         keepUnknown("tabOrder", BrowsePrefs.defaultTabs)
         keepUnknown("hiddenTabs", BrowsePrefs.defaultTabs)
         keepUnknown("hiddenHome", BrowsePrefs.homeParts)
-        for (k in listOf("launchTab", "pinnedByViewers", "compactFollowedCategories", "followedCategoriesSort")) {
+        for (k in listOf("launchTab", "pinnedByViewers", "followedSort", "compactFollowedCategories", "followedCategoriesSort")) {
             out.put(k, mine.opt(k))
         }
         return out

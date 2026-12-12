@@ -50,7 +50,13 @@ object ChatPrefs {
     val badgeScale = intPref("cfg_chat_badge_pct", 100, 50..200)
     /** Heure des messages : « auto » (celle de l'appareil), « 12 » ou « 24 ». */
     val timeFormat = stringPref("cfg_time_format", "auto")
+    /** Fond alterné des lignes : « » (coupé) ou un nom de CHAT_ALT_COLORS ;
+     *  réglage commun « chatAltBg » (site, iPhone). */
+    val altBg = stringPref("cfg_chat_alt", "")
 }
+
+/** Couleurs du fond alterné du chat, mêmes noms que le site et l'iPhone. */
+val CHAT_ALT_COLORS = listOf("auto", "purple", "blue", "green", "orange", "red")
 
 /** Heure devant les messages, en 12 h ou 24 h (ChatPrefs.timeFormat). */
 object ChatClock {

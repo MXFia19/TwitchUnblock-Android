@@ -86,21 +86,28 @@ class MainActivity : ComponentActivity() {
                 PhoneApp(nav)
                 // Bandeau des avis internes et visite guidée, par-dessus (AppOverlays.kt).
                 AppOverlays(nav)
+                // Réglages envoyés par l'autre app (TU Test ↔ TwitchUnblock).
+                TransferDialogs()
             }
         }
     }
 
-    /** À chaque retour dans l'app : mise à jour, comptage, annonce,
-     *  réponses aux signalements, abonnement ntfy ; au premier, les
+    /** À chaque retour dans l'app : ntfy d'une version d'avant retiré, mise
+     *  à jour, comptage, annonce, réponses aux signalements ; au premier, les
      *  téléchargements interrompus reprennent. */
     override fun onStart() {
         super.onStart()
+        // ntfy d'une version d'avant : désabonné, avis une fois (Ntfy.retire).
+        Ntfy.retire()
         com.mxfia19.twitchunblock.download.Downloads.resumePending(this)
         lifecycleScope.launch {
             Updates.check()
             News.refresh()
+            // Signalements signés avec le compte ailleurs (site, autre
+            // appareil, avant une réinstallation) : ajoutés d'abord (au plus
+            // toutes les 10 min).
+            Feedback.recoverFromAccount()
             Feedback.refresh()
-            if (Ntfy.enabled) Ntfy.sync()
             Usage.ping(this@MainActivity)
             // Historique et reprise des VODs, partagés avec l'iPhone et le site.
             com.mxfia19.twitchunblock.core.CloudSync.syncNow()
@@ -113,10 +120,12 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
     }
 
-    /** twitchunblock://live/<chaîne> (notification touchée) ; pseudo validé. */
+    /** twitchunblock://live/<chaîne> (notification touchée) ; pseudo validé.
+     *  twitchunblock://import-settings : réglages envoyés par l'autre app. */
     private fun handleLink(intent: Intent?) {
         // Avis touché (réponse à un signalement, drop) : sa page.
         if (openFromNotice(intent, navigator)) return
+        if (com.mxfia19.twitchunblock.core.SettingsTransfer.receive(this, intent, lifecycleScope)) return
         val login = Links.liveLink(intent?.data) ?: return
         // « Regarder » ne ferme pas la notification d'elle-même.
         NotificationManagerCompat.from(this).cancel(LiveNotifier.notificationId(login))

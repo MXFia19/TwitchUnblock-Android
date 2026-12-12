@@ -19,6 +19,13 @@ import kotlinx.coroutines.withContext
 object Auth {
     /** Suivis (Helix), chat (lire, écrire), couleur du pseudo. */
     const val SCOPES = "user:read:follows chat:read chat:edit user:manage:chat_color"
+    /** Outils de modération du chat (liste des présents, exclure, bannir,
+     *  retirer un message) : jamais demandés à la connexion ordinaire,
+     *  seulement par « Activer les outils de modération » (ModToolsDialog). */
+    const val MOD_SCOPES = "moderator:read:chatters moderator:manage:banned_users moderator:manage:chat_messages"
+    /** Une connexion a accordé les outils de modération : les suivantes les
+     *  redemandent (sinon se reconnecter les perdait). Retiré à la déconnexion. */
+    val modTools = boolPref("auth_mod_tools", false)
 
     data class DeviceCode(
         val deviceCode: String,
@@ -27,6 +34,8 @@ object Auth {
         val verificationUri: String,
         val interval: Int,
         val expiresAt: Long,
+        /** Droits demandés : les mêmes au moment de prendre le jeton. */
+        val scopes: String = SCOPES,
     )
 
     enum class Renewal { RENEWED, REFUSED, UNREACHABLE }
@@ -37,15 +46,18 @@ object Auth {
      *  Gardé ensuite, comme la session privée de l'iPhone. */
     val chooseAccount = boolPref("auth_private_session", false)
 
-    suspend fun requestCode(): DeviceCode? {
+    /** `mod` : droits des outils de modération en plus (ModToolsDialog),
+     *  redemandés ensuite à chaque connexion jusqu'à la déconnexion. */
+    suspend fun requestCode(mod: Boolean = false): DeviceCode? {
+        val scopes = if (mod || modTools.value) "$SCOPES $MOD_SCOPES" else SCOPES
         val r = Http.postForm("https://id.twitch.tv/oauth2/device",
-                              mapOf("client_id" to Config.HELIX_CLIENT_ID, "scopes" to SCOPES)) ?: return null
+                              mapOf("client_id" to Config.HELIX_CLIENT_ID, "scopes" to scopes)) ?: return null
         val j = parseJson(r.body) ?: return null
         val device = j.str("device_code") ?: return null
         val user = j.str("user_code") ?: return null
         val uri = j.str("verification_uri") ?: "https://www.twitch.tv/activate"
         return DeviceCode(device, user, uri, j.int("interval") ?: 5,
-                          System.currentTimeMillis() + (j.int("expires_in") ?: 1800) * 1000L)
+                          System.currentTimeMillis() + (j.int("expires_in") ?: 1800) * 1000L, scopes)
     }
 
     /** Attend la validation du code. true une fois connecté ; false si le
@@ -56,7 +68,7 @@ object Auth {
             delay(interval * 1000)
             val r = Http.postForm("https://id.twitch.tv/oauth2/token", mapOf(
                 "client_id" to Config.HELIX_CLIENT_ID,
-                "scopes" to SCOPES,
+                "scopes" to code.scopes,
                 "device_code" to code.deviceCode,
                 "grant_type" to "urn:ietf:params:oauth:grant-type:device_code",
             ))
@@ -69,6 +81,8 @@ object Auth {
                 // est déjà consommé, la connexion était perdue.
                 val refresh = j.str("refresh_token")
                 withContext(NonCancellable) { Accounts.adoptLogin(access, refresh) }
+                // Twitch ne donne le jeton qu'avec tous les droits demandés.
+                if (code.scopes != SCOPES) modTools.set(true)
                 Logger.success("AUTH", "Connecté par code", AppState.user?.login)
                 return true
             }
@@ -169,6 +183,8 @@ object Auth {
     fun logout() {
         Logger.info("AUTH", "Déconnexion")
         chooseAccount.set(true)
+        // Le compte suivant (appareil partagé) active lui-même ses outils de modération.
+        modTools.set(false)
         val token = AppState.token
         val flushes = listOfNotNull(SettingsSync.finalFlush(), CloudSync.finalFlush())
         AppState.clearAuth()
@@ -197,6 +213,21 @@ object Auth {
         if (r.code != 401) return r
         return when (renew(token)) {
             Renewal.RENEWED -> AppState.token?.let { Http.get(url, helixHeaders(it)) }
+            Renewal.REFUSED -> r
+            Renewal.UNREACHABLE -> null
+        }
+    }
+
+    /** Requête Helix d'une autre méthode (POST, DELETE…) ou un GET de la
+     *  modération, avec le jeton du compte renouvelé une fois s'il est refusé
+     *  (401) — sauf pour un droit manquant (« Missing scope ») : un nouveau
+     *  jeton n'aurait pas plus de droits. null : pas de compte, pas de réponse. */
+    suspend fun helixSend(method: String, url: String, json: String? = null): HttpResult? {
+        val token = AppState.token ?: return null
+        val r = Http.request(method, url, helixHeaders(token), json) ?: return null
+        if (r.code != 401 || r.body.contains("scope", ignoreCase = true)) return r
+        return when (renew(token)) {
+            Renewal.RENEWED -> AppState.token?.let { Http.request(method, url, helixHeaders(it), json) }
             Renewal.REFUSED -> r
             Renewal.UNREACHABLE -> null
         }

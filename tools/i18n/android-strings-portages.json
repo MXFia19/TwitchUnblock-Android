@@ -1,0 +1,38 @@
+{
+  "open_other_player": {
+    "fr": "Ouvrir dans un autre lecteur",
+    "en": "Open in another player",
+    "es": "Abrir en otro reproductor",
+    "ru": "Открыть в другом плеере",
+    "it": "Apri in un altro lettore",
+    "ja": "別のプレーヤーで開く",
+    "zh-Hant": "用其他播放器開啟"
+  },
+  "copy_stream_link": {
+    "fr": "Copier le lien du flux",
+    "en": "Copy stream link",
+    "es": "Copiar enlace de la transmisión",
+    "ru": "Копировать ссылку на поток",
+    "it": "Copia il link del flusso",
+    "ja": "ストリームのリンクをコピー",
+    "zh-Hant": "複製串流連結"
+  },
+  "chat_hidden_here": {
+    "fr": "Chat masqué sur cette chaîne",
+    "en": "Chat hidden on this channel",
+    "es": "Chat oculto en este canal",
+    "ru": "Чат скрыт на этом канале",
+    "it": "Chat nascosta su questo canale",
+    "ja": "このチャンネルではチャットを非表示",
+    "zh-Hant": "此頻道的聊天室已隱藏"
+  },
+  "an_spatial_sub": {
+    "fr": "« Désactivé » garde le son en stéréo dans l'app, sans suivi de la tête, même avec des écouteurs compatibles. « Automatique » laisse Android choisir.",
+    "en": "“Off” keeps the sound in stereo in the app, without head tracking, even with compatible headphones. “Automatic” lets Android decide.",
+    "es": "«Desactivado» mantiene el sonido en estéreo en la app, sin seguimiento de la cabeza, incluso con auriculares compatibles. «Automático» deja que Android decida.",
+    "ru": "«Выкл.» оставляет звук в приложении стереофоническим, без отслеживания движений головы, даже с совместимыми наушниками. «Автоматически» — выбор за Android.",
+    "it": "“Disattivato” mantiene l’audio in stereo nell’app, senza rilevamento dei movimenti della testa, anche con cuffie compatibili. “Automatico” lascia decidere ad Android.",
+    "ja": "「オフ」にすると、対応ヘッドフォンでもアプリ内の音声はステレオのままになり、ヘッドトラッキングも無効になります。「自動」では Android が判断します。",
+    "zh-Hant": "「關閉」會讓 App 內的聲音維持立體聲，即使使用相容耳機也沒有頭部追蹤。「自動」則由 Android 決定。"
+  }
+}

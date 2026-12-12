@@ -42,5 +42,10 @@ object Config {
     )
 
     const val DISCORD_URL = "https://discord.gg/cEsMRdxsVq"
+    /** Ko-fi : me soutenir (Réglages → À propos, sous Discord). */
+    const val KOFI_URL = "https://ko-fi.com/mxfia19"
+    /** Notifications dans la minute : le guide du site ajouté à l'écran
+     *  d'accueil (ntfy retiré). Comme kNotifInstallURL (iOS). */
+    const val NOTIF_INSTALL_URL = "https://twitchunblock-web.pages.dev/?install=notifications"
     const val REPO = "MXFia19/TwitchUnblock-Android"
 }

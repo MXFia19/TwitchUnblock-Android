@@ -67,6 +67,9 @@ data class ChatMessage(
     /** Notice de Twitch (msg-id d'un USERNOTICE : « sub », « subgift »,
      *  « raid »…), null pour un message ordinaire : filtres du chat. */
     val noticeKind: String? = null,
+    /** Fond alterné : ligne teintée (une sur deux parmi celles affichées),
+     *  fixé à l'arrivée pour ne rien inverser quand la liste avance. */
+    val alt: Boolean = false,
 )
 
 /** Ligne IRC lue : tags, préfixe, commande, paramètres, texte final. */

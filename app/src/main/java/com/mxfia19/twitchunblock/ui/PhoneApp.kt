@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -28,25 +29,36 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Category
+import com.mxfia19.twitchunblock.core.Config
 import com.mxfia19.twitchunblock.player.PlayRequest
 import com.mxfia19.twitchunblock.player.PlaybackSession
 import com.mxfia19.twitchunblock.player.PlayerHolder
@@ -66,6 +78,8 @@ sealed class Screen {
     object WebLogin : Screen()
     object Drops : Screen()
     object PointsTracker : Screen()
+    /** Rétrospective Twitch (session web), comme l'iPhone et le site. */
+    object Recap : Screen()
     object Hidden : Screen()
     /** Personnaliser l'app : onglets, accueil (SettingsBrowse). */
     object Customize : Screen()
@@ -228,6 +242,7 @@ fun PhoneApp(nav: Navigator) {
                 Screen.WebLogin -> WebLoginScreen(nav)
                 Screen.Drops -> DropsScreen(nav)
                 Screen.PointsTracker -> PointsTrackerScreen(nav)
+                Screen.Recap -> RecapScreen(nav)
                 Screen.Hidden -> HiddenScreen(nav)
                 Screen.Customize -> CustomizeScreen(nav)
                 is Screen.FeedbackThread -> FeedbackThreadScreen(screen.id, nav)
@@ -304,7 +319,38 @@ private fun TopBar(screen: Screen, nav: Navigator) {
         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, color = TU.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(title, color = TU.text, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        // Discord et Ko-fi à côté de « Signaler un bug », comme l'iPhone et le site.
+        // Confirmation avant d'ouvrir : un toucher par mégarde (boutons collés
+        // au bouton bug) n'ouvre plus rien.
+        val uri = rememberSafeUriHandler()
+        var confirmLink by remember { mutableStateOf<Pair<String, String>?>(null) }
+        IconButton(onClick = { confirmLink = "Discord" to Config.DISCORD_URL }) {
+            Icon(TopBarIcons.discord, contentDescription = AppState.t("discord_join"), tint = TU.text)
+        }
+        IconButton(onClick = { confirmLink = "Ko-fi" to Config.KOFI_URL }) {
+            Icon(TopBarIcons.coffee, contentDescription = AppState.t("kofi_support"), tint = TU.text)
+        }
+        confirmLink?.let { (name, url) ->
+            AlertDialog(
+                onDismissRequest = { confirmLink = null },
+                title = { Text(AppState.t("open_link_confirm").replace("{c}", name)) },
+                // Où mène le lien (discord.gg/…, ko-fi.com/…).
+                text = { Text(url.removePrefix("https://")) },
+                confirmButton = {
+                    TextButton(onClick = { confirmLink = null; uri.openUri(url) }) {
+                        Text(AppState.t("open_link_go"), color = TU.primary)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmLink = null }) { Text(AppState.t("cancel"), color = TU.text) }
+                },
+                containerColor = TU.surface,
+                titleContentColor = TU.text,
+                textContentColor = TU.muted,
+            )
+        }
         // Signaler un bug ou proposer une idée ; pastille : réponse non lue.
         Box {
             IconButton(onClick = { nav.push(Screen.Feedback) }) {
@@ -324,6 +370,37 @@ private fun TopBar(screen: Screen, nav: Navigator) {
                 Icon(Icons.Filled.Settings, contentDescription = AppState.t("settings"), tint = TU.text)
             }
         }
+    }
+}
+
+/** Icônes de la barre du haut : Discord au trait (même dessin que le site et
+ *  l'iPhone), Ko-fi = tasse (« local_cafe » de Material, absent du jeu de base). */
+private object TopBarIcons {
+    val discord by lazy {
+        ImageVector.Builder("discord", 24.dp, 24.dp, 24f, 24f)
+            .addPath(
+                addPathNodes("M8.5 7.5c2.3-.7 4.7-.7 7 0M7.5 16.5c2.8 1 6.2 1 9 0" +
+                    "M15.5 17.5l1 2c2.5-.8 4-2 5-3.5 0-4-1-7.5-3-10.5-1.3-.6-2.6-1-4-1.2l-.6 1.2" +
+                    "M8.5 17.5l-1 2c-2.5-.8-4-2-5-3.5 0-4 1-7.5 3-10.5 1.3-.6 2.6-1 4-1.2l.6 1.2"),
+                stroke = SolidColor(Color.Black), strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            )
+            // Les yeux (ronds de 1,2 tracés en 2 sur le site : 2,2 de rayon).
+            .addPath(
+                addPathNodes("M9 10.3a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4z" +
+                    "M15 10.3a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4z"),
+                fill = SolidColor(Color.Black),
+            )
+            .build()
+    }
+    val coffee by lazy {
+        ImageVector.Builder("coffee", 24.dp, 24.dp, 24f, 24f)
+            .addPath(
+                addPathNodes("M20,3H4v10c0,2.21 1.79,4 4,4h6c2.21,0 4,-1.79 4,-4v-3h2c1.11,0 2,-0.9 2,-2V5" +
+                    "c0,-1.11 -0.89,-2 -2,-2zM20,8h-2V5h2v3zM4,19h16v2H4z"),
+                fill = SolidColor(Color.Black),
+            )
+            .build()
     }
 }
 

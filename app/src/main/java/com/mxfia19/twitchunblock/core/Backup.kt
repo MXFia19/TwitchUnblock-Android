@@ -127,6 +127,7 @@ object Backup {
             .put("android_enableRaids", Features.enableRaids.value)
             .put("android_showWatchStreak", Features.showWatchStreak.value)
             .put("android_subAdFree", Features.subAdFree.value)
+            .put("android_adBackup", Features.adBackup.value)
             .put("android_lowLatency", AppState.lowLatency)
             .put("android_cellularQuality", AppState.cellularQuality)
             .put("android_chatFontSize", Features.chatFontSize.value)
@@ -154,9 +155,14 @@ object Backup {
             .put("favoriteEmotes", JSONArray(emotes.favorites))
             .put("hiddenTags", JSONArray(Hidden.tags.toList()))
             .put("timeFormat", chat.timeFormat.value)
+            .put("chatAltBg", chat.altBg.value.ifEmpty { null } ?: JSONObject.NULL)
             .put("pinned", JSONArray(BrowsePrefs.pinned.value))
             .put("pinnedByViewers", BrowsePrefs.pinnedByViewers.value)
+            // Ordre des suivies, sous le nom du site (aussi dans android_customization).
+            .put("followSort", BrowsePrefs.followedSort.value)
             .put("homeList", BrowsePrefs.homeList.value)
+            // Taille du texte de l'app (0 : celle du système), propre à Android.
+            .put("android_textScale", TextScale.percent.value)
             .put("android_higherQualities", StreamPrefs.higherQualities.value)
             .put("android_preferVertical", StreamPrefs.preferVertical.value)
             .put("android_syncSettings", SettingsSync.enabled.value)
@@ -178,6 +184,8 @@ object Backup {
             .put("android_swipeLevels", PlayerPrefs.swipeLevels.value)
             // Infos sous la vidéo masquées en portrait (carte de dave, 21/11).
             .put("android_autoHideInfo", PlayerPrefs.autoHideInfo.value)
+            // Audio spatial (« auto » ou « off », comme « ios_spatialAudio »).
+            .put("android_spatialAudio", PlayerPrefs.spatialAudio.value)
             // Série 6 : réglages du chat (noms de l'iPhone en repli à l'import)
             // et langue des lives des catégories (nom et format du site, null = toutes).
             .put("android_chatKeyboardSuggestions", com.mxfia19.twitchunblock.chat.ChatOptions.keyboardSuggestions.value)
@@ -377,6 +385,7 @@ object Backup {
         bool("android_enableRaids", "ios_enableRaids") { Features.enableRaids.set(it) }
         bool("android_showWatchStreak", "ios_showWatchStreak") { Features.showWatchStreak.set(it) }
         bool("android_subAdFree", "ios_subAdFree") { Features.subAdFree.set(it) }
+        bool("android_adBackup", "ios_adBackup") { Features.adBackup.set(it) }
         bool("android_lowLatency", "ios_lowLatency") { AppState.updateLowLatency(it) }
         bool("android_backgroundPlay") { AppState.updateBackgroundPlay(it) }
         bool("android_autoPip") { AppState.updateAutoPip(it) }
@@ -431,8 +440,16 @@ object Backup {
         // Tags masqués (nom du site) : nettoyés comme ici.
         s.arr("hiddenTags")?.strings()?.let { Hidden.replaceTags(it); ok("hiddenTags") }
         str("timeFormat") { it in listOf("auto", "12", "24") }?.let { chat.timeFormat.set(it) }
+        // Fond alterné (nom du site) : null ou "" = coupé, sinon une couleur connue.
+        if (s.has("chatAltBg")) {
+            val v = s.opt("chatAltBg")
+            if (v == null || v == JSONObject.NULL || v == "") { chat.altBg.set(""); ok("chatAltBg") }
+            else (v as? String)?.takeIf { it in com.mxfia19.twitchunblock.chat.CHAT_ALT_COLORS }?.let { chat.altBg.set(it); ok("chatAltBg") }
+        }
         bool("pinnedByViewers") { BrowsePrefs.pinnedByViewers.set(it) }
+        str("followSort") { it == "viewers" || it == "watched" }?.let { BrowsePrefs.followedSort.set(it) }
         bool("homeList") { BrowsePrefs.homeList.set(it) }
+        int("android_textScale")?.let { TextScale.set(it) }
         bool("android_higherQualities") { StreamPrefs.higherQualities.set(it) }
         bool("android_preferVertical") { StreamPrefs.preferVertical.set(it) }
         bool("android_syncSettings", "ios_syncSettings") { SettingsSync.enabled.set(it) }
@@ -460,6 +477,7 @@ object Backup {
         bool("android_fillScreen", "ios_fillScreen") { PlayerPrefs.fillScreen.set(it) }
         bool("android_swipeLevels") { PlayerPrefs.swipeLevels.set(it) }
         bool("android_autoHideInfo") { PlayerPrefs.autoHideInfo.set(it) }
+        str("android_spatialAudio", "ios_spatialAudio") { it == "auto" || it == "off" }?.let { PlayerPrefs.setSpatialAudio(it) }
         val opts = com.mxfia19.twitchunblock.chat.ChatOptions
         bool("android_chatKeyboardSuggestions", "ios_chatKeyboardSuggestions") { opts.keyboardSuggestions.set(it) }
         bool("android_showDropsNotice", "ios_showDropsNotice") { opts.dropsCard.set(it) }

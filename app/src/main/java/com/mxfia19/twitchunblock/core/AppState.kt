@@ -66,6 +66,8 @@ object AppState {
 
     fun init(context: Context) {
         sp = context.getSharedPreferences("tu_prefs", Context.MODE_PRIVATE)
+        // Réglage « Journal détaillé », surveillance du fil principal.
+        Logger.init(context, sp)
         lang = Lang.of(sp.getString("lang", null)) ?: Lang.fromLocale(Locale.getDefault()) ?: Lang.EN
         qualityPref = sp.getString("quality_pref", null)?.takeIf { it in Quality.PREFS } ?: "auto"
         cellularQuality = sp.getString("quality_cellular", null)?.takeIf { it in Quality.CELLULAR_PREFS } ?: "auto"
@@ -127,6 +129,7 @@ object AppState {
         // Compte connu après une déconnexion : l'historique d'alors suit son
         // compte, pas celui-ci (déjà fait par Accounts à la connexion).
         if (u != null) Accounts.adoptDetached(u.id)
+        val previous = user?.id
         user = u
         val json = u?.let {
             JSONObject().put("id", it.id).put("login", it.login).put("name", it.displayName).put("avatar", it.avatar).toString()
@@ -135,6 +138,9 @@ object AppState {
         // Session web d'un autre compte : retirée (points, drops, prédictions).
         com.mxfia19.twitchunblock.web.WebSession.checkAccount()
         if (u != null) CloudSync.syncNow()
+        // Connexion, autre compte : ses signalements signés (site, autre
+        // appareil, avant une réinstallation) reviennent dans « Mes signalements ».
+        if (u != null && u.id != previous) com.mxfia19.twitchunblock.feedback.Feedback.recoverSoon()
     }
 
     fun clearAuth() {

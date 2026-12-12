@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Features
 import com.mxfia19.twitchunblock.core.HigherQualities
 import com.mxfia19.twitchunblock.core.LiveSources
 import com.mxfia19.twitchunblock.core.Logger
@@ -55,6 +56,11 @@ fun StreamSettings() {
            StreamPrefs.higherQualities.value) {
         StreamPrefs.higherQualities.set(it)
         Logger.info("SETTINGS", "Qualités supérieures", if (it) "oui" else "non")
+    }
+    // Pauses pub : le flux autoplay de Twitch (360p, presque sans pub) le temps de la pause (AdBackup).
+    Toggle(AppState.t("ad_backup"), AppState.t("ad_backup_sub"), Features.adBackup.value) {
+        Features.adBackup.set(it)
+        Logger.info("SETTINGS", "Direct en 360p pendant les pubs", if (it) "oui" else "non")
     }
     // Son d'origine des passages coupés (VodUnmute), lecture et téléchargements.
     Toggle(AppState.t("restore_muted"), AppState.t("m6_restore_muted_sub"), VodUnmute.enabled.value) {

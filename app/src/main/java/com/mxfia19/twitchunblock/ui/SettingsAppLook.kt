@@ -46,6 +46,7 @@ import com.mxfia19.twitchunblock.core.Accounts
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.NoAccount
 import com.mxfia19.twitchunblock.core.SettingsSync
+import com.mxfia19.twitchunblock.core.TextScale
 import kotlinx.coroutines.launch
 
 /** Réglages de l'app : thème, icône, réglages synchronisés
@@ -54,6 +55,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AppLookSettings(nav: Navigator) {
     AppearanceRows()
+    TextSizeRow()
     AppIconRow()
     Toggle(AppState.t("cfg_sync_settings"), AppState.t("ap_sync_settings_sub"), SettingsSync.enabled.value) {
         SettingsSync.toggled(it)
@@ -107,6 +109,22 @@ private fun AppearanceRows() {
             for (b in BackgroundTheme.entries) {
                 TabChip(AppState.t(b.labelKey), AppTheme.background == b) { AppTheme.updateBackground(b) }
             }
+        }
+    }
+}
+
+/** Taille du texte de l'app : celle du système, ou un pourcentage pour
+ *  toute l'app (TextScale), appliqué tout de suite. */
+@Composable
+private fun TextSizeRow() {
+    val current = TextScale.percent.value.takeIf { it in TextScale.steps } ?: 0
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
+        Text(AppState.t("text_size"), color = TU.text, fontSize = 15.sp)
+        Text(AppState.t("text_size_sub"), color = TU.muted, fontSize = 12.sp)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TabChip(AppState.t("text_size_system"), current == 0) { TextScale.set(0) }
+            for (p in TextScale.steps) TabChip("$p %", current == p) { TextScale.set(p) }
         }
     }
 }

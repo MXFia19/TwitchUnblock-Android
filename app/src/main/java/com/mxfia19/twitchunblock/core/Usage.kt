@@ -67,6 +67,53 @@ object Usage {
         AppState.prefs.edit().putString(EVENTS, all.toString()).apply()
     }
 
+    /** Heures (UTC) des pauses pub vues, pas encore envoyées, avec la source
+     *  du direct et le type de pause (« 2026-12-03T19|bg|mid » → nombre) :
+     *  jointes au signal suivant (champ « adh ») pour les graphiques des pubs
+     *  de /stats. 48 heures au plus : le Worker ne garde qu'aujourd'hui et
+     *  hier. Comme AdHours (iOS). */
+    private const val AD_HOURS = "usage_ad_hours"
+    /** Sources connues du Worker (AD_SOURCES) ; une autre part en « other ». */
+    private val AD_SOURCES = setOf("as", "pp", "al", "al2", "eu", "eu2", "bg", "custom", "proxy",
+                                   "worker", "account", "twitch")
+
+    /** Pause pub vue sur la lecture principale (une par pause, AdBreakWatcher) :
+     *  « live_ad_break », et son heure, sa source et son type pour /stats. */
+    @Synchronized
+    fun countAdBreak(roll: String, source: String?) {
+        if (!enabled) return
+        count("live_ad_break")
+        val raw = source?.lowercase()?.takeIf { it.isNotEmpty() }
+        val src = when {
+            raw == null -> "other"
+            // Les deux formes du compte (sans pub, qualités supérieures).
+            raw.startsWith("account") -> "account"
+            else -> LiveSources.statsId(raw).takeIf { it in AD_SOURCES } ?: "other"
+        }
+        val type = if (roll == "pre" || roll == "mid") roll else "x"
+        val all = pendingAdHours()
+        val key = "${hourStamp(System.currentTimeMillis())}|$src|$type"
+        all.put(key, all.optInt(key, 0) + 1)
+        AppState.prefs.edit().putString(AD_HOURS, all.toString()).apply()
+    }
+
+    private fun hourStamp(ms: Long): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd'T'HH", java.util.Locale.US)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(ms))
+
+    /** Celles des 48 dernières heures, pas encore parties. */
+    @Synchronized
+    private fun pendingAdHours(): JSONObject {
+        val all = parseJson(AppState.prefs.getString(AD_HOURS, null)) ?: JSONObject()
+        val oldest = hourStamp(System.currentTimeMillis() - 48 * 3_600_000L)
+        val out = JSONObject()
+        for (k in all.keys()) {
+            val n = all.optInt(k, 0)
+            if (k >= oldest && n > 0) out.put(k, n)
+        }
+        return out
+    }
+
     /** Au retour dans l'app : un signal (au plus un par heure) ; comptage
      *  coupé, un effacement resté en attente est renvoyé. */
     suspend fun ping(context: Context, force: Boolean = false) {
@@ -101,6 +148,8 @@ object Usage {
             .put("lang", AppState.lang.code)
             .put("device", if (com.mxfia19.twitchunblock.ui.isTelevision(context)) "tv" else "mobile")
         if (events != null && events.length() > 0) body.put("ev", events)
+        val adHours = pendingAdHours()
+        if (adHours.length() > 0) body.put("adh", adHours)
         val headers = HashMap<String, String>()
         if (BuildConfig.PING_KEY.isNotEmpty()) headers["X-TU-Key"] = BuildConfig.PING_KEY
         // Sans le jeton du compte : le signal reste anonyme (identifiant tiré
@@ -116,8 +165,14 @@ object Usage {
                     val left = (now.int(k) ?: 0) - (events.int(k) ?: 0)
                     if (left > 0) now.put(k, left) else now.remove(k)
                 }
+                // Pauses pub parties : retirées (celles vues pendant l'envoi restent).
+                val ads = pendingAdHours()
+                for (k in adHours.keys()) {
+                    val left = ads.optInt(k, 0) - adHours.optInt(k, 0)
+                    if (left > 0) ads.put(k, left) else ads.remove(k)
+                }
                 AppState.prefs.edit().putLong(LAST, System.currentTimeMillis()).putString(PING_BASE, base)
-                    .putString(EVENTS, now.toString()).apply()
+                    .putString(EVENTS, now.toString()).putString(AD_HOURS, ads.toString()).apply()
             }
             Logger.debug("USAGE", "Signal envoyé")
         } else {
@@ -133,7 +188,8 @@ object Usage {
         val bases = linkedSetOf(CustomWorker.base)
         p.getString(PING_BASE, null)?.let { bases += it }
         parseJsonArray(p.getString(FORGET_PENDING, null))?.strings()?.let { bases += it }
-        p.edit().remove(LAST).remove(EVENTS).putString(FORGET_PENDING, JSONArray(bases.toList()).toString()).apply()
+        p.edit().remove(LAST).remove(EVENTS).remove(AD_HOURS)
+            .putString(FORGET_PENDING, JSONArray(bases.toList()).toString()).apply()
         Logger.info("USAGE", "Retrait du comptage demandé")
         retryForget()
     }

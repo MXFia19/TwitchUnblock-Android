@@ -544,11 +544,21 @@ private fun PointsBar(points: ChannelPoints, events: LiveEvents, onOpenRewards: 
             points.needsWebLogin -> TextButton(onClick = onWebLogin) {
                 Text(AppState.t(if (WebSession.expired) "web_reconnect" else "web_banner_btn"), color = TU.primary, fontSize = 13.sp)
             }
+            // Rien ne montrait que la demande était partie : roue et bouton
+            // grisé jusqu'à la réponse de Twitch, appuis en plus ignorés.
             points.pendingClaimId != null -> Button(
-                onClick = { scope.launch { points.claimBonus() } },
-                colors = ButtonDefaults.buttonColors(containerColor = purple),
+                onClick = { if (!points.claiming) scope.launch { points.claimBonus() } },
+                enabled = !points.claiming,
+                colors = ButtonDefaults.buttonColors(containerColor = purple,
+                    disabledContainerColor = Color.Gray.copy(alpha = 0.45f), disabledContentColor = Color.White.copy(alpha = 0.75f)),
                 modifier = Modifier.height(32.dp),
-            ) { Text("🎁 " + AppState.t("points_claim_bonus"), fontSize = 12.sp) }
+            ) {
+                if (points.claiming) {
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(AppState.t("points_claim_bonus"), fontSize = 12.sp)
+                } else Text("🎁 " + AppState.t("points_claim_bonus"), fontSize = 12.sp)
+            }
             else -> TextButton(onClick = onOpenRewards) { Text(AppState.t("points_redeem"), color = TU.primary, fontSize = 13.sp) }
         }
     }

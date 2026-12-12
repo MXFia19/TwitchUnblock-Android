@@ -31,8 +31,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -88,6 +92,63 @@ enum class LandscapeChat(val key: String, val labelKey: String) {
     }
 }
 
+/**
+ * Chat en paysage masqué pour une chaîne, comme le chat retenu par chaîne des
+ * TV (TvChatPrefs) : un streamer qui incruste déjà son chat n'a pas besoin du
+ * nôtre. Le bouton du chat qui le replie le fait pour la chaîne regardée
+ * seulement ; l'afficher (colonne ou posé sur l'image) reste le réglage de
+ * toutes les chaînes (ChatPrefs.landscape, sauvegardé) et retire la chaîne de
+ * la liste. Appui long sur le bouton d'une chaîne masquée : « Garder pour
+ * toutes les chaînes » (replié partout) ou « Revenir au réglage par défaut ».
+ * 200 chaînes au plus.
+ */
+object LandscapeChatPrefs {
+    private const val KEY = "landscape_chat_hidden_on"
+    /** Chaînes (login en minuscules) où le chat est replié en paysage. */
+    private val hiddenOn = androidx.compose.runtime.mutableStateListOf<String>().also { list ->
+        val a = com.mxfia19.twitchunblock.core.parseJsonArray(AppState.prefs.getString(KEY, null))
+        if (a != null) for (i in 0 until a.length()) a.optString(i).takeIf { it.isNotEmpty() }?.let { list += it }
+    }
+
+    private fun key(login: String?) = login?.lowercase()?.takeIf { it.isNotEmpty() }
+
+    fun mode(login: String?): LandscapeChat =
+        if (hasOwn(login)) LandscapeChat.HIDDEN else LandscapeChat.of(ChatPrefs.landscape.value)
+
+    fun hasOwn(login: String?): Boolean = key(login)?.let { it in hiddenOn } ?: false
+
+    /** Disposition choisie au bouton. Vrai : repliée pour cette chaîne seulement. */
+    fun choose(login: String?, mode: LandscapeChat): Boolean {
+        val k = key(login)
+        if (mode == LandscapeChat.HIDDEN && k != null && ChatPrefs.landscape.value != mode.key) {
+            if (k !in hiddenOn) hiddenOn += k
+            while (hiddenOn.size > 200) hiddenOn.removeAt(0)
+            save()
+            return true
+        }
+        if (k != null && hiddenOn.remove(k)) save()
+        ChatPrefs.landscape.set(mode.key)
+        return false
+    }
+
+    /** Replié partout : la liste ne sert plus. */
+    fun makeDefault(login: String?) {
+        ChatPrefs.landscape.set(mode(login).key)
+        hiddenOn.clear()
+        save()
+    }
+
+    fun reset(login: String?) {
+        key(login)?.let { if (hiddenOn.remove(it)) save() }
+    }
+
+    private fun save() {
+        val a = org.json.JSONArray()
+        hiddenOn.forEach { a.put(it) }
+        AppState.prefs.edit().putString(KEY, a.toString()).apply()
+    }
+}
+
 /** Largeur prise par le chat posé sur l'image, de chaque côté : les commandes
  *  du lecteur s'en écartent, rien d'elles n'est couvert. */
 data class ChatOverlayInset(val start: Dp = 0.dp, val end: Dp = 0.dp)
@@ -119,10 +180,11 @@ fun PlayerView.insetControls(inset: ChatOverlayInset) {
  * `video` : l'image et ce qui se pose dessus ; `chat` : le chat, avec sa
  * taille et s'il est posé sur l'image (fond transparent).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun LandscapePlayer(hasChat: Boolean, video: @Composable BoxScope.() -> Unit,
+fun LandscapePlayer(hasChat: Boolean, login: String?, video: @Composable BoxScope.() -> Unit,
                     chat: @Composable (modifier: Modifier, overlay: Boolean) -> Unit) {
-    val mode = if (hasChat) LandscapeChat.of(ChatPrefs.landscape.value) else LandscapeChat.HIDDEN
+    val mode = if (hasChat) LandscapeChatPrefs.mode(login) else LandscapeChat.HIDDEN
     val column = mode == LandscapeChat.COLUMN
     val overlay = mode == LandscapeChat.OVERLAY
     // Posé sur l'image : côté et hauteur des réglages. La colonne suit le
@@ -246,13 +308,37 @@ fun LandscapePlayer(hasChat: Boolean, video: @Composable BoxScope.() -> Unit,
                 else -> 0.dp
             }
             Column(Modifier.align(Alignment.TopEnd).padding(end = endPad), horizontalAlignment = Alignment.End) {
-                IconButton(onClick = {
-                    val next = mode.next
-                    ChatPrefs.landscape.set(next.key)
-                    Logger.info("CHAT", "Chat en paysage", next.key)
-                    flash = AppState.t(next.labelKey)
-                }) {
-                    Icon(Icons.Filled.Email, contentDescription = AppState.t("tv_chat"), tint = Color.White)
+                // Toucher : disposition suivante, repliée pour cette chaîne
+                // seulement (LandscapeChatPrefs) ; appui long sur une chaîne
+                // masquée : replié partout, ou le réglage par défaut.
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    Box(
+                        Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).combinedClickable(
+                            onClick = {
+                                val next = mode.next
+                                val here = LandscapeChatPrefs.choose(login, next)
+                                Logger.info("CHAT", "Chat en paysage", next.key + if (here) " (cette chaîne)" else "")
+                                flash = AppState.t(if (here) "chat_hidden_here" else next.labelKey)
+                            },
+                            onLongClick = { if (LandscapeChatPrefs.hasOwn(login)) menu = true },
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.Email, contentDescription = AppState.t("tv_chat"), tint = Color.White)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(AppState.t("tv_chat_all")) }, onClick = {
+                            menu = false
+                            LandscapeChatPrefs.makeDefault(login)
+                            Logger.info("CHAT", "Chat en paysage : pour toutes les chaînes", mode.key)
+                        })
+                        DropdownMenuItem(text = { Text(AppState.t("tv_chat_reset")) }, onClick = {
+                            menu = false
+                            LandscapeChatPrefs.reset(login)
+                            flash = AppState.t(LandscapeChatPrefs.mode(login).labelKey)
+                        })
+                    }
                 }
                 flash?.let {
                     Text(it, color = Color.White, fontSize = 12.sp,

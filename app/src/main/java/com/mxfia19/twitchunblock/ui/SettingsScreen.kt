@@ -82,6 +82,8 @@ fun SettingsScreen(nav: Navigator) {
     val uri = rememberSafeUriHandler()
     // Déconnexion avec une session web connectée : son retrait est proposé.
     var askLogout by remember { mutableStateOf(false) }
+    // « Effacer » les personnes masquées du chat : confirmé d'abord.
+    var askClearUsers by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         PageHeader(AppState.t("settings"), nav)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -116,6 +118,7 @@ fun SettingsScreen(nav: Navigator) {
                 Group(AppState.t("settings_twitch_extras")) {
                     LinkRow(AppState.t("drops") + " · " + AppState.t("drops_sub")) { nav.push(Screen.Drops) }
                     LinkRow(AppState.t("points_tracker") + " · " + AppState.t("points_tracker_sub")) { nav.push(Screen.PointsTracker) }
+                    LinkRow(AppState.t("recap_title") + " · " + AppState.t("recap_sub")) { nav.push(Screen.Recap) }
                     Toggle(AppState.t("auto_claim"), AppState.t("auto_claim_sub"), Features.autoClaimChest.value) { Features.autoClaimChest.set(it) }
                     Toggle(AppState.t("sub_adfree"), AppState.t("sub_adfree_sub"), Features.subAdFree.value) { Features.subAdFree.set(it) }
                 }
@@ -132,7 +135,9 @@ fun SettingsScreen(nav: Navigator) {
                     Features.updateTopLang(it.ifEmpty { null })
                 }
                 Toggle(AppState.t("show_recent"), AppState.t("show_recent_sub"), Features.showRecent.value) { Features.showRecent.set(it) }
-                LinkRow(AppState.t("hidden_title") + if (Hidden.isEmpty) "" else " (${Hidden.channels.size + Hidden.categories.size})") {
+                // Les tags masqués comptent aussi (même écran, comme sur l'iPhone).
+                LinkRow(AppState.t("hidden_title") + if (Hidden.isEmpty && Hidden.tags.isEmpty()) "" else
+                    " (${Hidden.channels.size + Hidden.categories.size + Hidden.tags.size})") {
                     nav.push(Screen.Hidden)
                 }
                 // Réglages ajoutés depuis la série 5 : chaque partie de l'app a
@@ -175,7 +180,7 @@ fun SettingsScreen(nav: Navigator) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(AppState.t("hidden_users").replace("{n}", Features.blockedUsers.value.size.toString()), color = TU.text,
                              fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { Features.blockedUsers.set(emptyList()) }) { Text(AppState.t("clear"), color = TU.danger) }
+                        TextButton(onClick = { askClearUsers = true }) { Text(AppState.t("clear"), color = TU.danger) }
                     }
                 }
                 Column(Modifier.padding(12.dp)) {
@@ -211,12 +216,30 @@ fun SettingsScreen(nav: Navigator) {
                      color = TU.text, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                 LinkRow(AppState.t("open_github")) { uri.openUri("https://github.com/${Config.REPO}/releases") }
                 LinkRow("Discord") { uri.openUri(Config.DISCORD_URL) }
+                LinkRow(AppState.t("kofi_support")) { uri.openUri(Config.KOFI_URL) }
                 LinkRow(AppState.t("feedback")) { nav.push(Screen.Feedback) }
                 LinkRow(AppState.t("logs")) { nav.push(Screen.Logs) }
                 // Journal des modifications, revoir le tutoriel (SettingsApp.kt).
                 AboutExtraRows()
             }
         }
+    }
+    // Comme sur l'iPhone : la liste ne se refait qu'une personne à la fois.
+    if (askClearUsers) {
+        AlertDialog(
+            onDismissRequest = { askClearUsers = false },
+            title = { Text(AppState.t("hidden_users").replace("{n}", Features.blockedUsers.value.size.toString())) },
+            text = { Text(AppState.t("confirm")) },
+            confirmButton = {
+                TextButton(onClick = { askClearUsers = false; Features.blockedUsers.set(emptyList()) }) {
+                    Text(AppState.t("erase"), color = TU.danger)
+                }
+            },
+            dismissButton = { TextButton(onClick = { askClearUsers = false }) { Text(AppState.t("cancel"), color = TU.text) } },
+            containerColor = TU.surface,
+            titleContentColor = TU.text,
+            textContentColor = TU.muted,
+        )
     }
     if (askLogout) {
         AlertDialog(
@@ -369,9 +392,10 @@ fun qrBitmap(text: String, size: Int): ImageBitmap {
     return bmp.asImageBitmap()
 }
 
-/** Connexion par code : le code, et le lien qui le préremplit. */
+/** Connexion par code : le code, et le lien qui le préremplit. `mod` : avec
+ *  les droits des outils de modération du chat (ModToolsDialog). */
 @Composable
-fun LoginPanel(onDone: () -> Unit, showQr: Boolean) {
+fun LoginPanel(onDone: () -> Unit, showQr: Boolean, mod: Boolean = false) {
     val uri = rememberSafeUriHandler()
     var code by remember { mutableStateOf<Auth.DeviceCode?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -379,7 +403,7 @@ fun LoginPanel(onDone: () -> Unit, showQr: Boolean) {
     LaunchedEffect(attempt) {
         failed = false
         code = null
-        val c = Auth.requestCode()
+        val c = Auth.requestCode(mod)
         if (c == null) {
             failed = true
             return@LaunchedEffect
@@ -429,12 +453,18 @@ fun LoginScreen(nav: Navigator) {
 
 @Composable
 fun LogsScreen(nav: Navigator) {
-    var entries by remember { mutableStateOf(Logger.snapshot().reversed()) }
+    // Filtre « Détail » : lignes normales et détaillées mêlées, dans l'ordre.
+    var showDetail by remember { mutableStateOf(false) }
+    var detailed by remember { mutableStateOf(Logger.detailed) }
+    fun read() = (if (showDetail) Logger.merged() else Logger.snapshot()).reversed()
+    var entries by remember { mutableStateOf(read()) }
+    var traceCount by remember { mutableStateOf(Logger.traceCount()) }
     // Relu toutes les 1,5 s : l'écran restait figé sur l'état de l'ouverture.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(showDetail) {
         while (true) {
+            entries = read()
+            traceCount = Logger.traceCount()
             kotlinx.coroutines.delay(1500)
-            entries = Logger.snapshot().reversed()
         }
     }
     val time = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
@@ -442,7 +472,16 @@ fun LogsScreen(nav: Navigator) {
         PageHeader(AppState.t("logs"), nav) {
             // Copier, partager, fichier .txt ; dans la langue de l'app (LogsExport.kt).
             LogsExportMenu()
-            TextButton(onClick = { Logger.clear(); entries = emptyList() }) { Text(AppState.t("logs_clear_btn"), color = TU.danger) }
+            TextButton(onClick = { Logger.clear(); entries = emptyList(); traceCount = 0 }) { Text(AppState.t("logs_clear_btn"), color = TU.danger) }
+        }
+        // Journal détaillé : coupé par défaut, à activer avant de refaire un bug
+        // (ses 400 dernières lignes partent alors avec le signalement).
+        Toggle(AppState.t("logs_detailed"), AppState.t("logs_detailed_hint"), detailed) {
+            Logger.setDetailed(it)
+            detailed = it
+        }
+        if (traceCount > 0) {
+            Toggle("${AppState.t("logs_detail_chip")} ($traceCount)", null, showDetail) { showDetail = it }
         }
         LazyColumn(Modifier.fillMaxSize()) {
             items(entries) { e ->

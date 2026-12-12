@@ -27,8 +27,10 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -41,19 +43,45 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Config
 import com.mxfia19.twitchunblock.notify.InAppNotice
 import com.mxfia19.twitchunblock.notify.InAppNotices
+import com.mxfia19.twitchunblock.notify.Ntfy
 
 /**
  * Ce qui se pose par-dessus l'app du téléphone, branché d'une ligne dans
  * MainActivity (après PhoneApp) : le bandeau des avis internes (réponse à
- * un signalement, drop) et la visite guidée du premier lancement. Rien ici
- * ne capte les touchers hors du bandeau.
+ * un signalement, drop), la visite guidée du premier lancement et l'avis de
+ * fin de ntfy. Rien ici ne capte les touchers hors du bandeau (et de l'avis).
  */
 @Composable
 fun AppOverlays(nav: Navigator) {
     InAppNoticeHost(nav)
     OnboardingOverlay(nav)
+    NtfyRetiredDialog()
+}
+
+/** ntfy retiré (Ntfy.retire) : qui l'avait activé l'apprend une fois, avec
+ *  le guide des notifications du site. Comme l'avis ntfy_retired (iOS). */
+@Composable
+private fun NtfyRetiredDialog() {
+    if (!Ntfy.retiredNotice) return
+    val uri = rememberSafeUriHandler()
+    AlertDialog(
+        onDismissRequest = { Ntfy.dismissNotice() },
+        title = { Text(AppState.t("ntfy_retired_title")) },
+        text = { Text(AppState.t("ntfy_retired_body_android")) },
+        confirmButton = {
+            TextButton(onClick = { Ntfy.dismissNotice(); uri.openUri(Config.NOTIF_INSTALL_URL) }) {
+                Text(AppState.t("notif_pwa_open"), color = TU.primary)
+            }
+        },
+        dismissButton = { TextButton(onClick = { Ntfy.dismissNotice() }) { Text(AppState.t("close"), color = TU.text) } },
+        containerColor = TU.surface,
+        titleContentColor = TU.text,
+        textContentColor = TU.muted,
+    )
 }
 
 /** Notification d'un avis touchée (InAppNotices.EXTRA_OPEN) : la page

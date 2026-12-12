@@ -179,6 +179,11 @@ fun UserCard(login: String, client: ChatClient, onMention: ((String) -> Unit)?, 
                         }
                     }
                 }
+                // Modération : pour un modérateur de ce chat, sur quelqu'un
+                // d'autre que lui-même et que la chaîne (ChatModeration.kt).
+                if (client.isModerator && who != client.channel.lowercase() && who != AppState.user?.login?.lowercase()) {
+                    ModerationRows(who, name, client, message)
+                }
                 if (replying && canReply && message != null) {
                     // Réponse : part avec le tag reply-parent-msg-id, comme sur Twitch.
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

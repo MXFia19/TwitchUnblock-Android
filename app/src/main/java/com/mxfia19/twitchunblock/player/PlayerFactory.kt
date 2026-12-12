@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -15,7 +16,9 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.mxfia19.twitchunblock.core.Config
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.MyProxy
+import com.mxfia19.twitchunblock.core.PlayerPrefs
 import com.mxfia19.twitchunblock.download.Downloads
 import java.io.ByteArrayOutputStream
 
@@ -32,8 +35,21 @@ object PlayerFactory {
         return RewritingFactory(DefaultDataSource.Factory(context, http))
     }
 
-    private val audio: AudioAttributes =
-        AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+    /** Audio spatial « Désactivé » (PlayerPrefs.spatialAudio) : la sortie son
+     *  refuse la spatialisation d'Android 12L et plus (suivi de la tête
+     *  compris) ; « Automatique » : choix d'Android. Comme l'iPhone. */
+    @OptIn(UnstableApi::class)
+    private fun audio(): AudioAttributes =
+        AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .setSpatializationBehavior(if (PlayerPrefs.spatialAudio.value == "off") C.SPATIALIZATION_BEHAVIOR_NEVER
+                                       else C.SPATIALIZATION_BEHAVIOR_AUTO)
+            .build()
+
+    /** Lecteurs créés ici et leur focus audio voulu (fil principal) : l'audio
+     *  spatial changé leur est appliqué tout de suite. */
+    private val players = java.util.WeakHashMap<ExoPlayer, Boolean>()
+    /** Focus audio vraiment demandé : le voulu, seulement si le lecteur a du son. */
+    private val applied = java.util.WeakHashMap<ExoPlayer, Boolean>()
 
     /** Lecteur : lit d'abord les VODs téléchargées (cache des téléchargements,
      *  sans y écrire), focus audio, pause au débranchement du casque, et
@@ -50,16 +66,51 @@ object PlayerFactory {
         // Renderers par défaut, compresseur audio en plus dans la sortie son (AudioCompressor.kt).
         return ExoPlayer.Builder(context, AudioCompressor.renderers(context))
             .setMediaSourceFactory(DefaultMediaSourceFactory(source))
-            .setAudioAttributes(audio, audioFocus)
+            .setAudioAttributes(audio(), audioFocus)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+            // Journal détaillé : ce que dit le lecteur (rien réglage coupé).
+            .also { player ->
+                player.addAnalyticsListener(PlayerTrace(if (audioFocus) "lecteur" else "tuile"))
+                players[player] = audioFocus
+                applied[player] = audioFocus
+                // Son coupé (bouton du lecteur, pause pub, volume d'une tuile) :
+                // le focus audio est rendu, une vidéo d'une autre app joue avec
+                // son pendant que celle-ci tourne muette (PiP) ; le son remis,
+                // il est repris. Comme l'iPhone (« vrai muet », retour du 08/12).
+                player.addListener(object : Player.Listener {
+                    override fun onVolumeChanged(volume: Float) = applyFocus(player)
+                })
+            }
     }
 
-    /** Focus audio pris (pause quand une autre app le prend) ou rendu. */
-    @OptIn(UnstableApi::class)
+    /** Focus audio voulu (pause quand une autre app le prend) ou rendu. */
     fun setAudioFocus(player: ExoPlayer, on: Boolean) {
-        player.setAudioAttributes(audio, on)
+        players[player] = on
+        applyFocus(player)
+    }
+
+    /** Focus pris si voulu ET si le lecteur a du son ; reposé seulement quand
+     *  il change. */
+    @OptIn(UnstableApi::class)
+    private fun applyFocus(player: ExoPlayer) {
+        val want = (players[player] ?: return) && player.volume > 0f
+        if (applied[player] == want) return
+        applied[player] = want
+        player.setAudioAttributes(audio(), want)
+        if (players[player] == true) {
+            Logger.info("PLAYER", if (want) "Son remis : focus audio repris" else "Son coupé : focus audio rendu aux autres apps")
+        }
+    }
+
+    /** Audio spatial changé : chaque lecteur garde son focus audio (un
+     *  lecteur libéré ignore l'appel). */
+    @OptIn(UnstableApi::class)
+    fun applySpatialAudio() {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            for (player in players.keys.toList()) player.setAudioAttributes(audio(), applied[player] ?: false)
+        }
     }
 }
 
@@ -95,9 +146,20 @@ private class PlaylistRewritingDataSource(private val upstream: DataSource) : Da
         }
         // Fragment d'un téléchargement (« #tu=… », DownloadPart) : pour nous seuls.
         val address = dataSpec.uri.toString().substringBefore('#')
+        val began = android.os.SystemClock.elapsedRealtime()
         // Source « Mon proxy » : ses playlists passent par lui, les segments restent en direct.
-        val original = MyProxy.fetchPlaylist(address) ?: readUpstream(dataSpec, address)
+        val original = try {
+            MyProxy.fetchPlaylist(address) ?: readUpstream(dataSpec, address)
+        } catch (e: java.io.IOException) {
+            Logger.trace("PLAYER", "Playlist en échec", "${dataSpec.uri.host ?: "?"} · ${android.os.SystemClock.elapsedRealtime() - began} ms · ${e.javaClass.simpleName}")
+            throw e
+        }
         val text = String(original, Charsets.UTF_8)
+        if (Logger.detailed) {
+            val segments = text.lineSequence().count { it.startsWith("#EXTINF") }
+            Logger.trace("PLAYER", if (segments == 0) "Liste maîtresse lue" else "Playlist lue",
+                "${dataSpec.uri.host ?: "?"} · $segments segments · ${original.size / 1024} Ko · ${android.os.SystemClock.elapsedRealtime() - began} ms")
+        }
         // Passages coupés (son d'origine tant que le CDN l'a) et partie d'une VOD : VodUnmute.kt.
         val rewritten = VodUnmute.rewrite(text, dataSpec.uri)
         val bytes = if (rewritten !== text) rewritten.toByteArray(Charsets.UTF_8) else original

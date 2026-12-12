@@ -310,9 +310,11 @@ fun ChatSizePreview() {
     val me = AppState.user?.displayName
     val samples = remember(me) { previewMessages(me) }
     Column(Modifier.chatPreviewBox()) {
-        for (m in samples) {
+        // Fond alterné : la 2e ligne teintée, comme dans le chat.
+        val altTint = chatAltTint(ChatPrefs.altBg.value)
+        samples.forEachIndexed { i, m ->
             ChatMessageRow(m, emoteSize = emote, fontSize = font.sp, timestamp = Features.chatTimestamps.value,
-                           badgeSize = badge, vPad = vPad)
+                           badgeSize = badge, vPad = vPad, stripe = if (i == 1) altTint else null)
         }
     }
 }

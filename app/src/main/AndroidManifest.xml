@@ -16,6 +16,14 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- « Envoyer mes réglages à TU Test » (et l'inverse) : l'autre app de la
+         famille n'est visible (installée ou non) que listée ici
+         (core/SettingsTransfer.kt). -->
+    <queries>
+        <package android:name="com.mxfia19.twitchunblock" />
+        <package android:name="com.mxfia19.twitchunblock.test" />
+    </queries>
+
     <!-- Sauvegarde Android et transfert d'appareil : ni les préférences
          (jetons du compte), ni les données de la WebView (cookies de twitch.tv). -->
     <application
@@ -183,5 +191,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+
+        <!-- Réglages envoyés à l'autre app de la famille : la sauvegarde lui
+             est prêtée en lecture seule, le temps de l'import (SettingsTransfer). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.transfer"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/transfer_paths" />
+        </provider>
     </application>
 </manifest>

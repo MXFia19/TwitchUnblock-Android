@@ -329,6 +329,8 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
         // du chat), largeur réglable à la poignée.
         LandscapePlayer(
             hasChat = (chat != null || vodChat != null) && AppState.showChat,
+            // Disposition retenue pour la chaîne (LandscapeChatPrefs).
+            login = session.channelLogin,
             video = {
                 VideoSurface(session, Modifier.fillMaxSize(), onFullscreen = toggleFullscreen)
                 PlayerOverlay(session, Modifier.align(Alignment.Center))
@@ -494,6 +496,7 @@ private fun InfoBar(session: PlaybackSession, nav: Navigator) {
 @Composable
 private fun MoreMenu(session: PlaybackSession, nav: Navigator) {
     val context = LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var open by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(0) }   // 0 : menu, 1 : minuterie, 3 : chapitres, 4 : vitesse
     DisposableEffect(open) {
@@ -588,6 +591,19 @@ private fun MoreMenu(session: PlaybackSession, nav: Navigator) {
                             open = false
                             if (casting) com.mxfia19.twitchunblock.cast.CastManager.stop()
                             else com.mxfia19.twitchunblock.cast.CastManager.openPicker(context)
+                        })
+                    }
+                    // Autre lecteur et lien du flux (ShareClip.kt), comme « Ouvrir
+                    // dans VLC / Infuse » et « Copier le lien » de l'iPhone et du site.
+                    externalStreamUrl(session)?.let { url ->
+                        DropdownMenuItem(text = { Text(AppState.t("open_other_player")) }, onClick = {
+                            open = false
+                            openInOtherPlayer(context, url, session.title.ifEmpty { session.channelName ?: "TwitchUnblock" })
+                        })
+                        DropdownMenuItem(text = { Text(AppState.t("copy_stream_link")) }, onClick = {
+                            open = false
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(url))
+                            PlayerUi.flash(AppState.t("copied"), 2_000)
                         })
                     }
                     // Signaler un bug ou une idée depuis le lecteur, comme l'iPhone ; il reste dessous.

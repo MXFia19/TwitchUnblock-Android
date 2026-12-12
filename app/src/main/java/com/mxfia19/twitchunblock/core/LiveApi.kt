@@ -17,7 +17,11 @@ object LiveApi {
      *  Celui du direct est demandé comme Streamlink (lecteur « embed »,
      *  platform « site », sans Device-ID ; comme l'iPhone, PR #12
      *  d'ihavenoface) : avec « site » ou un Device-ID, Twitch coud des
-     *  pré-rolls et des blocs de pubs. Le jeton des VODs ne change pas.
+     *  pré-rolls et des blocs de pubs. Essayé en « popout » du 08 au 11/12 :
+     *  c'est le lecteur de twitch.tv à l'identique (nuit du 10 au 11/12,
+     *  1 009 séances de 10 min par type : embed 2,56 % du temps en pub,
+     *  popout et 6 autres types 2,63 à 2,66 %). Le jeton des VODs ne change
+     *  pas.
      *  `via` : demandé par Mon proxy (MyProxy.kt). */
     suspend fun accessToken(id: String, live: Boolean, via: OkHttpClient? = null): Pair<String, String>? {
         val field = if (live) "streamPlaybackAccessToken(channelName" else "videoPlaybackAccessToken(id"
@@ -33,6 +37,33 @@ object LiveApi {
             return null
         }
         return Pair(value, sig)
+    }
+
+    /** Flux d'aperçu de Twitch pour les pauses pub (AdBackup) : lecteur
+     *  « autoplay », platform « android », sans Device-ID — 360p au plus, et
+     *  presque jamais de pub (mesuré les 08 et 09/12 : sans pub pendant 301
+     *  des 304 pubs d'un jeton « embed » ouvert en même temps la nuit, 125 sur
+     *  125 l'après-midi). Comme l'iPhone (autoplayLive) et le site. Vide sans
+     *  jeton, sans réponse en 5 s ou sans qualité vidéo. */
+    suspend fun autoplay(login: String, lowLatency: Boolean): Master {
+        if (login.isEmpty() || !login.all { it.isLetterOrDigit() || it == '_' }) return Master()
+        val q = "query { streamPlaybackAccessToken(channelName: \"${Gql.str(login)}\", " +
+            "params: {platform: \"android\", playerBackend: \"mediaplayer\", playerType: \"autoplay\"}) { value signature } }"
+        val tok = Gql.raw(q, deviceId = false)?.obj("data")?.obj("streamPlaybackAccessToken")
+        val value = tok?.str("value")
+        val sig = tok?.str("signature")
+        if (value == null || sig == null) return Master()
+        val url = "https://usher.ttvnw.net/api/channel/hls/$login.m3u8" +
+            "?allow_source=true&allow_audio_only=true&allow_spectre=true" +
+            "&fast_bread=$lowLatency&low_latency=$lowLatency&player_backend=mediaplayer" +
+            "&playlist_include_framerate=true&segment_preference=4" +
+            "&sig=${Http.encode(sig)}&token=${Http.encode(value)}"
+        val r = Http.get(url, timeout = 5)
+        if (r == null || r.code != 200) return Master()
+        val m = parseMaster(r.body, url)
+        if (m.variants.values.none { it.height > 0 }) return Master()
+        Logger.info("PUB", "Flux autoplay de Twitch", "${m.links.size} qualités")
+        return m
     }
 
     /** `account` faux : sans le flux du compte (aperçus de Découvrir, comme

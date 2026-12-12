@@ -52,7 +52,8 @@ object LogExport {
         val time = SimpleDateFormat("HH:mm:ss", Locale.US)
         val head = "TwitchUnblock ${BuildConfig.VERSION_NAME} (${BuildConfig.CHANNEL}) · Android ${Build.VERSION.RELEASE} · " +
             "${Build.MANUFACTURER} ${Build.MODEL}"
-        return head + "\n" + Logger.snapshot().joinToString("\n") { line(it, time) }
+        // Lignes détaillées (réglage « Journal détaillé ») mêlées aux autres.
+        return head + "\n" + Logger.merged().joinToString("\n") { line(it, time) }
     }
 
     fun fileName(): String = "twitchunblock-logs-" + SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date()) + ".txt"

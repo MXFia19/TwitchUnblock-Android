@@ -38,8 +38,6 @@ import com.mxfia19.twitchunblock.core.Http
 import com.mxfia19.twitchunblock.core.Links
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.TwitchStream
-import com.mxfia19.twitchunblock.core.bool
-import com.mxfia19.twitchunblock.core.parseJson
 import com.mxfia19.twitchunblock.core.parseJsonArray
 import com.mxfia19.twitchunblock.core.strings
 import kotlinx.coroutines.Dispatchers
@@ -50,14 +48,14 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
-import kotlin.random.Random
 
 /**
  * « Chaîne suivie en live » : vérifié toutes les 15 minutes par WorkManager
  * (même app fermée), notification pour chaque nouveau direct (vignette,
  * « Regarder », « Ne plus notifier cette chaîne »), sauf pour les chaînes
- * coupées dans « Chaînes notifiées ». Avec ntfy actif, c'est lui qui
- * prévient (plus vite, sans doublon). Comme LiveNotifier (iOS).
+ * coupées dans « Chaînes notifiées ». Comme LiveNotifier (iOS). Dans la
+ * minute : le site ajouté à l'écran d'accueil (ntfy, qui prévenait à sa
+ * place, est retiré : Ntfy).
  */
 object LiveNotifier {
     private const val ENABLED = "notif_live"
@@ -155,21 +153,13 @@ object LiveNotifier {
         val user = AppState.user?.id ?: ""
         val knownUser = AppState.prefs.getString(KNOWN_USER, null)
         val sameUser = knownUser == null || knownUser == user
-        // ntfy en place : le Worker notifie. Mais son dernier envoi en échec,
-        // les chaînes absentes de la dernière liste qu'il a acceptée (suivies
-        // depuis) n'étaient notifiées par personne : Android s'en charge.
-        val ntfySent: Set<String>? = when {
-            !(Ntfy.enabled && Ntfy.synced) -> emptySet()
-            Ntfy.lastSyncFailed -> Ntfy.sentChannels()
-            else -> null
-        }
-        if (notify && sameUser && before != null && ntfySent != null && canNotify(context)) {
+        if (notify && sameUser && before != null && canNotify(context)) {
             // Chaînes coupées dans « Chaînes notifiées » : connues quand même
             // (plus bas), pour ne pas notifier un direct en cours le jour où
             // on les rallume. En parallèle : la vignette lente d'une chaîne ne
             // retarde pas les autres notifications.
             val fresh = streams.filter {
-                it.login.lowercase() !in before && NotifChannels.notifies(it.login) && it.login.lowercase() !in ntfySent
+                it.login.lowercase() !in before && NotifChannels.notifies(it.login)
             }
             if (fresh.isNotEmpty()) {
                 ensureChannel(context)
@@ -274,24 +264,25 @@ object LiveNotifier {
     }
 }
 
-/** Vérification périodique : lives suivis, et sujet ntfy renvoyé au Worker. */
+/** Vérification périodique : lives suivis (et ntfy d'une version d'avant retiré). */
 class LiveCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
         LiveNotifier.check(applicationContext, notify = true)
-        if (Ntfy.enabled) Ntfy.sync()
+        Ntfy.retire()
         Result.success()
     }
 }
 
-/** Envoi ponctuel de la liste ntfy (chaîne coupée ou rallumée : Ntfy.syncSoon). */
+/** Ancien envoi de la liste ntfy : n'en reste qu'un travail en attente
+ *  d'une version d'avant, qui retire ntfy (Ntfy.retire). */
 class NtfySyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
-        if (Ntfy.enabled) Ntfy.sync()
+        Ntfy.retire()
         Result.success()
     }
 }
 
-/** ntfy coupé : désabonnement renvoyé (délai croissant) jusqu'à la réponse du Worker. */
+/** ntfy retiré : désabonnement renvoyé (délai croissant) jusqu'à la réponse du Worker. */
 class NtfyUnsubscribeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
         if (Ntfy.unsubscribe()) Result.success() else Result.retry()
@@ -301,7 +292,7 @@ class NtfyUnsubscribeWorker(context: Context, params: WorkerParameters) : Corout
 /**
  * « Ne plus notifier cette chaîne » (action d'une notification de live), sans
  * ouvrir l'app : la chaîne passe dans les coupées de « Chaînes notifiées »,
- * sa notification disparaît, et ntfy suit. Comme LiveNotifier.mute (iOS).
+ * sa notification disparaît. Comme LiveNotifier.mute (iOS).
  */
 class LiveActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -316,11 +307,10 @@ class LiveActionReceiver : BroadcastReceiver() {
 
 /**
  * « Chaînes notifiées » : les notifications de live (vérification de
- * WorkManager, ntfy) couvrent les chaînes suivies — compte Twitch et
+ * WorkManager) couvrent les chaînes suivies — compte Twitch et
  * appareil —, moins celles coupées ici (cloche d'une chaîne, action d'une
- * notification, liste des réglages). La liste reste sur l'appareil : le
- * Worker ne reçoit que les chaînes à notifier (Ntfy.sync). Une chaîne suivie
- * plus tard est notifiée d'office. Comme NotifChannels (iOS).
+ * notification, liste des réglages). La liste reste sur l'appareil. Une
+ * chaîne suivie plus tard est notifiée d'office. Comme NotifChannels (iOS).
  */
 object NotifChannels {
     private const val MUTED = "notif_muted"
@@ -329,7 +319,7 @@ object NotifChannels {
     var muted by mutableStateOf<Set<String>>(emptySet())
         private set
     /** Chaînes suivies par le compte Twitch, pour les cloches : relues au plus
-     *  une fois par heure (ou données par ntfy, qui vient de les lire). */
+     *  une fois par heure. */
     var accountFollows by mutableStateOf<Set<String>>(emptySet())
         private set
     private var accountUser: String? = null
@@ -340,8 +330,8 @@ object NotifChannels {
         muted = parseJsonArray(AppState.prefs.getString(MUTED, null))?.strings()?.map { it.lowercase() }?.toSet() ?: emptySet()
     }
 
-    /** Notifications de live actives (Android ou ntfy) : les cloches s'affichent. */
-    val active: Boolean get() = LiveNotifier.enabled || Ntfy.enabled
+    /** Notifications de live actives : les cloches s'affichent. */
+    val active: Boolean get() = LiveNotifier.enabled
 
     fun notifies(login: String): Boolean = login.lowercase() !in muted
 
@@ -368,11 +358,9 @@ object NotifChannels {
         if (next == muted) return
         muted = next
         AppState.prefs.edit().putString(MUTED, JSONArray(next.sorted()).toString()).apply()
-        // ntfy : la liste filtrée part au Worker (l'app peut être fermée).
-        if (Ntfy.enabled) Ntfy.syncSoon(context)
     }
 
-    /** Suivis du compte qui viennent d'être lus (ntfy, liste des réglages). */
+    /** Suivis du compte qui viennent d'être lus (liste des réglages). */
     fun rememberAccount(logins: List<String>) {
         accountFollows = logins.map { it.lowercase() }.toSet()
         accountUser = AppState.user?.id
@@ -393,81 +381,55 @@ object NotifChannels {
 }
 
 /**
- * Notifications instantanées par ntfy (app gratuite) : un sujet secret créé
- * par l'app, auquel on s'abonne dans ntfy ; le Worker y publie quand une
- * chaîne suivie passe en live. Toucher la notification ouvre le direct ici.
- * Comme NtfyNotifier (iOS).
+ * Fin des notifications de live par ntfy (app gratuite) : l'app y publiait
+ * les lives des chaînes suivies, dans un sujet secret, et le Worker les
+ * envoyait à ntfy.sh. Retiré comme sur l'iPhone (NtfyNotifier) : ça
+ * dépendait d'une app tierce et d'un quota d'envois partagé. Les
+ * notifications dans la minute passent par le site ajouté à l'écran
+ * d'accueil (Paramètres → Notifications, Config.NOTIF_INSTALL_URL) ; celles
+ * de l'app (LiveNotifier, toutes les 15 minutes) restent. Le Worker n'envoie
+ * plus aux anciens sujets qu'une invitation à passer au site.
+ *
+ * Pour qui l'avait activé : le Worker est prié d'oublier le sujet
+ * (NtfyUnsubscribeWorker, renvoyé jusqu'à sa réponse ; sinon il y publiait
+ * encore jusqu'à 60 jours), et un avis le dit une fois (NtfyRetiredDialog).
  */
 object Ntfy {
     private const val ENABLED = "ntfy_enabled"
     private const val TOPIC = "ntfy_topic"
-    private const val HASH = "ntfy_hash"
-    private const val SYNCED = "ntfy_synced"
-    private const val COUNT = "ntfy_channels"
-    private const val ACCOUNT = "ntfy_account_follows"
-    private const val ACCOUNT_USER = "ntfy_account_user"
-    private const val ACCOUNT_AT = "ntfy_account_at"
     /** Désabonnement pas encore confirmé par le Worker. */
     private const val UNSUB_PENDING = "ntfy_unsub_pending"
-    /** Dernière liste acceptée par le Worker, et dernier envoi en échec :
-     *  gardés, la vérification des directs tourne aussi en arrière-plan. */
-    private const val SENT = "ntfy_sent"
-    private const val FAILED = "ntfy_failed"
+    /** Avis « fin de ntfy » pas encore vu. */
+    private const val NOTICE = "ntfy_retired_notice"
     private const val UNSUB_WORK = "ntfy-unsubscribe"
+    /** Le reste de l'ancien ntfy, effacé au retrait. */
+    private val OLD_KEYS = listOf("ntfy_hash", "ntfy_synced", "ntfy_channels", "ntfy_account_follows",
+                                  "ntfy_account_user", "ntfy_account_at", "ntfy_sent", "ntfy_failed")
 
+    /** ntfy encore activé par une version d'avant : retiré au prochain passage. */
     var enabled by mutableStateOf(false)
         private set
-    /** Le Worker a accepté l'abonnement (dernier envoi réussi). */
-    var synced by mutableStateOf(false)
+    /** Avis « fin de ntfy » à montrer (une fois). */
+    var retiredNotice by mutableStateOf(false)
         private set
-    var channels by mutableStateOf(0)
-        private set
-    var error by mutableStateOf<String?>(null)
-        private set
-
-    /** Dernier envoi au Worker refusé ou sans réponse. */
-    val lastSyncFailed: Boolean get() = AppState.prefs.getBoolean(FAILED, false)
-
-    /** Chaînes de la dernière liste acceptée par le Worker ; null si on ne la
-     *  connaît pas (envoyée par une version d'avant) : rien en double. */
-    fun sentChannels(): Set<String>? =
-        parseJsonArray(AppState.prefs.getString(SENT, null))?.strings()?.toSet()
 
     fun init() {
         val p = AppState.prefs
         enabled = p.getBoolean(ENABLED, false)
-        synced = p.getLong(SYNCED, 0L) > 0
-        channels = p.getInt(COUNT, 0)
+        retiredNotice = p.getBoolean(NOTICE, false)
     }
 
-    /** Sujet secret (« tu- » et 24 caractères au hasard), créé une fois. */
-    val topic: String
-        get() = AppState.prefs.getString(TOPIC, null) ?: ("tu-" + (1..24).map {
-            "abcdefghijklmnopqrstuvwxyz0123456789"[Random.nextInt(36)]
-        }.joinToString("")).also { AppState.prefs.edit().putString(TOPIC, it).apply() }
-
-    /** Lien qui ouvre l'abonnement dans l'app ntfy. */
-    val subscribeUrl: String get() = "https://ntfy.sh/$topic"
-
-    suspend fun enable(context: Context): Boolean {
-        enabled = true
-        // Rallumé avant que le désabonnement ne parte : il n'a plus lieu
-        // d'être (il passerait après le nouvel abonnement).
-        AppState.prefs.edit().putBoolean(ENABLED, true).remove(UNSUB_PENDING).apply()
-        WorkManager.getInstance(context).cancelUniqueWork(UNSUB_WORK)
-        LiveNotifier.schedule(context)
-        return sync(force = true)
-    }
-
-    /** Le Worker oublie le sujet par NtfyUnsubscribeWorker (réseau requis,
-     *  renvoyé jusqu'à sa réponse) : envoyé d'ici, il se perdait sans réseau,
-     *  au quota du Worker ou en quittant l'écran, et le Worker publiait
-     *  encore jusqu'à 60 jours. Comme NtfyNotifier.retire (iOS). */
-    fun disable() {
+    /** Au retour dans l'app et à la vérification des lives : qui avait ntfy
+     *  activé en est désabonné, et l'apprendra une fois. Comme
+     *  NtfyNotifier.retire (iOS). */
+    fun retire() {
+        if (!enabled) return
         enabled = false
-        synced = false
-        AppState.prefs.edit().putBoolean(ENABLED, false).remove(HASH).remove(SYNCED).remove(SENT).remove(FAILED)
-            .putBoolean(UNSUB_PENDING, true).apply()
+        retiredNotice = true
+        val edit = AppState.prefs.edit().remove(ENABLED).putBoolean(UNSUB_PENDING, true).putBoolean(NOTICE, true)
+        OLD_KEYS.forEach { edit.remove(it) }
+        edit.apply()
+        Logger.info("NTFY", "Notifications ntfy retirées", "sujet à oublier par le Worker")
         val context: Context = App.instance
         val request = OneTimeWorkRequestBuilder<NtfyUnsubscribeWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -477,99 +439,30 @@ object Ntfy {
         LiveNotifier.cancelIfUnused(context)
     }
 
+    /** Avis vu (fermé, ou « Ouvrir le site »). */
+    fun dismissNotice() {
+        retiredNotice = false
+        AppState.prefs.edit().remove(NOTICE).apply()
+    }
+
     /** Désabonnement en attente envoyé au Worker. false : à renvoyer plus tard. */
     suspend fun unsubscribe(): Boolean {
         val p = AppState.prefs
-        if (enabled || !p.getBoolean(UNSUB_PENDING, false)) return true
-        val code = post("/api/push/unsubscribe", JSONObject().put("ntfy", topic)) ?: return false
-        if (enabled) return true
+        if (!p.getBoolean(UNSUB_PENDING, false)) return true
+        val topic = p.getString(TOPIC, null)
+        if (topic.isNullOrEmpty()) {
+            p.edit().remove(UNSUB_PENDING).apply()
+            return true
+        }
+        val code = Http.postJson("${Config.API_URL}/api/push/unsubscribe", JSONObject().put("ntfy", topic).toString(), timeout = 20)?.code
+            ?: return false
         // 200, ou un refus qui ne changera pas (route absente, sujet inconnu).
         if (code == 200 || (code in 400..499 && code != 429)) {
-            p.edit().remove(UNSUB_PENDING).apply()
+            p.edit().remove(UNSUB_PENDING).remove(TOPIC).apply()
             Logger.info("NTFY", "Sujet ntfy oublié par le Worker", "HTTP $code")
             return true
         }
         Logger.warn("NTFY", "Désabonnement refusé par le Worker", "HTTP $code — nouvel essai plus tard")
         return false
     }
-
-    /** sync() dès que le réseau le permet, par WorkManager : depuis l'action
-     *  d'une notification, l'app peut être fermée. Une seule à la fois, à la
-     *  suite de celle en cours : remplacée (REPLACE), un envoi déjà parti
-     *  pouvait arriver au Worker après le suivant, et l'ancienne liste y
-     *  restait jusqu'au renvoi du lendemain (même hachage ici). Les suivantes
-     *  n'envoient rien si la liste n'a pas changé. */
-    fun syncSoon(context: Context) {
-        val request = OneTimeWorkRequestBuilder<NtfySyncWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork("ntfy-sync", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
-    }
-
-    /** Chaînes suivies (compte et appareil) renvoyées au Worker quand elles
-     *  changent, et au moins une fois par jour (au-delà de 60 jours sans
-     *  nouvelles, il oublie le sujet). */
-    suspend fun sync(force: Boolean = false): Boolean {
-        if (!enabled) return false
-        val p = AppState.prefs
-        val list = ArrayList<String>(AppState.localFollows)
-        if (AppState.user != null) {
-            // Suivis du compte (jusqu'à 10 pages Helix) relus au plus une fois
-            // par heure, et non à chaque retour dans l'app : entre-temps, la
-            // dernière liste lue pour ce compte.
-            val user = AppState.user?.id ?: ""
-            val recent = p.getString(ACCOUNT_USER, null) == user &&
-                System.currentTimeMillis() - p.getLong(ACCOUNT_AT, 0L) < 3_600_000L
-            val account = if (force || !recent) BrowseApi.followedLogins() else null
-            if (account != null) {
-                p.edit().putString(ACCOUNT, JSONArray(account).toString())
-                    .putString(ACCOUNT_USER, user).putLong(ACCOUNT_AT, System.currentTimeMillis()).apply()
-                NotifChannels.rememberAccount(account)
-                list += account
-            } else {
-                parseJsonArray(p.getString(ACCOUNT, null))?.strings()?.let { list += it }
-            }
-        }
-        // Moins celles coupées dans « Chaînes notifiées » (le hachage change :
-        // la nouvelle liste part tout de suite).
-        val muted = NotifChannels.muted
-        val all = list.map { it.lowercase() }.distinct().filter { it !in muted }.take(500)
-        val hash = AppState.lang.code + "|" + all.joinToString(",")
-        val last = p.getLong(SYNCED, 0L)
-        if (!force && hash == p.getString(HASH, null) && System.currentTimeMillis() - last < 86_400_000L && error == null && !lastSyncFailed) return true
-        val code = post("/api/push/subscribe", JSONObject()
-            .put("ntfy", topic).put("channels", JSONArray(all)).put("lang", AppState.lang.code)
-            .put("scheme", BuildConfig.APP_SCHEME))
-        if (!enabled) {
-            // Coupé pendant l'envoi : l'abonnement a pu arriver au Worker
-            // après le désabonnement, et le Worker publiait encore. Le
-            // désabonnement repart, après celui-ci.
-            if (code == 200) disable()
-            return false
-        }
-        if (code != 200) {
-            error = code?.let { "HTTP $it" } ?: "network"
-            p.edit().putBoolean(FAILED, true).apply()
-            Logger.warn("NTFY", "Abonnement refusé par le Worker", error)
-            return false
-        }
-        error = null
-        synced = true
-        channels = all.size
-        p.edit().putString(HASH, hash).putLong(SYNCED, System.currentTimeMillis()).putInt(COUNT, all.size)
-            .putString(SENT, JSONArray(all).toString()).remove(FAILED).apply()
-        return true
-    }
-
-    /** Notification de test : "sent", "limited" (ntfy.sh refuse pour l'instant) ou "failed". */
-    suspend fun test(): String {
-        val r = Http.postJson("${Config.API_URL}/api/push/test", JSONObject()
-            .put("ntfy", topic).put("lang", AppState.lang.code).put("scheme", BuildConfig.APP_SCHEME).toString(), timeout = 20)
-            ?: return "failed"
-        if (r.code == 200) return "sent"
-        return if (parseJson(r.body)?.bool("limit") == true) "limited" else "failed"
-    }
-
-    private suspend fun post(path: String, body: JSONObject): Int? =
-        Http.postJson(Config.API_URL + path, body.toString(), timeout = 20)?.code
 }
