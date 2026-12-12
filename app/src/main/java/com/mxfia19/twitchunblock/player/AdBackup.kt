@@ -15,7 +15,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  Pauses pub du direct : le flux autoplay de Twitch le temps de la pause.
+//  Pauses pub du direct : l'autre source, sinon le flux autoplay de Twitch,
+//  le temps de la pause.
+//
+//  D'abord l'autre source du direct (Twitch officiel, ou le relais de Sofia
+//  si c'est déjà Twitch officiel), dans la qualité jouée : Twitch coud ses
+//  pubs par séance, et une pause sur une source manque souvent à l'autre
+//  (fb_mxj2xmid). Gardée seulement si le bord de sa playlist est sans pub ;
+//  sinon le flux autoplay, comme avant.
 //
 //  Le lecteur d'aperçu de Twitch (« autoplay » : platform « android », sans
 //  Device-ID) ne va pas au-delà de 360p, mais Twitch n'y coud presque jamais
@@ -36,9 +43,12 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
     private class Before(val master: Master, val source: String?, val quality: String?)
 
     private var before: Before? = null
-    /** Liste du flux autoplay jouée (comparée à celle du lecteur : une autre
-     *  source, l'image verticale ou un autre direct l'a peut-être remplacée). */
+    /** Liste de l'autre source ou du flux autoplay jouée (comparée à celle du
+     *  lecteur : une autre source, l'image verticale ou un autre direct l'a
+     *  peut-être remplacée). */
     private var backup: Master? = null
+    /** L'autre source jouée (« twitch », « bg »), null pour le flux autoplay. */
+    private var alt: String? = null
     private var busy = false
     /** Plus de flux autoplay pour ce direct (pubs revenues après les retours). */
     private var off = false
@@ -65,7 +75,7 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
         }
     }
 
-    /** Le lecteur joue-t-il le flux autoplay ? */
+    /** Le lecteur joue-t-il l'autre source ou le flux autoplay ? */
     val onBackup: Boolean
         get() {
             val b = backup ?: return false
@@ -115,9 +125,30 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
         val quality = session.quality
         val lowLatency = AppState.lowLatency
         scope.launch {
-            val set = LiveApi.autoplay(login, lowLatency)
-            val url = if (set.isEmpty) null else edgeLink(set, null)
-            val wait = url?.let { u -> AdBreakWatcher.edgeAdWait(Http.get(u, timeout = 3)?.takeIf { it.ok }?.body, edgeWindow()) }
+            var set = Master()
+            var altSrc: String? = null
+            var wait: Int? = null
+            // 1. L'autre source, dans la qualité jouée.
+            val other = LiveApi.alternate(login, src, lowLatency)
+            if (g != gen) return@launch
+            if (other != null) {
+                val w = edgeLink(other.first, quality)?.let { u -> AdBreakWatcher.edgeAdWait(Http.get(u, timeout = 3)?.takeIf { it.ok }?.body, edgeWindow()) }
+                when {
+                    w == 0 -> {
+                        set = other.first
+                        altSrc = other.second
+                        wait = 0
+                    }
+                    w == null -> Logger.warn("PUB", "Autre source injoignable", other.second)
+                    else -> Logger.info("PUB", "Pub aussi sur l'autre source", other.second)
+                }
+            }
+            // 2. Sinon le flux autoplay, 360p au plus.
+            if (altSrc == null && g == gen) {
+                set = LiveApi.autoplay(login, lowLatency)
+                val url = if (set.isEmpty) null else edgeLink(set, null)
+                wait = url?.let { u -> AdBreakWatcher.edgeAdWait(Http.get(u, timeout = 3)?.takeIf { it.ok }?.body, edgeWindow()) }
+            }
             if (g != gen) return@launch
             busy = false
             if (wait == null) {
@@ -146,12 +177,22 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
                 quickAds = 0
             }
             before = Before(main, src, quality)
-            // Son seul (arrière-plan) : gardé, le flux autoplay l'a aussi.
-            session.swapMaster(set, src, prefer = quality?.takeIf { Quality.isAudio(it) })
-            backup = session.currentMaster
-            val q = label()
-            notice("hq_ad_fallback", q)
-            Logger.info("PUB", "Pause pub : flux autoplay de Twitch", "$q · $stillLeft s")
+            alt = altSrc
+            if (altSrc != null) {
+                // L'autre source, dans la qualité jouée ; son nom dans le menu
+                // des sources et les pubs de /stats, le temps de la pause.
+                session.swapMaster(set, altSrc, prefer = quality)
+                backup = session.currentMaster
+                notice("ad_alt_on", AppState.t("ad_alt_on").replace("{s}", sourceLabel(altSrc)))
+                Logger.info("PUB", "Pause pub : autre source", "$altSrc · ${label()} · $stillLeft s")
+            } else {
+                // Son seul (arrière-plan) : gardé, le flux autoplay l'a aussi.
+                session.swapMaster(set, src, prefer = quality?.takeIf { Quality.isAudio(it) })
+                backup = session.currentMaster
+                val q = label()
+                notice("hq_ad_fallback", AppState.t("hq_ad_fallback").replace("{q}", q))
+                Logger.info("PUB", "Pause pub : flux autoplay de Twitch", "$q · $stillLeft s")
+            }
             scheduleReturn((stillLeft + 2) * 1000L)
         }
     }
@@ -212,12 +253,15 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
     /** Fin de la pause pub : la source d'avant, dans sa qualité. */
     private fun back() {
         val b = before ?: return
+        val wasAlt = alt != null
         before = null
         backup = null
+        alt = null
         waitingPlay = false
         lastReturn = SystemClock.elapsedRealtime()
         session.swapMaster(b.master, b.source, prefer = b.quality)
-        notice("hq_ad_back", label())
+        if (wasAlt) b.source?.let { notice("ad_alt_back", AppState.t("ad_alt_back").replace("{s}", sourceLabel(it))) }
+        else notice("hq_ad_back", AppState.t("hq_ad_back").replace("{q}", label()))
         Logger.info("PUB", "Fin de la pause pub : retour à la source d'avant")
     }
 
@@ -226,8 +270,14 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
         returnJob = null
         before = null
         backup = null
+        alt = null
         waitingPlay = false
     }
+
+    /** Nom d'une source pour les avis, sans sa précision entre parenthèses
+     *  (« Twitch officiel », pas « Twitch officiel (pubs) »). */
+    private fun sourceLabel(id: String): String =
+        com.mxfia19.twitchunblock.ui.sourceName(id).replace(Regex("\\s*\\([^)]*\\)$"), "")
 
     /** Qualité jouée, pour les avis : son nom des menus (« 360p », « Auto »). */
     private fun label(): String {
@@ -237,9 +287,9 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
 
     /** Avis bref sur l'image (celui de l'image verticale), une fois chacun par
      *  lancement de l'app : on sait ensuite ce qu'ils disent. */
-    private fun notice(key: String, q: String) {
+    private fun notice(key: String, text: String) {
         if (!shown.add(key)) return
-        session.vertical.showNotice(AppState.t(key).replace("{q}", q))
+        session.vertical.showNotice(text)
     }
 
     companion object {

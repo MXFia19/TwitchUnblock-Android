@@ -547,8 +547,10 @@ private fun ChannelLine(name: String, login: String, channelId: String, nav: Nav
         Text(name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1,
              overflow = TextOverflow.Ellipsis,
              modifier = Modifier.weight(1f, fill = false).clickable { nav.push(Screen.Channel(login)) })
-        Spacer(Modifier.width(10.dp))
-        FollowButton(login, channelId, name)
+        if (!AppState.isOwnChannel(login)) {
+            Spacer(Modifier.width(10.dp))
+            FollowButton(login, channelId, name)
+        }
     }
 }
 

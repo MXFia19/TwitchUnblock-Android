@@ -66,6 +66,23 @@ object LiveApi {
         return m
     }
 
+    /** Autre source d'un direct pour une pause pub (AdBackup), dans toutes
+     *  ses qualités : le relais de Sofia si la source en cours est Twitch
+     *  officiel, sinon Twitch officiel (jeton « embed » demandé par
+     *  l'appareil). Une nouvelle séance : Twitch coud ses pubs par séance, et
+     *  une pause sur une source manque souvent à l'autre (fb_mxj2xmid). Comme
+     *  l'iPhone (alternateLive) et le site. Null sans réponse ou sans qualité. */
+    suspend fun alternate(login: String, current: String?, lowLatency: Boolean): Pair<Master, String>? {
+        if (login.isEmpty() || !login.all { it.isLetterOrDigit() || it == '_' }) return null
+        if (current == "twitch") {
+            val m = bulgaria(login)
+            return if (m.isEmpty) null else Pair(m, "bg")
+        }
+        val token = accessToken(login, live = true) ?: return null
+        val m = usher(login, token, lowLatency)
+        return if (m.isEmpty) null else Pair(m, "twitch")
+    }
+
     /** `account` faux : sans le flux du compte (aperçus de Découvrir, comme
      *  l'iPhone) : ni attente de son jeton, ni direct regardé à son nom. */
     suspend fun getLive(channel: String, account: Boolean = true, onSource: (String) -> Unit = {}): LiveResult = coroutineScope {

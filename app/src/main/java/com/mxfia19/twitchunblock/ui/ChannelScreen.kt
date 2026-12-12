@@ -455,7 +455,7 @@ fun ChannelScreen(login: String, nav: Navigator) {
             // l'appareil, ou par le compte : le statut lu sur Twitch (session
             // web) fait foi quand il est connu, sinon la liste des suivis.
             NotifBell(login, followed = AppState.isFollowedLocally(login) || (twitchFollow ?: NotifChannels.followed(login)))
-            IconButton(onClick = {
+            if (!AppState.isOwnChannel(login)) IconButton(onClick = {
                 when {
                     !usesTwitch -> AppState.toggleLocalFollow(login)
                     followed -> { confirmUnfollow = true }

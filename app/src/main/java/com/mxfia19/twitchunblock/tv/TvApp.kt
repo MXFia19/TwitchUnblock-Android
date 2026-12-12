@@ -478,7 +478,7 @@ private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav, page: TvChan
                 ChannelHeader(login, model.info) { watchLive() }
             }
         }
-        item {
+        if (!AppState.isOwnChannel(login)) item {
             Row(Modifier.padding(horizontal = 40.dp, vertical = 8.dp)) {
                 TvButton(AppState.t(if (AppState.isFollowedLocally(login)) "unfollow" else "follow")) {
                     AppState.toggleLocalFollow(login)

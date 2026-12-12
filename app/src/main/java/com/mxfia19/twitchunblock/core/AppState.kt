@@ -154,6 +154,11 @@ object AppState {
     // ── Suivis de l'appareil ──
     fun isFollowedLocally(login: String) = localFollows.contains(login.lowercase())
 
+    /** Chaîne du compte connecté : pas de bouton Suivre (Twitch refuse qu'un
+     *  compte se suive lui-même ; vu dans le journal de fb_mxjlla9z). */
+    fun isOwnChannel(login: String): Boolean =
+        user?.login?.takeIf { it.isNotEmpty() }?.equals(login, ignoreCase = true) == true
+
     fun toggleLocalFollow(login: String) {
         val l = login.lowercase()
         if (localFollows.contains(l)) localFollows.remove(l) else localFollows.add(0, l)

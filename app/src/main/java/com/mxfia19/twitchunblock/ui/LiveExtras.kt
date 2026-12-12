@@ -513,7 +513,7 @@ private fun PointsBar(points: ChannelPoints, events: LiveEvents, onOpenRewards: 
         !(points.needsWebLogin && com.mxfia19.twitchunblock.core.NoAccount.active)
     val streak = Features.showWatchStreak.value && events.watchStreak > 0
     // Bouton suivre (Réglages → Chat) : sur Twitch avec la session web, sinon l'appareil.
-    val follow = ChatOptions.followButton.value && events.follow.login.isNotEmpty()
+    val follow = ChatOptions.followButton.value && events.follow.login.isNotEmpty() && !AppState.isOwnChannel(events.follow.login)
     if (!showPoints && !streak && !follow && !hasChips) return
     Row(modifier.fillMaxWidth().background(TU.surface).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
