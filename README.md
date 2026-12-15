@@ -53,9 +53,10 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
 <details>
 <summary><b>État du portage</b> · what is ported, batch by batch</summary>
 
-- **Série 1** : directs (source **Bulgarie** en test — le relais TwitchUnblock d'un VPS à
-  Sofia prend le jeton, la liste maîtresse et les playlists de la vidéo depuis la Bulgarie, par son IPv6,
-  les segments restant en direct —, puis Twitch, dont le jeton est demandé comme Streamlink (lecteur
+- **Série 1** : directs (source **Bulgarie** en test — le relais TwitchUnblock d'un second VPS
+  (bg.twitchunblock.tech ; à Chisinau, en Moldavie, depuis le 15/12/2026, à Sofia avant, le nom est resté) prend
+  le jeton, la liste maîtresse et les playlists de la vidéo depuis son pays, les segments restant en direct ;
+  sans réponse, il est écarté 30 min —, puis Twitch, dont le jeton est demandé comme Streamlink (lecteur
   « embed », sans Device-ID : bien moins de pubs), Ma source, Mon proxy (série 7), Worker en secours ; les proxys publics
   Luminous, PerfProd et nadeko/TTV.LOL ont été retirés le 18/11 : ils laissaient passer des centaines de
   pubs par jour, et un ordre rangé avec eux reprend l'ordre par défaut),
@@ -206,7 +207,7 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   - *Délai ajouté par la chaîne* : retard affiché moins distance au bord (LiveLatency.channelDelay, 10 s au moins,
     arrondi à 5 s) ; dit une fois par chaîne (bandeau), puis écrit sous les qualités.
   - *Chaîne sans transcodage* : une ligne sous les qualités dit qu'il n'y a que la Source.
-  - *Source Bulgarie refusée par le réseau* : quand le relais de Sofia ne répond pas, son nom est résolu ; « introuvable »
+  - *Source Bulgarie refusée par le réseau* : quand le second relais ne répond pas, son nom est résolu ; « introuvable »
     ou 0.0.0.0 alors que Twitch se résout, c'est un filtre DNS (NextDNS, AdGuard, Pi-hole…) : un bandeau le dit une
     fois par lancement, avec l'adresse à autoriser.
   - Comptes multiples et session web d'un autre compte refusée : déjà là (Accounts.kt, WebSession.checkAccount).

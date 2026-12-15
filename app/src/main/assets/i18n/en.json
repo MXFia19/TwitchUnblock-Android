@@ -89,7 +89,7 @@
   "background_theme": "Background",
   "backup": "Backup",
   "backup_sub": "Export your channels (followed, pinned, hidden), settings, customization and Continue watching to a file, to bring them elsewhere: the TU Test app, a reinstall, the website. Your Twitch sign-ins are never in it.",
-  "bg_blocked_body": "It seems blocked on this network, often by a DNS filter (NextDNS, AdGuard, Pi-hole…) blocking sslip.io: the live uses the next source. Allow 2-58-32-226.sslip.io in your filter to get it back.",
+  "bg_blocked_body": "It seems blocked on this network, often by a DNS filter (NextDNS, AdGuard, Pi-hole…): the live uses the next source. Allow bg.twitchunblock.tech in your filter to get it back.",
   "bg_blocked_title": "Bulgaria source blocked",
   "bg_dark": "Dark",
   "bg_oled": "OLED black",

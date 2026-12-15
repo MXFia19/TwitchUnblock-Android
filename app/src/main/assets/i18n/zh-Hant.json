@@ -89,7 +89,7 @@
   "background_theme": "背景",
   "backup": "備份",
   "backup_sub": "將追隨的頻道、分類與設定匯出成檔案，以便在別處（App 或網站）匯入。",
-  "bg_blocked_body": "它在這個網路上似乎被封鎖了，通常是封鎖 sslip.io 的 DNS 過濾器（NextDNS、AdGuard、Pi-hole⋯）造成的：直播改用下一個來源。在過濾器中允許 2-58-32-226.sslip.io 即可恢復。",
+  "bg_blocked_body": "它在這個網路上似乎被封鎖了，通常是 DNS 過濾器（NextDNS、AdGuard、Pi-hole⋯）造成的：直播改用下一個來源。在過濾器中允許 bg.twitchunblock.tech 即可恢復。",
   "bg_blocked_title": "保加利亞來源被封鎖",
   "bg_dark": "深色",
   "bg_oled": "OLED 黑",

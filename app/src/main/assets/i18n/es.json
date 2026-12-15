@@ -89,7 +89,7 @@
   "background_theme": "Fondo",
   "backup": "Copia de seguridad",
   "backup_sub": "Exporta tus canales (seguidos, fijados, ocultos), tus ajustes, tu personalización y «Seguir viendo» a un archivo, para recuperarlos en otro lugar: la app de pruebas TU Test, una reinstalación, la web. Tus sesiones de Twitch nunca se incluyen.",
-  "bg_blocked_body": "Parece bloqueada en esta red, a menudo por un filtro DNS (NextDNS, AdGuard, Pi-hole…) que bloquea sslip.io: el directo usa la siguiente fuente. Permite 2-58-32-226.sslip.io en tu filtro para recuperarla.",
+  "bg_blocked_body": "Parece bloqueada en esta red, a menudo por un filtro DNS (NextDNS, AdGuard, Pi-hole…): el directo usa la siguiente fuente. Permite bg.twitchunblock.tech en tu filtro para recuperarla.",
   "bg_blocked_title": "Fuente Bulgaria bloqueada",
   "bg_dark": "Oscuro",
   "bg_oled": "Negro OLED",

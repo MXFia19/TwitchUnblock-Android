@@ -89,7 +89,7 @@
   "background_theme": "背景",
   "backup": "バックアップ",
   "backup_sub": "チャンネル（フォロー中・固定・非表示）、設定、カスタマイズ、「続きから見る」をファイルに書き出し、別の場所で復元できます：テスト版アプリ TU Test、再インストール後、ウェブサイト。Twitch のログイン情報は含まれません。",
-  "bg_blocked_body": "このネットワークではブロックされているようです。多くの場合、sslip.io をブロックする DNS フィルター（NextDNS、AdGuard、Pi-hole など）が原因です。ライブは次のソースで再生されます。フィルターで 2-58-32-226.sslip.io を許可すると使えるようになります。",
+  "bg_blocked_body": "このネットワークではブロックされているようです。多くの場合、DNS フィルター（NextDNS、AdGuard、Pi-hole など）が原因です。ライブは次のソースで再生されます。フィルターで bg.twitchunblock.tech を許可すると使えるようになります。",
   "bg_blocked_title": "ブルガリアのソースがブロックされています",
   "bg_dark": "ダーク",
   "bg_oled": "OLED ブラック",

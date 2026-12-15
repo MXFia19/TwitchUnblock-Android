@@ -238,8 +238,8 @@ object LiveApi {
      *  Bulgarie (ses liens passent par lui), les segments restant en direct.
      *  Même réponse que /api/get-live du Worker ; 404 quand Twitch ne répond
      *  pas de là-bas : Twitch officiel, qui suit, prend le relais. */
-    /** Relais de Sofia sans réponse : son nom est-il refusé par le réseau ?
-     *  sslip.io répond toujours son adresse ; un filtre DNS (NextDNS, AdGuard,
+    /** Second relais sans réponse : son nom est-il refusé par le réseau ?
+     *  Son DNS répond toujours son adresse ; un filtre DNS (NextDNS, AdGuard,
      *  Pi-hole… : listes « DNS dynamique ») répond « introuvable » ou
      *  0.0.0.0. Vérifié seulement si Twitch, lui, se résout (sinon c'est
      *  l'appareil qui est hors ligne). Dit une fois par lancement, comme
@@ -263,10 +263,23 @@ object LiveApi {
         }
     }
 
+    /** Second relais sans réponse (délai dépassé, connexion impossible) :
+     *  écarté 30 min, comme sur le site et l'iPhone, au lieu de l'attendre 8 s
+     *  à chaque direct (le VPS de Sofia a disparu le 15/12/2026). Un direct
+     *  trouvé le remet en jeu ; « pas de direct » (404) ne compte pas. */
+    @Volatile private var bgDownUntil = 0L
+
     private suspend fun bulgaria(login: String): Master {
+        if (System.currentTimeMillis() < bgDownUntil) {
+            Logger.info("LIVE", "Relais Bulgarie écarté (sans réponse il y a peu)", "source suivante…")
+            return Master()
+        }
         Logger.info("LIVE", "Tentative relais Bulgarie…", Config.BULGARIA_RELAY)
         val r = Http.get("${Config.BULGARIA_RELAY}/api/get-live?name=$login", timeout = 8)
-        if (r == null) noteBulgariaBlocked()
+        if (r == null) {
+            bgDownUntil = System.currentTimeMillis() + 30 * 60_000L
+            noteBulgariaBlocked()
+        }
         if (r == null || r.code != 200) {
             Logger.warn("LIVE", "Relais Bulgarie sans direct (${r?.code ?: "réseau"})", "source suivante…")
             return Master()
@@ -275,6 +288,7 @@ object LiveApi {
         val links = linksOf(json?.obj("links"))
         if (links.isEmpty()) return Master()
         val variants = workerVariants(json?.obj("variants"))
+        bgDownUntil = 0L
         Logger.success("LIVE", "Relais Bulgarie OK", "${links.size} qualités")
         return Master(links, variants, synthesizeMaster(links, variants))
     }
