@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 /**
  * Lancement d'un direct : infos de la chaîne (GQL), puis les sources dans
- * l'ordre des réglages — Bulgarie (test), Twitch officiel, Ma source, Mon
+ * l'ordre des réglages — Moldavie (test), Twitch officiel, Ma source, Mon
  * proxy — et le Worker en dernier recours. Compte sans
  * pub sur la chaîne (abonné, Turbo ; session web) : son flux d'abord. Comme
  * getLive (iOS).
@@ -67,7 +67,7 @@ object LiveApi {
     }
 
     /** Autre source d'un direct pour une pause pub (AdBackup), dans toutes
-     *  ses qualités : le relais de Sofia si la source en cours est Twitch
+     *  ses qualités : le second relais (Moldavie) si la source en cours est Twitch
      *  officiel, sinon Twitch officiel (jeton « embed » demandé par
      *  l'appareil). Une nouvelle séance : Twitch coud ses pubs par séance, et
      *  une pause sur une source manque souvent à l'autre (fb_mxj2xmid). Comme
@@ -233,9 +233,9 @@ object LiveApi {
         return Master()
     }
 
-    /** Source « Bulgarie » (bg, test) : le relais du VPS de Sofia prend le
+    /** Source « Moldavie » (bg, test) : le relais du second VPS (Chisinau) prend le
      *  jeton, la liste maîtresse et les playlists de la vidéo depuis la
-     *  Bulgarie (ses liens passent par lui), les segments restant en direct.
+     *  Moldavie (ses liens passent par lui), les segments restant en direct.
      *  Même réponse que /api/get-live du Worker ; 404 quand Twitch ne répond
      *  pas de là-bas : Twitch officiel, qui suit, prend le relais. */
     /** Second relais sans réponse : son nom est-il refusé par le réseau ?
@@ -256,7 +256,7 @@ object LiveApi {
         }
         if (!blocked || bgBlockTold) return
         bgBlockTold = true
-        Logger.warn("LIVE", "Relais Bulgarie refusé par le réseau (filtre DNS ?)", host)
+        Logger.warn("LIVE", "Relais Moldavie refusé par le réseau (filtre DNS ?)", host)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             com.mxfia19.twitchunblock.notify.InAppNotices.show(com.mxfia19.twitchunblock.notify.InAppNotice(
                 com.mxfia19.twitchunblock.notify.InAppNotice.Kind.INFO, AppState.t("bg_blocked_title"), AppState.t("bg_blocked_body")))
@@ -271,17 +271,17 @@ object LiveApi {
 
     private suspend fun bulgaria(login: String): Master {
         if (System.currentTimeMillis() < bgDownUntil) {
-            Logger.info("LIVE", "Relais Bulgarie écarté (sans réponse il y a peu)", "source suivante…")
+            Logger.info("LIVE", "Relais Moldavie écarté (sans réponse il y a peu)", "source suivante…")
             return Master()
         }
-        Logger.info("LIVE", "Tentative relais Bulgarie…", Config.BULGARIA_RELAY)
+        Logger.info("LIVE", "Tentative relais Moldavie…", Config.BULGARIA_RELAY)
         val r = Http.get("${Config.BULGARIA_RELAY}/api/get-live?name=$login", timeout = 8)
         if (r == null) {
             bgDownUntil = System.currentTimeMillis() + 30 * 60_000L
             noteBulgariaBlocked()
         }
         if (r == null || r.code != 200) {
-            Logger.warn("LIVE", "Relais Bulgarie sans direct (${r?.code ?: "réseau"})", "source suivante…")
+            Logger.warn("LIVE", "Relais Moldavie sans direct (${r?.code ?: "réseau"})", "source suivante…")
             return Master()
         }
         val json = runCatching { JSONObject(r.body) }.getOrNull()
@@ -289,7 +289,7 @@ object LiveApi {
         if (links.isEmpty()) return Master()
         val variants = workerVariants(json?.obj("variants"))
         bgDownUntil = 0L
-        Logger.success("LIVE", "Relais Bulgarie OK", "${links.size} qualités")
+        Logger.success("LIVE", "Relais Moldavie OK", "${links.size} qualités")
         return Master(links, variants, synthesizeMaster(links, variants))
     }
 

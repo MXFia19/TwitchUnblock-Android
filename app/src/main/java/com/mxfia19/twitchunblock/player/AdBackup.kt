@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 //  Pauses pub du direct : l'autre source, sinon le flux autoplay de Twitch,
 //  le temps de la pause.
 //
-//  D'abord l'autre source du direct (Twitch officiel, ou le relais de Sofia
+//  D'abord l'autre source du direct (Twitch officiel, ou le second relais (Moldavie)
 //  si c'est déjà Twitch officiel), dans la qualité jouée : Twitch coud ses
 //  pubs par séance, et une pause sur une source manque souvent à l'autre
 //  (fb_mxj2xmid). Gardée seulement si le bord de sa playlist est sans pub ;

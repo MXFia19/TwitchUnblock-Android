@@ -14,7 +14,8 @@ object Config {
      *  listes seulement (sans jeton), la page 1 reste sur le web. */
     const val GQL_NEXT_CLIENT_ID = "kd1unb4b3q4t58fwlpcbzcbnm76a8fp"
 
-    /** Source « Bulgarie » (bg, en test depuis le 18/11, nom gardé) : le
+    /** Source « Moldavie » (bg, en test depuis le 18/11 ; « Bulgarie » jusqu'au
+     *  15/12/2026, à Sofia) : le
      *  relais TwitchUnblock d'un second VPS (LIVE_SOURCE=twitch, README du
      *  site) prend le jeton, la liste maîtresse et les playlists de la vidéo
      *  depuis son pays, les segments restant en direct. Comme l'iPhone et le

@@ -25,7 +25,7 @@ One app for phones, tablets and Android TV.
 
 ## ✨ Features
 
-- 📺 **Lives and VODs without a subscription**: lives from the Bulgaria relay (test) or official Twitch (or your own source or proxy), VODs from Twitch itself.
+- 📺 **Lives and VODs without a subscription**: lives from the Moldova relay (test) or official Twitch (or your own source or proxy), VODs from Twitch itself.
 - 💬 **The real chat:** Twitch, BTTV, FFZ and 7TV emotes, badges, polls, predictions, hype trains and raids. Settings → Chat: **Timestamps** (the time in front of each message, on by default — turn it off to hide it), deleted messages, bots, gifted subs.
 - 🛡️ **Who's in the chat, and tools for moderators:** delete a message, timeout, ban.
 - 🎬 **Picture in picture, background playback, sleep timer, multi-live and downloads.**
@@ -53,8 +53,8 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
 <details>
 <summary><b>État du portage</b> · what is ported, batch by batch</summary>
 
-- **Série 1** : directs (source **Bulgarie** en test — le relais TwitchUnblock d'un second VPS
-  (bg.twitchunblock.tech ; à Chisinau, en Moldavie, depuis le 15/12/2026, à Sofia avant, le nom est resté) prend
+- **Série 1** : directs (source **Moldavie** en test, « Bulgarie » jusqu'au 15/12/2026 — le relais TwitchUnblock d'un second VPS
+  (bg.twitchunblock.tech ; à Chisinau, en Moldavie, depuis le 15/12/2026, à Sofia avant) prend
   le jeton, la liste maîtresse et les playlists de la vidéo depuis son pays, les segments restant en direct ;
   sans réponse, il est écarté 30 min —, puis Twitch, dont le jeton est demandé comme Streamlink (lecteur
   « embed », sans Device-ID : bien moins de pubs), Ma source, Mon proxy (série 7), Worker en secours ; les proxys publics
@@ -207,7 +207,7 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   - *Délai ajouté par la chaîne* : retard affiché moins distance au bord (LiveLatency.channelDelay, 10 s au moins,
     arrondi à 5 s) ; dit une fois par chaîne (bandeau), puis écrit sous les qualités.
   - *Chaîne sans transcodage* : une ligne sous les qualités dit qu'il n'y a que la Source.
-  - *Source Bulgarie refusée par le réseau* : quand le second relais ne répond pas, son nom est résolu ; « introuvable »
+  - *Source Moldavie refusée par le réseau* : quand le second relais ne répond pas, son nom est résolu ; « introuvable »
     ou 0.0.0.0 alors que Twitch se résout, c'est un filtre DNS (NextDNS, AdGuard, Pi-hole…) : un bandeau le dit une
     fois par lancement, avec l'adresse à autoriser.
   - Comptes multiples et session web d'un autre compte refusée : déjà là (Accounts.kt, WebSession.checkAccount).
@@ -389,12 +389,12 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Mini-lecteur** : glisser la vidéo vers le bas ; elle continue en bas de l'écran pendant que tu navigues.
 
 #### Direct
-- **Sources du direct** essayées dans l'ordre : Ma source, Mon proxy, Bulgarie (test), Twitch officiel (pubs), et le serveur TwitchUnblock en dernier recours. Ordre dans Paramètres → Lecteur ; dans le menu de qualité, la ligne « Source du direct » en choisit une et relance le direct par elle. Avis « Source Bulgarie bloquée » quand un filtre DNS du réseau la bloque.
+- **Sources du direct** essayées dans l'ordre : Ma source, Mon proxy, Moldavie (test), Twitch officiel (pubs), et le serveur TwitchUnblock en dernier recours. Ordre dans Paramètres → Lecteur ; dans le menu de qualité, la ligne « Source du direct » en choisit une et relance le direct par elle. Avis « Source Moldavie bloquée » quand un filtre DNS du réseau la bloque.
 - **Ma source** et **Mon proxy** : jusqu'à 5 de chaque, Paramètres → Lecteur (pour les experts).
 - **Sans pub avec ton abonnement** : sur les chaînes où tu es abonné, le direct passe par ton compte (session web ; réglage dans Paramètres → Points, drops et prédictions). **Qualités supérieures** (1440p et plus des chaînes qui les proposent, quand ton compte regarde sans pub) et **Mode faible latence** : Paramètres → Lecteur.
 - **Retard** : pastille « ⏭ Direct · −45 s » quand tu es en retard ou en pause, un toucher revient au direct ; pastille « ⏱ … s » de latence si « Afficher la latence » est activé. **Rembobiner** (menu ⋮) ouvre l'enregistrement du direct en cours pour revenir en arrière, **Revenir au direct** y ramène.
 - **Pause pub de la chaîne** : bandeau avec le compte à rebours ; le son est coupé pendant la pause (**Activer le son** pour le garder).
-- **Pendant les pubs, le direct continue sur l’autre source ou en 360p** : quand Twitch met une pause pub (ou une pub à l’ouverture), le lecteur essaie d’abord 🧪 l’**autre source dans ta qualité** (Twitch officiel, ou le relais de Bulgarie si tu regardes déjà par Twitch officiel : Twitch coud ses pubs par séance, une pause sur une source manque souvent à l’autre), gardée seulement si le bord de sa playlist est sans pub, son nom dans le menu des sources le temps de la pause. Sinon, il passe sur le flux d’aperçu de Twitch (lecteur « autoplay », 360p au plus, presque jamais de pub : sans pub pendant 301 des 304 pubs d’un jeton « embed » les 08 et 09/12), comme un changement de qualité, puis revient dans ta qualité quand la pause est finie. Si les deux ont une pub, rien ne change. Pas avec le flux du compte, l’image verticale ni le multi-live. Paramètres → Lecteur → *Pendant les pubs : autre source ou 360p*.
+- **Pendant les pubs, le direct continue sur l’autre source ou en 360p** : quand Twitch met une pause pub (ou une pub à l’ouverture), le lecteur essaie d’abord 🧪 l’**autre source dans ta qualité** (Twitch officiel, ou le relais de Moldavie si tu regardes déjà par Twitch officiel : Twitch coud ses pubs par séance, une pause sur une source manque souvent à l’autre), gardée seulement si le bord de sa playlist est sans pub, son nom dans le menu des sources le temps de la pause. Sinon, il passe sur le flux d’aperçu de Twitch (lecteur « autoplay », 360p au plus, presque jamais de pub : sans pub pendant 301 des 304 pubs d’un jeton « embed » les 08 et 09/12), comme un changement de qualité, puis revient dans ta qualité quand la pause est finie. Si les deux ont une pub, rien ne change. Pas avec le flux du compte, l’image verticale ni le multi-live. Paramètres → Lecteur → *Pendant les pubs : autre source ou 360p*.
 - **Son coupé** (haut-parleur du lecteur, ou volume d'une tuile du multi-live à zéro) : l'app laisse le son aux autres apps, une vidéo lancée ailleurs joue avec son pendant que le direct tourne muet en PiP ; le son remis, l'app le reprend comme toute vidéo.
 - **Pauses pub dans /stats** : chaque pause vue est comptée (heure, source, type) avec « Compter mon utilisation ».
 - **Image verticale** du streamer : bouton rond sur l'image d'un direct qui en a une (choix retenu). Message clair si la chaîne est bloquée dans ton pays ; avis quand la chaîne a un délai ou n'a que la qualité Source.
@@ -575,11 +575,11 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Son seul en arrière-plan** (*Audio only in the background*) — coupé par défaut · écran verrouillé ou autre app, sans image dans l'image : seul le son est chargé (beaucoup moins de données) ; l'image revient, dans la même qualité, au retour. Visible quand « Lecture en arrière-plan » est activée.
 - **PiP en quittant le lecteur** (*PiP when leaving the player*) — coupé par défaut · réduire un direct ou une VOD (glissé vers le bas, Retour) l'ouvre en image dans l'image au lieu du mini-lecteur, si la vidéo joue. Android 8 ou plus.
 - **Afficher la latence** (*Show latency*) — coupé par défaut · pastille sur le lecteur : le retard du direct, en secondes.
-- **Ordre des sources du direct** (*Live source order*) — par défaut : Bulgarie (test), puis Twitch officiel (pubs), avec Ma source et Mon proxy en tête quand ils sont réglés · les sources sont essayées dans cet ordre, la suivante prend le relais si une ne répond pas ; flèches **Monter** / **Descendre**, **Ordre par défaut** (*Default order*). Le serveur TwitchUnblock reste le dernier secours. Aucune source ne bloque les pauses pub de la chaîne : abonné, active « Regarder sans pub avec mon abonnement ».
+- **Ordre des sources du direct** (*Live source order*) — par défaut : Moldavie (test), puis Twitch officiel (pubs), avec Ma source et Mon proxy en tête quand ils sont réglés · les sources sont essayées dans cet ordre, la suivante prend le relais si une ne répond pas ; flèches **Monter** / **Descendre**, **Ordre par défaut** (*Default order*). Le serveur TwitchUnblock reste le dernier secours. Aucune source ne bloque les pauses pub de la chaîne : abonné, active « Regarder sans pub avec mon abonnement ».
 - **Ma source** (*My source*) — vide par défaut · adresse de ton propre serveur luminous-ttv (https://, un nom de domaine, sans port ni paramètres), essayé avant les autres sources. **Enregistrer**, **Retirer** ; **Ajouter une source** (*Add a source*) pour en avoir jusqu'à 5.
 - **Mon proxy** (*My proxy*) — vide par défaut · ton propre proxy HTTP (hôte:port, identifiant et mot de passe facultatifs) : quand il sert, le jeton, la liste maîtresse et les playlists passent par lui, les segments restent en direct ; il se place en tête de l'ordre. **Ajouter un proxy** (*Add a proxy*) pour en avoir jusqu'à 5. Propre à l'appareil : ni dans la sauvegarde ni synchronisé.
 - **Qualités supérieures (si la chaîne les propose)** (*Higher qualities (if the channel offers them)*) — coupé par défaut · 1440p et plus, parfois en HEVC ou AV1, des chaînes en Enhanced Broadcasting ; sur Android, seulement quand ton compte regarde la chaîne sans pub (abonnement ou Turbo, session web et « Regarder sans pub avec mon abonnement »). Le texte dit quels codecs l'appareil décode. S'applique au prochain direct lancé.
-- **Pendant les pubs : autre source ou 360p** (*During ad breaks: another source or 360p*) 🧪 — activé par défaut · pendant une pause pub de Twitch, le lecteur essaie d’abord l’autre source dans ta qualité (Twitch officiel, ou la Bulgarie si tu regardes déjà par Twitch officiel) ; si elle a aussi une pub, le flux d’aperçu de Twitch (« autoplay », 360p au plus), presque toujours sans pub. Il revient à ta source et ta qualité à la fin de la pause ; si les deux ont une pub, rien ne change (bandeau, son coupé). Pas avec le flux du compte, l’image verticale ni le multi-live. Synchronisé avec le compte Twitch.
+- **Pendant les pubs : autre source ou 360p** (*During ad breaks: another source or 360p*) 🧪 — activé par défaut · pendant une pause pub de Twitch, le lecteur essaie d’abord l’autre source dans ta qualité (Twitch officiel, ou la Moldavie si tu regardes déjà par Twitch officiel) ; si elle a aussi une pub, le flux d’aperçu de Twitch (« autoplay », 360p au plus), presque toujours sans pub. Il revient à ta source et ta qualité à la fin de la pause ; si les deux ont une pub, rien ne change (bandeau, son coupé). Pas avec le flux du compte, l’image verticale ni le multi-live. Synchronisé avec le compte Twitch.
 - **Rétablir le son des passages coupés** (*Restore muted sound*) — activé par défaut · un jour ou deux après le live, l'app remet le son d'origine des passages coupés pour musique protégée, en lecture comme dans les téléchargements.
 - **Chat dans le multi-live** (*Chat in multi-live*) — activé par défaut · en paysage, le chat de la vidéo qui a le son (rejoué pour une VOD), à droite de la mosaïque. Aussi au bouton du chat sur la mosaïque.
 
@@ -662,7 +662,7 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **Connexion** — scanne le QR code avec ton téléphone, ou va sur twitch.tv/activate et entre le code affiché. **Se déconnecter** (*Sign out*) à côté de ton nom.
 - **Langue** (*Language*) — par défaut : celle de l'appareil (sinon English) · les 7 langues de l'app.
 - **Qualité préférée** (*Preferred quality*) — par défaut : Auto (selon le débit) · Auto, Source, 1080p, 720p, 480p, 360p, 160p ou Audio seul. Une qualité choisie dans le menu du lecteur devient la préférée (pas en données mobiles).
-- **Source du direct** (*Live source*) — par défaut : Auto · Auto, Bulgarie (test) ou Twitch officiel (pubs) : la source essayée en premier.
+- **Source du direct** (*Live source*) — par défaut : Auto · Auto, Moldavie (test) ou Twitch officiel (pubs) : la source essayée en premier.
 - **Mode faible latence** (*Low latency mode*) — activé par défaut · reste au plus près du direct.
 - **Chat par défaut** (*Chat by default*) — par défaut : Affiché · Affiché ou Masqué, pour les chaînes sans réglage propre.
 - **Côté du chat** (*Chat side*) — par défaut : À droite · À gauche ou À droite.
