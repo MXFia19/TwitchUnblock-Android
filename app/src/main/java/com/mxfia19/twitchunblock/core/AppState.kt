@@ -168,10 +168,20 @@ object AppState {
     }
 
     // ── Reprise des VODs ──
+    private const val RECOVERED = "recovered-"
+
+    /** Clé de reprise d'une VOD retirée ou non listée (vodPosition,
+     *  saveVodPosition) : gardée à part, sur cet appareil ; la synchro et les
+     *  sauvegardes ne connaissent que les VODs de Twitch. */
+    fun recoveredKey(streamId: String): String = RECOVERED + streamId
+
+    private fun progressPref(id: String): String =
+        if (id.startsWith(RECOVERED)) "recovered_progress" else "vod_progress"
+
     /** Position gardée d'une VOD (ms), 0 sans reprise (« Reprendre les VODs »
      *  coupé : aucune, VodResume). */
     fun vodPosition(id: String): Long =
-        if (!VodResume.enabled) 0L else parseJson(sp.getString("vod_progress", null))?.long(id) ?: 0L
+        if (!VodResume.enabled) 0L else parseJson(sp.getString(progressPref(id), null))?.long(id) ?: 0L
 
     /** Toutes les positions gardées (ms), pour la synchronisation. */
     fun vodPositions(): Map<String, Long> {
@@ -196,14 +206,15 @@ object AppState {
 
     /** « Reprendre les VODs » coupé : les positions d'ici s'effacent. */
     fun clearVodPositions() {
-        sp.edit().remove("vod_progress").apply()
+        sp.edit().remove("vod_progress").remove("recovered_progress").apply()
     }
 
     /** Garde la position (300 VODs au plus) ; effacée près de la fin, et
      *  avant 30 s (revue depuis le début : l'ancienne position ne sert plus). */
     fun saveVodPosition(id: String, positionMs: Long, durationMs: Long) {
         if (!VodResume.enabled) return
-        val all = parseJson(sp.getString("vod_progress", null)) ?: JSONObject()
+        val pref = progressPref(id)
+        val all = parseJson(sp.getString(pref, null)) ?: JSONObject()
         if (durationMs > 0 && positionMs > durationMs - 60_000) all.remove(id)
         else if (positionMs > 30_000) all.put(id, positionMs)
         else all.remove(id)
@@ -212,9 +223,9 @@ object AppState {
         // une synchro, était la plus récente (et la synchro y voyait un retrait).
         while (all.length() > 300) {
             val oldest = all.keys().asSequence().filter { it != id }
-                .minByOrNull { it.toLongOrNull() ?: Long.MAX_VALUE } ?: break
+                .minByOrNull { it.removePrefix(RECOVERED).toLongOrNull() ?: Long.MAX_VALUE } ?: break
             all.remove(oldest)
         }
-        sp.edit().putString("vod_progress", all.toString()).apply()
+        sp.edit().putString(pref, all.toString()).apply()
     }
 }

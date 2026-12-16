@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -27,6 +28,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -654,6 +656,7 @@ private fun MoreButtonText(text: String, onClick: () -> Unit) {
 /** Diffusion passée retrouvable : titre, jeu, date, durée. */
 @Composable
 private fun RecoverRow(s: RecoverableStream, onClick: () -> Unit) {
+    val resume = AppState.vodPosition(AppState.recoveredKey(s.streamId))
     Row(Modifier.fillMaxWidth().focusCard(onClick).background(TU.surface).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = TU.primary)
         Spacer(Modifier.width(10.dp))
@@ -662,6 +665,13 @@ private fun RecoverRow(s: RecoverableStream, onClick: () -> Unit) {
             Text(listOf(s.game, Format.shortDate(s.epoch * 1000), if (s.duration > 0) Format.duration(s.duration) else "",
                         if (s.maxViews > 0) "● " + Format.viewers(s.maxViews) else "").filter { it.isNotEmpty() }.joinToString(" · "),
                  color = TU.muted, fontSize = 12.sp, maxLines = 1)
+            if (resume > 0 && s.duration > 0) {
+                LinearProgressIndicator(
+                    progress = { (resume / 1000f / s.duration).coerceIn(0f, 1f) },
+                    color = TU.primary, trackColor = TU.surfaceHi,
+                    modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp),
+                )
+            }
         }
     }
 }

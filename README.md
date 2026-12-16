@@ -403,7 +403,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Image verticale** du streamer : bouton rond sur l'image d'un direct qui en a une (choix retenu). Message clair si la chaîne est bloquée dans ton pays ; avis quand la chaîne a un délai ou n'a que la qualité Source.
 
 #### VODs et clips
-- **VODs réservées aux abonnés** lues quand même, et **VODs retirées** : onglet de la page d'une chaîne.
+- **VODs réservées aux abonnés** lues quand même, et **VODs retirées** : onglet de la page d'une chaîne. 🧪 Les VODs retirées reprennent là où tu t'étais arrêté, avec la barre de progression dans la liste ; la position reste sur l'appareil.
 - **Reprendre les VODs** là où tu t'étais arrêté (Paramètres → Général) ; **Continuer à regarder** sur l'accueil.
 - **Heure réelle** 🕰 du passage pendant une VOD et **Aller à une heure** ; **Chapitres** (menu ⋮) ; passages coupés pour la musique en orange, avec **Passer** ⏭ ; son d'origine rétabli tant que Twitch le garde (Paramètres → Lecteur) ; avis quand une VOD est muette à la source.
 - **Clips** par période (24 h, 7 j, 30 j, Tout) sur la page d'une chaîne ; sur un clip : **Voir dans la VOD** et **Télécharger le clip**.
