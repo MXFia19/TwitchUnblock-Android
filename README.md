@@ -479,7 +479,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Envoyer mes réglages à TU Test** (et à TwitchUnblock depuis TU Test) : Paramètres → Sauvegarde.
 
 #### Apparence et langues
-- 7 couleurs d'accent, 3 fonds et 6 icônes (téléphone) : Paramètres → Général. **Personnaliser l'app** : onglets, accueil, page d'une chaîne, taille des jaquettes.
+- 7 couleurs d'accent, 3 fonds et 7 icônes (téléphone) : Paramètres → Général. **Personnaliser l'app** : onglets, accueil, page d'une chaîne, taille des jaquettes.
 - **Taille du texte** de toute l'app, à la place de celle du système : Paramètres → Général (de 80 à 200 %).
 - 7 langues : français, anglais, espagnol, russe, italien, japonais, chinois traditionnel (Paramètres → Général → Langue).
 - Tutoriel au premier lancement, avec le choix de la langue ; **Revoir le tutoriel** : Paramètres → À propos.
@@ -543,7 +543,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Personnaliser l'app** (*Customize the app*) — page « Onglets, accueil, catégories suivies » (détail juste en dessous). Toute la page est synchronisée avec le compte Twitch.
 - **Couleur d'accent** (*Accent color*) — par défaut : Violet Twitch · couleur des boutons, de l'onglet actif et des liens : Violet Twitch, Bleu, Vert, Rose, Orange, Rouge ou Turquoise. Propre à l'appareil.
 - **Fond** (*Background*) — par défaut : Sombre · Sombre, Noir OLED ou Ardoise. Propre à l'appareil.
-- **Icône de l'app** (*App icon*) — par défaut : Classique · Classique, Violet, Nuit, Clair, Contraste ou Néon. Le lanceur peut mettre quelques secondes à l'afficher ; si l'app disparaît de l'écran d'accueil, remets-la depuis la liste des apps.
+- **Icône de l'app** (*App icon*) — par défaut : Classique · Classique, Violet, Nuit, Clair, Contraste, Néon ou 🧪 Twitch (l'icône de l'app Twitch). Le lanceur peut mettre quelques secondes à l'afficher ; si l'app disparaît de l'écran d'accueil, remets-la depuis la liste des apps.
 - **Taille du texte** (*Text size*) — par défaut : Taille du système · 80, 90, 100, 110, 120, 130, 150, 175 ou 200 % pour tout le texte de l'app, appliqué tout de suite ; les icônes et les boutons gardent leur taille. Propre à l'appareil, dans la sauvegarde.
 - **Synchroniser mes réglages** (*Sync my settings*) — activé par défaut · avec ton compte Twitch, les mêmes réglages sur le site, l'app iPhone et tes autres appareils : chat, emotes masquées et favorites, langue du top, vitesse des VODs, chaînes épinglées, masqués, personnalisation, événements du direct. La langue, la qualité, les notifications et l'apparence restent propres à chaque appareil.
 - **Sans compte Twitch** (*No Twitch account*) — coupé par défaut · masque tout ce qui demande un compte ou invite à se connecter : groupes Compte et Points, drops et prédictions, cartes de connexion de l'accueil, rappels du lecteur, du chat et des prédictions, création de clips. Grisé tant qu'un compte ou une session web est connecté. Les chaînes suivies restent sur l'appareil.

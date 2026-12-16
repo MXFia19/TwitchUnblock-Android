@@ -744,6 +744,7 @@
   "icon_neon": "ネオン",
   "icon_night": "ナイト",
   "icon_purple": "パープル",
+  "icon_twitch": "Twitch",
   "immersive_player": "没入型プレーヤー",
   "immersive_player_sub": "映像の上にコントロールと情報を表示し、一定時間で自動的に消えます。オフの場合は Apple 純正のプレーヤーを使います (独自のコントロール、PiP、システムの全画面表示)。",
   "import_all": "すべて",

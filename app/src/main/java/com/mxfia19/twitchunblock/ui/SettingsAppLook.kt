@@ -129,7 +129,7 @@ private fun TextSizeRow() {
     }
 }
 
-/** Icône de l'app au choix (les six de l'iPhone). */
+/** Icône de l'app au choix (les sept de l'iPhone). */
 @Composable
 private fun AppIconRow() {
     val context = LocalContext.current
