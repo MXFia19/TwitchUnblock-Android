@@ -2,13 +2,14 @@ package com.mxfia19.twitchunblock.core
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import org.json.JSONObject
 
 /**
  * Lancement d'un direct : infos de la chaîne (GQL), puis les sources dans
- * l'ordre des réglages — Moldavie (test), Twitch officiel, Ma source, Mon
- * proxy — et le Worker en dernier recours. Compte sans
+ * l'ordre des réglages — nos relais (Moldavie…), Twitch officiel, Ma source,
+ * Mon proxy — et le Worker en dernier recours. Compte sans
  * pub sur la chaîne (abonné, Turbo ; session web) : son flux d'abord. Comme
  * getLive (iOS).
  */
@@ -67,7 +68,7 @@ object LiveApi {
     }
 
     /** Autre source d'un direct pour une pause pub (AdBackup), dans toutes
-     *  ses qualités : le second relais (Moldavie) si la source en cours est Twitch
+     *  ses qualités : le premier relais de l'ordre si la source en cours est Twitch
      *  officiel, sinon Twitch officiel (jeton « embed » demandé par
      *  l'appareil). Une nouvelle séance : Twitch coud ses pubs par séance, et
      *  une pause sur une source manque souvent à l'autre (fb_mxj2xmid). Comme
@@ -75,8 +76,10 @@ object LiveApi {
     suspend fun alternate(login: String, current: String?, lowLatency: Boolean): Pair<Master, String>? {
         if (login.isEmpty() || !login.all { it.isLetterOrDigit() || it == '_' }) return null
         if (current == "twitch") {
-            val m = bulgaria(login)
-            return if (m.isEmpty) null else Pair(m, "bg")
+            val id = LiveSources.order().firstOrNull { o -> LiveSourceList.relay(o)?.let { !relayDown(it) } == true } ?: return null
+            val relay = LiveSourceList.relay(id) ?: return null
+            val m = viaRelay(id, relay, login)
+            return if (m.isEmpty) null else Pair(m, id)
         }
         val token = accessToken(login, live = true) ?: return null
         val m = usher(login, token, lowLatency)
@@ -159,8 +162,10 @@ object LiveApi {
             // Ma source n (« custom », « custom2 »…), Mon proxy n (« proxy »…).
             val customSlot = StreamPrefs.customSlot(src)
             val proxySlot = MyProxy.slotOf(src)
+            // Un relais de la liste du Worker (LiveSourceList : « bg »…).
+            val relay = LiveSourceList.relay(src)
             when {
-                src == "bg" -> found = bulgaria(login)
+                relay != null -> found = viaRelay(src, relay, login)
                 src == "twitch" -> if (token != null) found = usher(login, token, lowLatency, geo = geo)
                 customSlot != null -> StreamPrefs.customSourceHost(customSlot)?.let { found = luminous(listOf(it), login, lowLatency) }
                 proxySlot != null -> MyProxy.of(proxySlot).let { p -> p.client()?.let { found = viaMyProxy(login, lowLatency, it, p) } }
@@ -233,63 +238,70 @@ object LiveApi {
         return Master()
     }
 
-    /** Source « Moldavie » (bg, test) : le relais du second VPS (Chisinau) prend le
-     *  jeton, la liste maîtresse et les playlists de la vidéo depuis la
-     *  Moldavie (ses liens passent par lui), les segments restant en direct.
-     *  Même réponse que /api/get-live du Worker ; 404 quand Twitch ne répond
-     *  pas de là-bas : Twitch officiel, qui suit, prend le relais. */
-    /** Second relais sans réponse : son nom est-il refusé par le réseau ?
-     *  Son DNS répond toujours son adresse ; un filtre DNS (NextDNS, AdGuard,
+    /** Relais sans réponse : son nom est-il refusé par le réseau ? Son DNS
+     *  répond toujours son adresse ; un filtre DNS (NextDNS, AdGuard,
      *  Pi-hole… : listes « DNS dynamique ») répond « introuvable » ou
      *  0.0.0.0. Vérifié seulement si Twitch, lui, se résout (sinon c'est
      *  l'appareil qui est hors ligne). Dit une fois par lancement, comme
-     *  l'iPhone. */
-    @Volatile private var bgBlockTold = false
-    private suspend fun noteBulgariaBlocked() {
-        if (bgBlockTold) return
-        val host = android.net.Uri.parse(Config.BULGARIA_RELAY).host ?: return
+     *  l'iPhone, avec l'adresse à autoriser. */
+    @Volatile private var relayBlockTold = false
+    private suspend fun noteRelayBlocked(id: String, relay: String) {
+        if (relayBlockTold) return
+        val host = android.net.Uri.parse(relay).host ?: return
         val blocked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             fun resolves(h: String) = try {
                 java.net.InetAddress.getAllByName(h).any { !it.isAnyLocalAddress && !it.isLoopbackAddress }
             } catch (e: Exception) { false }
             resolves("usher.ttvnw.net") && !resolves(host)
         }
-        if (!blocked || bgBlockTold) return
-        bgBlockTold = true
-        Logger.warn("LIVE", "Relais Moldavie refusé par le réseau (filtre DNS ?)", host)
+        if (!blocked || relayBlockTold) return
+        relayBlockTold = true
+        Logger.warn("LIVE", "Relais refusé par le réseau (filtre DNS ?)", host)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             com.mxfia19.twitchunblock.notify.InAppNotices.show(com.mxfia19.twitchunblock.notify.InAppNotice(
-                com.mxfia19.twitchunblock.notify.InAppNotice.Kind.INFO, AppState.t("bg_blocked_title"), AppState.t("bg_blocked_body")))
+                com.mxfia19.twitchunblock.notify.InAppNotice.Kind.INFO, LiveSourceList.name(id) ?: AppState.t("bg_blocked_title"),
+                AppState.t("bg_blocked_body").replace("bg.twitchunblock.tech", host)))
         }
     }
 
-    /** Second relais sans réponse (délai dépassé, connexion impossible) :
-     *  écarté 30 min, comme sur le site et l'iPhone, au lieu de l'attendre 8 s
-     *  à chaque direct (le VPS de Sofia a disparu le 15/12/2026). Un direct
-     *  trouvé le remet en jeu ; « pas de direct » (404) ne compte pas. */
-    @Volatile private var bgDownUntil = 0L
+    /** Relais sans réponse (délai dépassé, connexion impossible) : écarté
+     *  30 min, comme sur le site et l'iPhone, au lieu de l'attendre 8 s à
+     *  chaque direct (le VPS de Sofia a disparu le 15/12/2026). Un direct
+     *  trouvé le remet en jeu ; « pas de direct » (404) ne compte pas. Par
+     *  adresse : un relais remplacé à distance repart de zéro. */
+    private val relayDownUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private fun relayDown(relay: String) = System.currentTimeMillis() < (relayDownUntil[relay] ?: 0L)
+    private val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
-    private suspend fun bulgaria(login: String): Master {
-        if (System.currentTimeMillis() < bgDownUntil) {
-            Logger.info("LIVE", "Relais Moldavie écarté (sans réponse il y a peu)", "source suivante…")
+    /** Un de nos relais (source « bg », Moldavie, et ceux que le Worker ajoute
+     *  à la liste, LiveSourceList) : il prend le jeton, la liste maîtresse et
+     *  les playlists de la vidéo depuis son pays (ses liens passent par lui),
+     *  les segments restant en direct. Même réponse que /api/get-live du
+     *  Worker ; 404 quand Twitch ne répond pas de là-bas : la source suivante
+     *  prend la suite. */
+    private suspend fun viaRelay(id: String, relay: String, login: String): Master {
+        if (relayDown(relay)) {
+            Logger.info("LIVE", "Relais écarté (sans réponse il y a peu)", relay)
             return Master()
         }
-        Logger.info("LIVE", "Tentative relais Moldavie…", Config.BULGARIA_RELAY)
-        val r = Http.get("${Config.BULGARIA_RELAY}/api/get-live?name=$login", timeout = 8)
+        Logger.info("LIVE", "Tentative relais…", relay)
+        val r = Http.get("$relay/api/get-live?name=$login", timeout = 8)
         if (r == null) {
-            bgDownUntil = System.currentTimeMillis() + 30 * 60_000L
-            noteBulgariaBlocked()
+            relayDownUntil[relay] = System.currentTimeMillis() + 30 * 60_000L
+            // Liste des sources relue : il a pu être remplacé.
+            background.launch { LiveSourceList.refresh(force = true) }
+            noteRelayBlocked(id, relay)
         }
         if (r == null || r.code != 200) {
-            Logger.warn("LIVE", "Relais Moldavie sans direct (${r?.code ?: "réseau"})", "source suivante…")
+            Logger.warn("LIVE", "Relais sans direct (${r?.code ?: "réseau"})", "source suivante…")
             return Master()
         }
         val json = runCatching { JSONObject(r.body) }.getOrNull()
         val links = linksOf(json?.obj("links"))
         if (links.isEmpty()) return Master()
         val variants = workerVariants(json?.obj("variants"))
-        bgDownUntil = 0L
-        Logger.success("LIVE", "Relais Moldavie OK", "${links.size} qualités")
+        relayDownUntil.remove(relay)
+        Logger.success("LIVE", "Relais OK", "${links.size} qualités")
         return Master(links, variants, synthesizeMaster(links, variants))
     }
 

@@ -601,7 +601,7 @@ private fun TvAccount() {
                 com.mxfia19.twitchunblock.ui.Choice(AppState.t("live_source"),
                     com.mxfia19.twitchunblock.core.Config.LIVE_SOURCE_CHOICES.map {
                         it to if (it == "auto") AppState.t("source_auto") else com.mxfia19.twitchunblock.ui.sourceName(it)
-                    }, AppState.liveSource) { AppState.updateLiveSource(it) }
+                    }, com.mxfia19.twitchunblock.core.LiveSources.shownChoice()) { AppState.updateLiveSource(it) }
                 com.mxfia19.twitchunblock.ui.Toggle(AppState.t("low_latency"), null, AppState.lowLatency) { AppState.updateLowLatency(it) }
             }
         }

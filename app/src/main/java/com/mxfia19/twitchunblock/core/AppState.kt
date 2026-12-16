@@ -71,13 +71,15 @@ object AppState {
         lang = Lang.of(sp.getString("lang", null)) ?: Lang.fromLocale(Locale.getDefault()) ?: Lang.EN
         qualityPref = sp.getString("quality_pref", null)?.takeIf { it in Quality.PREFS } ?: "auto"
         cellularQuality = sp.getString("quality_cellular", null)?.takeIf { it in Quality.CELLULAR_PREFS } ?: "auto"
-        liveSource = sp.getString("live_source", null)?.takeIf { it in Config.LIVE_SOURCE_CHOICES } ?: "auto"
+        // Gardée même coupée par la liste du Worker : elle peut y revenir.
+        liveSource = sp.getString("live_source", null)?.takeIf { it.isNotBlank() } ?: "auto"
         lowLatency = sp.getBoolean("low_latency", true)
         showChat = sp.getBoolean("show_chat", true)
         backgroundPlay = sp.getBoolean("background_play", true)
         autoPip = sp.getBoolean("auto_pip", true)
         discoverAutoplay = sp.getBoolean("discover_autoplay", true)
         customWorker = sp.getString("custom_worker", null)?.takeIf { it.isNotBlank() }
+        LiveSourceList.init()
         // Jetons chiffrés (Keystore) ; ceux des versions d'avant le sont ici.
         Secrets.migrate(sp, "token", "refresh_token", "web_token")
         token = Secrets.read(sp, "token")

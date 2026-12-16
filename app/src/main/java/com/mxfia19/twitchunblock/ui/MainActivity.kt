@@ -100,6 +100,8 @@ class MainActivity : ComponentActivity() {
         // ntfy d'une version d'avant : désabonné, avis une fois (Ntfy.retire).
         Ntfy.retire()
         com.mxfia19.twitchunblock.download.Downloads.resumePending(this)
+        // Sources du direct : relais ajoutés ou coupés à distance.
+        lifecycleScope.launch { com.mxfia19.twitchunblock.core.LiveSourceList.refresh() }
         lifecycleScope.launch {
             Updates.check()
             News.refresh()
