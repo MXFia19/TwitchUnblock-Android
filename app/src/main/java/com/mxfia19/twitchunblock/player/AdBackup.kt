@@ -32,7 +32,8 @@ import kotlinx.coroutines.launch
 //  passe dessus comme pour l'image verticale (swapMaster : ni recherche des
 //  sources ni nouvel écran), puis revient, dans la qualité d'avant, quand le
 //  bord de la source d'avant est de nouveau sans pub. S'il a une pub lui
-//  aussi, rien ne change (bandeau, son coupé). Comme l'iPhone (MainTabView,
+//  aussi, rien ne change (bandeau, son coupé) et la recherche reprend toutes
+//  les 20 s tant que la pause dure. Comme l'iPhone (MainTabView,
 //  startAdBackup) et le site (adbackup.js). Réglage Features.adBackup.
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -50,9 +51,9 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
     /** L'autre source jouée (« twitch », « bg »), null pour le flux autoplay. */
     private var alt: String? = null
     private var busy = false
-    /** Plus de flux autoplay pour ce direct (pubs revenues après les retours). */
-    private var off = false
     private var lastTry = 0L
+    /** Dernière recherche pour une pub sur le flux de secours (onBackupAd). */
+    private var lastBackupTry = 0L
     private var lastReturn = 0L
     private var quickAds = 0
     private var returnJob: Job? = null
@@ -89,8 +90,8 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
         gen++
         forget()
         busy = false
-        off = false
         lastTry = 0L
+        lastBackupTry = 0L
         lastReturn = 0L
         quickAds = 0
     }
@@ -106,7 +107,9 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
     }
 
     private fun onAdBreak(left: Int) {
-        if (!Features.adBackup.value || busy || off || onBackup) return
+        if (!Features.adBackup.value || busy) return
+        // Pub sur l'autre source ou le flux autoplay eux-mêmes.
+        if (onBackup) return onBackupAd(left)
         if (!session.isLive || session.state !is PlaybackSession.State.Ready) return
         // Flux du compte (abonné, Turbo : pas de pub) et image verticale : sans.
         if (session.source == "account" || session.vertical.on) return
@@ -123,77 +126,113 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
         val main = session.currentMaster
         val src = session.source
         val quality = session.quality
-        val lowLatency = AppState.lowLatency
         scope.launch {
-            var set = Master()
-            var altSrc: String? = null
-            var wait: Int? = null
-            // 1. L'autre source, dans la qualité jouée.
-            val other = LiveApi.alternate(login, src, lowLatency)
-            if (g != gen) return@launch
-            if (other != null) {
-                val w = edgeLink(other.first, quality)?.let { u -> AdBreakWatcher.edgeAdWait(Http.get(u, timeout = 3)?.takeIf { it.ok }?.body, edgeWindow()) }
-                when {
-                    w == 0 -> {
-                        set = other.first
-                        altSrc = other.second
-                        wait = 0
-                    }
-                    w == null -> Logger.warn("PUB", "Autre source injoignable", other.second)
-                    else -> Logger.info("PUB", "Pub aussi sur l'autre source", other.second)
-                }
-            }
-            // 2. Sinon le flux autoplay, 360p au plus.
-            if (altSrc == null && g == gen) {
-                set = LiveApi.autoplay(login, lowLatency)
-                val url = if (set.isEmpty) null else edgeLink(set, null)
-                wait = url?.let { u -> AdBreakWatcher.edgeAdWait(Http.get(u, timeout = 3)?.takeIf { it.ok }?.body, edgeWindow()) }
-            }
+            val found = adFree(login, src, quality, alternate = true, autoplay = true)
             if (g != gen) return@launch
             busy = false
-            if (wait == null) {
-                Logger.warn("PUB", "Flux autoplay injoignable", "pub gardée")
-                return@launch
-            }
-            if (wait > 0) {
-                Logger.info("PUB", "Pub aussi sur le flux autoplay", "pub gardée")
-                return@launch
-            }
+            if (found == null) return@launch
             // Pause finie pendant la recherche, ou lecture changée entre-temps.
             val stillLeft = session.adBreaks.remaining
             if (stillLeft == null || session.currentMaster !== main || session.source == "account" || session.vertical.on ||
                 !session.player.playWhenReady || onBackup || !Features.adBackup.value) return@launch
             // Pub revenue moins de 30 s après un retour : la pause n'était pas
-            // finie, ou Twitch en remet. Deux fois de suite : plus de flux
-            // autoplay pour ce direct (chaque bascule recharge l'image).
+            // finie, ou Twitch en remet (fin d'heure, pubs enchaînées). Le
+            // séjour s'allonge (show) : chaque bascule recharge l'image.
             val t = SystemClock.elapsedRealtime()
-            if (lastReturn != 0L && t - lastReturn < QUICK_AD_MS) {
-                if (++quickAds >= 2) {
-                    off = true
-                    Logger.warn("PUB", "Pubs répétées après le retour", "plus de flux autoplay pour ce direct")
-                    return@launch
+            quickAds = if (lastReturn != 0L && t - lastReturn < QUICK_AD_MS) quickAds + 1 else 0
+            show(found, Before(main, src, quality), stillLeft)
+        }
+    }
+
+    /** Flux sans pub pour une pause : l'autre source dans la qualité jouée
+     *  (`alternate`), sinon le flux autoplay, 360p au plus (`autoplay`) ; avec
+     *  le nom de l'autre source (null : autoplay). Chacun seulement si le bord
+     *  de sa playlist est sans pub ; null si aucun ne l'est. */
+    private suspend fun adFree(login: String, src: String?, quality: String?, alternate: Boolean,
+                               autoplay: Boolean): Pair<Master, String?>? {
+        val g = gen
+        val lowLatency = AppState.lowLatency
+        if (alternate) {
+            val other = LiveApi.alternate(login, src, lowLatency)
+            if (g != gen) return null
+            if (other != null) {
+                val w = edgeWait(other.first, quality)
+                when {
+                    w == 0 -> return Pair(other.first, other.second)
+                    w == null -> Logger.warn("PUB", "Autre source injoignable", other.second)
+                    else -> Logger.info("PUB", "Pub aussi sur l'autre source", other.second)
                 }
-            } else {
-                quickAds = 0
             }
-            before = Before(main, src, quality)
-            alt = altSrc
-            if (altSrc != null) {
-                // L'autre source, dans la qualité jouée ; son nom dans le menu
-                // des sources et les pubs de /stats, le temps de la pause.
-                session.swapMaster(set, altSrc, prefer = quality)
-                backup = session.currentMaster
-                notice("ad_alt_on", AppState.t("ad_alt_on").replace("{s}", sourceLabel(altSrc)))
-                Logger.info("PUB", "Pause pub : autre source", "$altSrc · ${label()} · $stillLeft s")
-            } else {
-                // Son seul (arrière-plan) : gardé, le flux autoplay l'a aussi.
-                session.swapMaster(set, src, prefer = quality?.takeIf { Quality.isAudio(it) })
-                backup = session.currentMaster
-                val q = label()
-                notice("hq_ad_fallback", AppState.t("hq_ad_fallback").replace("{q}", q))
-                Logger.info("PUB", "Pause pub : flux autoplay de Twitch", "$q · $stillLeft s")
-            }
-            scheduleReturn((stillLeft + 2) * 1000L)
+        }
+        if (!autoplay || g != gen) return null
+        val set = LiveApi.autoplay(login, lowLatency)
+        val w = if (set.isEmpty) null else edgeWait(set, null)
+        when {
+            w == 0 -> return Pair(set, null)
+            w == null -> Logger.warn("PUB", "Flux autoplay injoignable", "pub gardée")
+            else -> Logger.info("PUB", "Pub aussi sur le flux autoplay", "pub gardée")
+        }
+        return null
+    }
+
+    /** Secondes de pub au bord de la playlist (0 : sans pub, null : injoignable). */
+    private suspend fun edgeWait(m: Master, quality: String?): Int? =
+        edgeLink(m, quality)?.let { u -> AdBreakWatcher.edgeAdWait(Http.get(u, timeout = 3)?.takeIf { it.ok }?.body, edgeWindow()) }
+
+    /** Passage au flux sans pub `found` (adFree) ; `from` : la source à retrouver. */
+    private fun show(found: Pair<Master, String?>, from: Before, left: Int) {
+        forget()
+        before = from
+        alt = found.second
+        val other = found.second
+        if (other != null) {
+            // L'autre source, dans la qualité jouée ; son nom dans le menu
+            // des sources et les pubs de /stats, le temps de la pause.
+            session.swapMaster(found.first, other, prefer = from.quality)
+            backup = session.currentMaster
+            notice("ad_alt_on", AppState.t("ad_alt_on").replace("{s}", sourceLabel(other)))
+            Logger.info("PUB", "Pause pub : autre source", "$other · ${label()} · $left s")
+        } else {
+            // Son seul (arrière-plan) : gardé, le flux autoplay l'a aussi.
+            session.swapMaster(found.first, from.source, prefer = from.quality?.takeIf { Quality.isAudio(it) })
+            backup = session.currentMaster
+            val q = label()
+            notice("hq_ad_fallback", AppState.t("hq_ad_fallback").replace("{q}", q))
+            Logger.info("PUB", "Pause pub : flux autoplay de Twitch", "$q · $left s")
+        }
+        // Pubs revenues juste après un retour : une minute de plus à chaque
+        // fois, cinq au plus. Avant, la deuxième arrêtait ce secours jusqu'à
+        // la fin du direct.
+        scheduleReturn(maxOf((left + 2) * 1000L, minOf(quickAds * STAY_MS, STAY_MAX_MS)))
+    }
+
+    /** Pub sur le flux de secours lui-même (aux heures chargées, Twitch en met
+     *  partout) : la source d'avant si elle n'en a plus, sinon l'autre flux de
+     *  secours. Rien sans pub : elle reste, et le retour suit son cours. Une
+     *  recherche toutes les 20 s au plus. */
+    private fun onBackupAd(left: Int) {
+        val from = before ?: return
+        val played = backup ?: return
+        if (!session.player.playWhenReady) return
+        val login = session.channelLogin?.lowercase() ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (lastBackupTry != 0L && now - lastBackupTry < RETRY_MS) return
+        busy = true
+        lastBackupTry = now
+        val g = gen
+        val onAlt = alt != null
+        val quality = session.quality
+        scope.launch {
+            // Pub qui finit : rien à faire.
+            val own = edgeWait(played, quality) ?: 0
+            val free = own > 0 && g == gen && edgeWait(from.master, from.quality) == 0
+            val next = if (own > 0 && !free && g == gen) adFree(login, from.source, from.quality, alternate = !onAlt, autoplay = onAlt) else null
+            if (g != gen) return@launch
+            busy = false
+            if (own == 0 || !onBackup || backup !== played || !session.player.playWhenReady) return@launch
+            Logger.info("PUB", "Pub sur le flux de secours aussi",
+                        if (free) "retour à la source d'avant" else if (next == null) "pub gardée" else "autre flux de secours")
+            if (free) back() else if (next != null) show(next, from, session.adBreaks.remaining ?: left)
         }
     }
 
@@ -295,6 +334,8 @@ class AdBackup(private val session: PlaybackSession, private val scope: Coroutin
     companion object {
         private const val RETRY_MS = 20_000L
         private const val QUICK_AD_MS = 30_000L
+        private const val STAY_MS = 60_000L
+        private const val STAY_MAX_MS = 300_000L
         private const val MAX_CHECKS = 20
         private const val UNREADABLE_MS = 5_000L
         private val shown = HashSet<String>()

@@ -121,6 +121,10 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
      *  (MiniPlayer.kt) ; null : pas de geste. */
     var onPullDown: (() -> Unit)? = null
     private var pulling = false
+    /** Glissé vers le haut en portrait : plein écran, comme le bouton
+     *  (fb_mxo9ypyd) ; null : pas de geste. */
+    var onPullUp: (() -> Unit)? = null
+    private var rising = false
 
     // ── Volume et luminosité (série 7) ──
     /** Glissé vertical en cours : vrai pour le volume (moitié droite), faux
@@ -220,6 +224,7 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
                 seekGesture = false
                 panning = false
                 pulling = false
+                rising = false
                 swipeVolume = null
                 downX = ev.x
                 downY = ev.y
@@ -260,6 +265,7 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
                 // Deux doigts : un zoom ; les commandes ne voient plus ce geste.
                 if (!swallow) cancelChildren(ev)
                 swallow = true
+                rising = false
                 swipeVolume = null
                 tapAt = 0L
                 streak = false
@@ -286,6 +292,13 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
                     cancelChildren(ev)
                     swallow = true
                     pulling = true
+                }
+                if (!swallow && onPullUp != null && zoom <= 1f && !downOnControl && ev.pointerCount == 1 &&
+                    resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT &&
+                    -dy > touchSlop * 2 && -dy > abs(ev.x - downX) * 1.5f) {
+                    cancelChildren(ev)
+                    swallow = true
+                    rising = true
                 }
                 if (!swallow && zoom > 1f && !downOnControl && ev.pointerCount == 1 &&
                     (abs(ev.x - downX) > touchSlop || abs(ev.y - downY) > touchSlop)) {
@@ -323,6 +336,13 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
                     if (ev.y - downY > maxOf(height * 0.22f, 56f * resources.displayMetrics.density)) onPullDown?.invoke()
                     return true
                 }
+                if (rising) {
+                    rising = false
+                    swallow = false
+                    tapAt = 0L
+                    if (downY - ev.y > maxOf(height * 0.22f, 48f * resources.displayMetrics.density)) onPullUp?.invoke()
+                    return true
+                }
                 if (seekGesture) {
                     tapAt = ev.eventTime
                     tapSide = if (downX < width / 2f) -1 else 1
@@ -348,6 +368,7 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
             MotionEvent.ACTION_CANCEL -> {
                 stopBoost()
                 pulling = false
+                rising = false
                 swipeVolume = null
                 val was = swallow
                 swallow = false

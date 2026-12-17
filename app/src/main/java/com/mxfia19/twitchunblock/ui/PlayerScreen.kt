@@ -139,6 +139,8 @@ fun VideoSurface(session: PlaybackSession, modifier: Modifier = Modifier, onFull
             // le bas pour réduire le lecteur (MiniPlayer.kt).
             view.showChapterMarks(if (controls) session.chapters else emptyList())
             view.onPullDown = if (controls) PlayerLeave.action else null
+            // Glissé vers le haut : plein écran (l'image verticale l'est déjà presque).
+            view.onPullUp = onFullscreen.takeIf { controls && !session.vertical.on }
         },
         // La session survit à l'écran : la vue retirée lâche le lecteur.
         onRelease = { view -> view.usePlayer(null) },
