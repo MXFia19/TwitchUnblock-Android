@@ -27,7 +27,9 @@ enum class AppIcon(val id: String, val preview: Int) {
     NIGHT("Night", R.mipmap.ic_launcher_night),
     LIGHT("Light", R.mipmap.ic_launcher_light),
     CONTRAST("Contrast", R.mipmap.ic_launcher_contrast),
-    NEON("Neon", R.mipmap.ic_launcher_neon);
+    NEON("Neon", R.mipmap.ic_launcher_neon),
+    /** L'icône de l'app Twitch elle-même. */
+    TWITCH("Twitch", R.mipmap.ic_launcher_twitch);
 
     val labelKey: String get() = "icon_${id.lowercase()}"
 

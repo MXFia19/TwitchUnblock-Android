@@ -139,6 +139,8 @@ fun VideoSurface(session: PlaybackSession, modifier: Modifier = Modifier, onFull
             // le bas pour réduire le lecteur (MiniPlayer.kt).
             view.showChapterMarks(if (controls) session.chapters else emptyList())
             view.onPullDown = if (controls) PlayerLeave.action else null
+            // Glissé vers le haut : plein écran (l'image verticale l'est déjà presque).
+            view.onPullUp = onFullscreen.takeIf { controls && !session.vertical.on }
         },
         // La session survit à l'écran : la vue retirée lâche le lecteur.
         onRelease = { view -> view.usePlayer(null) },
@@ -173,6 +175,8 @@ fun sourceName(id: String): String {
     // Ma source et Mon proxy suivants : numérotés (« Mon proxy 2 »).
     com.mxfia19.twitchunblock.core.StreamPrefs.customSlot(id)?.takeIf { it > 1 }?.let { return AppState.t("src_custom") + " $it" }
     com.mxfia19.twitchunblock.core.MyProxy.slotOf(id)?.takeIf { it > 1 }?.let { return AppState.t("src_proxy") + " $it" }
+    // Relais ajouté à distance : le nom de son pays.
+    com.mxfia19.twitchunblock.core.LiveSourceList.name(id)?.let { return it }
     val key = "src_$id"
     val name = AppState.t(key)
     return if (name == key) id else name

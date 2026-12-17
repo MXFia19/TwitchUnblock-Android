@@ -14,22 +14,19 @@ object Config {
      *  listes seulement (sans jeton), la page 1 reste sur le web. */
     const val GQL_NEXT_CLIENT_ID = "kd1unb4b3q4t58fwlpcbzcbnm76a8fp"
 
-    /** Source « Bulgarie » (bg, en test depuis le 18/11) : le relais
-     *  TwitchUnblock d'un VPS à Sofia (LIVE_SOURCE=twitch, README du site)
-     *  prend le jeton, la liste maîtresse et les playlists de la vidéo depuis
-     *  la Bulgarie (par son IPv6 : Twitch situe son IPv4 en Allemagne), les
-     *  segments restant en direct. Comme l'iPhone et le site. */
-    const val BULGARIA_RELAY = "https://2-58-32-226.sslip.io"
     /** Proxys retirés le 18/11 (Luminous, PerfProd, nadeko/TTV.LOL) : ils
      *  laissaient passer des centaines de pubs par jour. Un ordre rangé qui en
      *  contient encore reprend l'ordre automatique (Ma source gardée). */
     val RETIRED_LIVE_SOURCES = setOf("as", "pp", "al", "al2", "eu", "eu2")
-    /** Source ajoutée → celle qu'elle secourt : elle est essayée juste après
-     *  (comme l'app iPhone, le site et le Worker). Aucune aujourd'hui. */
-    val LIVE_SOURCE_BACKUP_OF = emptyMap<String, String>()
-    /** Sources du direct, dans l'ordre automatique ; le Worker toujours en dernier. */
-    val LIVE_SOURCES = listOf("bg", "twitch")
-    val LIVE_SOURCE_CHOICES = listOf("auto", "bg", "twitch")
+    /** Sources du direct, dans l'ordre automatique : la liste du Worker
+     *  (LiveSourceList) ; jamais reçue, Moldavie (test) puis Twitch officiel.
+     *  « Moldavie » (bg, en test depuis le 18/11 ; « Bulgarie » jusqu'au
+     *  15/12/2026, à Sofia) et les relais ajoutés depuis : un serveur
+     *  TwitchUnblock à nous (LIVE_SOURCE=twitch, README du site), qui prend le
+     *  jeton, la liste maîtresse et les playlists de la vidéo depuis son pays,
+     *  les segments restant en direct. Le Worker toujours en dernier. */
+    val LIVE_SOURCES: List<String> get() = LiveSourceList.ids
+    val LIVE_SOURCE_CHOICES: List<String> get() = listOf("auto") + LIVE_SOURCES
     /** Source « Mon proxy » (série 7, MyProxy.kt) : proposée seulement quand
      *  un proxy est réglé, comme Ma source (« custom »). */
     const val MY_PROXY_SOURCE = "proxy"

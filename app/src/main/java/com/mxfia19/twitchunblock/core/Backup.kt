@@ -201,7 +201,7 @@ object Backup {
             .put("android_cloudSync", Features.cloudSync.value)
             .put("android_liveSource", AppState.liveSource)
             // Ordre des sources, sous le nom de l'iPhone et du site (Ma source en tête, comme ici).
-            .put("liveSourceOrder", JSONArray(LiveSources.order()))
+            .put("liveSourceOrder", JSONArray(LiveSources.toBackup()))
             // Série 6 : son d'origine des passages coupés, chat du multi-live.
             .put("android_restoreMuted", com.mxfia19.twitchunblock.player.VodUnmute.enabled.value)
             .put("multiChat", com.mxfia19.twitchunblock.ui.MultiPrefs.chat.value)

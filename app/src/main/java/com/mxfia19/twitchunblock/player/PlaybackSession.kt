@@ -240,6 +240,11 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
             else -> null
         }
 
+    /** Sous quelle clé la position est gardée : la VOD, ou la VOD retirée
+     *  (elle repartait toujours du début). */
+    private val resumeId: String?
+        get() = (request as? PlayRequest.Recovered)?.let { AppState.recoveredKey(it.stream.streamId) } ?: vodId
+
     val isOffline: Boolean get() = request is PlayRequest.Download
 
     /** Liens des qualités (téléchargement d'une VOD). */
@@ -427,7 +432,9 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                     return
                 }
                 isClip = false
-                start(m, startMs = 0)
+                val key = AppState.recoveredKey(st.streamId)
+                start(m, AppState.vodPosition(key))
+                tickJob = scope.launch { trackProgress(key) }
             }
             is PlayRequest.Clip -> {
                 val c = BrowseApi.clip(req.slug)
@@ -772,7 +779,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     }
 
     private fun saveProgress() {
-        val id = vodId
+        val id = resumeId
         if (id != null && state is State.Ready && !(isOffline && Downloads.find(id)?.isPart == true)) {
             AppState.saveVodPosition(id, player.currentPosition, player.duration)
         }

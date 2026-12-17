@@ -48,6 +48,8 @@ class TvActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Sources du direct : relais ajoutés ou coupés à distance.
+        lifecycleScope.launch { com.mxfia19.twitchunblock.core.LiveSourceList.refresh() }
         lifecycleScope.launch {
             com.mxfia19.twitchunblock.core.Updates.check()
             com.mxfia19.twitchunblock.core.News.refresh()

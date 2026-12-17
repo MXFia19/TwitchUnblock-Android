@@ -26,25 +26,35 @@ object LiveSources {
     /** Ordre essayé par getLive : celui des réglages, puis le Worker. */
     fun steps(): List<String> = order() + "worker"
 
-    /** Ordre des réglages. Une première source choisie ailleurs depuis le
-     *  dernier rangement (TV, sauvegarde importée) passe en tête ;
-     *  « Automatique » remet l'ordre par défaut. */
-    fun order(): List<String> {
-        val chosen = AppState.liveSource
-        var list = parse(saved.value)
-        if (list.isNotEmpty()) {
-            val first = list.firstOrNull { it in Config.LIVE_SOURCES }
-            if (chosen == "auto") {
-                list = emptyList()
-            } else if (chosen in Config.LIVE_SOURCES && chosen != first) {
-                // Sources à soi (Ma source, Mon proxy) gardées devant.
-                val head = list.takeWhile { isPersonal(it) }
-                list = head + chosen + list.filter { it != chosen && it !in head }
-            }
-        } else if (chosen in Config.LIVE_SOURCES) {
-            list = listOf(chosen)
-        }
-        return complete(list)
+    /** Ordre des réglages, complété (la liste du Worker peut couper une source,
+     *  puis la remettre : ce qui est rangé ne change pas pour autant). */
+    fun order(): List<String> = complete(chosen())
+
+    /** Ordre rangé. Une première source choisie ailleurs depuis le dernier
+     *  rangement (TV, sauvegarde importée) passe en tête ; « Automatique »
+     *  remet l'ordre par défaut. */
+    private fun chosen(): List<String> {
+        val first = AppState.liveSource
+        val list = parse(saved.value)
+        if (list.isEmpty()) return if (first in Config.LIVE_SOURCES) listOf(first) else emptyList()
+        if (first == "auto") return emptyList()
+        if (first !in Config.LIVE_SOURCES || first == list.firstOrNull { !isPersonal(it) }) return list
+        // Sources à soi (Ma source, Mon proxy) gardées devant.
+        val head = list.takeWhile { isPersonal(it) }
+        return head + first + list.filter { it != first && it !in head }
+    }
+
+    /** Ordre pour la sauvegarde et la synchro : tel que rangé. */
+    fun toBackup(): List<String> = chosen()
+        .takeIf { l -> l.size > 1 && l.any { it in Config.LIVE_SOURCES } && l.none { it in Config.RETIRED_LIVE_SOURCES } }
+        ?: SourceRules.toSave(order(), Config.LIVE_SOURCES)
+
+    /** Choix affiché sur la TV : « Automatique » tant que c'est l'ordre
+     *  automatique rangé d'ailleurs, ou que la source choisie est coupée. */
+    fun shownChoice(): String {
+        val first = AppState.liveSource
+        val untouched = saved.value.isNotEmpty() && first == SourceRules.BUILT_IN.first().id && order() == defaultOrder()
+        return if (untouched || first !in Config.LIVE_SOURCES) "auto" else first
     }
 
     /** Ordre par défaut : l'automatique, Ma source puis Mon proxy en tête quand ils sont réglés. */
@@ -75,10 +85,10 @@ object LiveSources {
         Logger.info("SETTINGS", "Ordre des sources", "par défaut")
     }
 
-    /** Ordre reçu (sauvegarde, synchro) : complété, comme le reste. */
+    /** Ordre reçu (sauvegarde, synchro) : gardé tel quel, complété à la lecture. */
     fun setOrder(list: List<String>) {
         if (list.none { it in Config.LIVE_SOURCES || isPersonal(it) }) return
-        save(complete(list))
+        store(list.filter { SourceRules.isId(it) }.distinct().take(24))
     }
 
     /** Source à soi : Ma source n (« custom », « custom2 »…) ou Mon proxy n
@@ -112,41 +122,27 @@ object LiveSources {
         else saved.set(list.filter { it != id }.joinToString(","))
     }
 
-    private fun save(list: List<String>) {
+    private fun save(list: List<String>) = store(SourceRules.toSave(list, Config.LIVE_SOURCES))
+
+    private fun store(list: List<String>) {
         saved.set(list.joinToString(","))
         // Première vraie source : celle que lisent la TV et la sauvegarde.
-        val first = list.firstOrNull { it in Config.LIVE_SOURCES } ?: "auto"
+        val first = list.firstOrNull { !isPersonal(it) } ?: "auto"
         if (AppState.liveSource != first) AppState.updateLiveSource(first)
     }
 
     private fun parse(raw: String): List<String> = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
-    /** Sources inconnues retirées, doublons aussi ; Ma source réglée mais
-     *  jamais rangée : en tête, Mon proxy réglé mais jamais rangé : juste
-     *  après elle (sinon en tête) ; chaque source oubliée juste après celle
-     *  qu'elle secourt, sinon à la fin. Comme completeLiveSourceOrder (iOS).
-     *  Un ordre qui contient un proxy retiré reprend l'ordre automatique (Ma
-     *  source et Mon proxy gardés). */
+    /** Ordre complet (SourceRules.complete). Ma source réglée mais jamais
+     *  rangée : en tête, Mon proxy réglé mais jamais rangé : juste après elle
+     *  (sinon en tête). Un ordre qui contient un proxy retiré reprend l'ordre
+     *  automatique (Ma source et Mon proxy gardés). */
     private fun complete(saved: List<String>): List<String> {
         val customs = StreamPrefs.customIds
         val proxies = MyProxy.configuredIds
         val kept = if (saved.any { it in Config.RETIRED_LIVE_SOURCES }) saved.filter { isPersonal(it) } else saved
-        val order = mutableListOf<String>()
-        for (id in kept) {
-            val known = id in Config.LIVE_SOURCES || id in customs || id in proxies
-            if (known && id !in order) order += id
-        }
-        // Réglées mais jamais rangées : les Ma source en tête, les Mon proxy
-        // juste après elles (comme avant avec une seule de chaque).
-        order.addAll(0, customs.filter { it !in order })
-        val afterCustoms = order.takeWhile { StreamPrefs.customSlot(it) != null }.size
-        order.addAll(afterCustoms, proxies.filter { it !in order })
-        for (id in Config.LIVE_SOURCES) {
-            if (id in order) continue
-            val parent = Config.LIVE_SOURCE_BACKUP_OF[id]
-            val i = if (parent != null) order.indexOf(parent) else -1
-            if (i >= 0) order.add(i + 1, id) else order.add(id)
-        }
-        return order
+        val list = (customs.filter { it !in kept } + kept).toMutableList()
+        list.addAll(list.takeWhile { StreamPrefs.customSlot(it) != null }.size, proxies.filter { it !in kept })
+        return SourceRules.complete(list, Config.LIVE_SOURCES) { it in customs || it in proxies }
     }
 }

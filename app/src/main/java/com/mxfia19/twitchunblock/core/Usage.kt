@@ -88,7 +88,7 @@ object Usage {
             raw == null -> "other"
             // Les deux formes du compte (sans pub, qualités supérieures).
             raw.startsWith("account") -> "account"
-            else -> LiveSources.statsId(raw).takeIf { it in AD_SOURCES } ?: "other"
+            else -> LiveSources.statsId(raw).takeIf { it in AD_SOURCES || SourceRules.ADDED.matches(it) } ?: "other"
         }
         val type = if (roll == "pre" || roll == "mid") roll else "x"
         val all = pendingAdHours()
