@@ -205,13 +205,23 @@ object BrowseApi {
     suspend fun clip(slug: String): ClipPlayback? {
         val q = "query(\$s: ID!) { clip(slug: \$s) { title broadcaster { login displayName } video { id } " +
             "videoOffsetSeconds playbackAccessToken(params: { platform: \"web\", playerType: \"site\", " +
-            "playerBackend: \"mediaplayer\" }) { signature value } videoQualities { quality frameRate sourceURL } } }"
+            "playerBackend: \"mediaplayer\" }) { signature value } videoQualities { quality frameRate sourceURL } " +
+            "assets { type videoQualities { quality frameRate sourceURL } } } }"
         val c = Gql.request(q, Gql.vars("s" to slug))?.obj("clip") ?: return null
         val tok = c.obj("playbackAccessToken") ?: return null
         val sig = tok.str("signature") ?: return null
         val value = tok.str("value") ?: return null
+        // Depuis décembre 2026, `videoQualities` ne donne plus qu'une adresse
+        // commune à toutes les qualités, sans « .mp4 » (…/landscape). Les
+        // fichiers par qualité (…/h264/1080/index.mp4) sont dans `assets` :
+        // l'original (SOURCE) d'abord, sinon la version recadrée, sinon
+        // l'ancienne liste.
+        val assets = c.arr("assets")?.objects().orEmpty()
+        val qualities = (assets.filter { it.str("type") == "SOURCE" } + assets)
+            .map { it.arr("videoQualities")?.objects().orEmpty() }
+            .firstOrNull { it.isNotEmpty() } ?: c.arr("videoQualities")?.objects().orEmpty()
         val links = LinkedHashMap<String, String>()
-        for (qd in c.arr("videoQualities")?.objects().orEmpty()) {
+        for (qd in qualities) {
             val src = qd.str("sourceURL") ?: continue
             if (!src.startsWith("https://")) continue
             val fps = qd.dbl("frameRate") ?: 30.0
