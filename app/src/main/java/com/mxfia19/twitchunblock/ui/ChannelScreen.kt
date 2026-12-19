@@ -512,7 +512,8 @@ fun ChannelScreen(login: String, nav: Navigator) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(span = FullSpan) { ChannelHeader(login, info) { nav.play(PlayRequest.Live(login)) } }
+            // Aperçu du direct, sauf sous la mini-barre d'un lecteur.
+            item(span = FullSpan) { ChannelHeader(login, info, preview = nav.mini == null) { nav.play(PlayRequest.Live(login)) } }
             // Suivie sur l'appareil seulement, refus de Twitch, chaîne masquée des listes.
             item(span = FullSpan) {
                 ChannelStatusLines(localFollow = !usesTwitch && AppState.isFollowedLocally(login), followError = followError,
@@ -677,7 +678,7 @@ private fun RecoverRow(s: RecoverableStream, onClick: () -> Unit) {
 }
 
 @Composable
-fun ChannelHeader(login: String, info: LiveInfo?, onWatch: () -> Unit) {
+fun ChannelHeader(login: String, info: LiveInfo?, preview: Boolean = false, onWatch: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(info?.avatar, 64.dp)
@@ -695,6 +696,10 @@ fun ChannelHeader(login: String, info: LiveInfo?, onWatch: () -> Unit) {
             }
         }
         if (info != null && info.error == null) {
+            // Téléphone : le direct muet, comme sur Twitch (fb_mxui8m4x).
+            if (preview && AppState.channelLivePreview) {
+                Box(Modifier.padding(top = 10.dp)) { ChannelLivePreview(login, info.thumbnail, onWatch) }
+            }
             Column(
                 Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(10.dp)).background(TU.surface).padding(12.dp),
             ) {

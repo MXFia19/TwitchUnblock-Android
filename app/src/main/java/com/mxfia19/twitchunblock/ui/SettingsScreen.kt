@@ -153,6 +153,11 @@ fun SettingsScreen(nav: Navigator) {
                 Toggle(AppState.t("discover_autoplay"), AppState.t("discover_autoplay_sub"), AppState.discoverAutoplay) {
                     AppState.updateDiscoverAutoplay(it)
                 }
+                // Page d'une chaîne en direct : aperçu muet (fb_mxui8m4x).
+                Toggle(AppState.t("channel_live_preview"), AppState.t("channel_live_preview_sub"), AppState.channelLivePreview) {
+                    AppState.updateChannelLivePreview(it)
+                    Logger.info("SETTINGS", "Aperçu du direct sur la page d'une chaîne", if (it) "activé" else "désactivé")
+                }
                 Toggle(AppState.t("low_latency"), AppState.t("low_latency_sub"), AppState.lowLatency) { AppState.updateLowLatency(it) }
                 Toggle(AppState.t("background_play"), AppState.t("background_play_sub"), AppState.backgroundPlay) { AppState.updateBackgroundPlay(it) }
                 Toggle(AppState.t("auto_pip"), AppState.t("auto_pip_sub"), AppState.autoPip) { AppState.updateAutoPip(it) }

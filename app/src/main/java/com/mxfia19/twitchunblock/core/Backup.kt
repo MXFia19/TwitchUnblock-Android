@@ -134,6 +134,7 @@ object Backup {
             .put("android_backgroundPlay", AppState.backgroundPlay)
             .put("android_autoPip", AppState.autoPip)
             .put("android_discoverAutoplay", AppState.discoverAutoplay)
+            .put("android_channelLivePreview", AppState.channelLivePreview)
             .put("android_showChat", AppState.showChat)
             .put("android_downloadWifiOnly", Features.dlWifiOnly.value)
             // « Reprendre les VODs », sous le nom du site.
@@ -390,6 +391,7 @@ object Backup {
         bool("android_backgroundPlay") { AppState.updateBackgroundPlay(it) }
         bool("android_autoPip") { AppState.updateAutoPip(it) }
         bool("android_discoverAutoplay", "ios_discoverAutoplay") { AppState.updateDiscoverAutoplay(it) }
+        bool("android_channelLivePreview", "ios_channelLivePreview") { AppState.updateChannelLivePreview(it) }
         bool("android_showChat") { AppState.updateShowChat(it) }
         bool("android_downloadWifiOnly", "ios_downloadWifiOnly") {
             com.mxfia19.twitchunblock.download.Downloads.updateWifiOnly(it)

@@ -67,6 +67,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.AuthExpiredException
 import com.mxfia19.twitchunblock.core.BrowseApi
 import com.mxfia19.twitchunblock.core.BrowseRules
 import com.mxfia19.twitchunblock.core.FollowedCategories
@@ -104,7 +105,7 @@ class FeedClip(val slug: String, val title: String, val thumbnail: String, val v
  * après 10 min ou quand sa langue change. Fil principal.
  */
 object DiscoverFeed {
-    /** « live » ou « clips ». */
+    /** « live », « following » (chaînes suivies en direct, fb_mxui8m4x) ou « clips ». */
     var mode by mutableStateOf("live")
     val lives = mutableStateListOf<TwitchStream>()
     var livesLoading by mutableStateOf(false)
@@ -121,8 +122,17 @@ object DiscoverFeed {
     var clipsFailed by mutableStateOf(false)
         private set
     private var clipsFor: String? = null
+    /** Chaînes suivies en direct (compte Twitch et appareil). */
+    val followed = mutableStateListOf<TwitchStream>()
+    var followedLoading by mutableStateOf(false)
+        private set
+    var followedFailed by mutableStateOf(false)
+        private set
+    private var followedAt = 0L
+    private var followedFor: String? = null
     /** Page affichée dans chaque mode. */
     var livePage = 0
+    var followPage = 0
     var clipPage = 0
     /** Son des aperçus : coupé au départ ; rallumé, il le reste d'une page à
      *  l'autre jusqu'à la sortie de l'onglet. */
@@ -173,6 +183,47 @@ object DiscoverFeed {
             }
         } finally {
             loadingMore = false
+        }
+    }
+
+    /**
+     * Chaînes suivies en direct, sur le compte Twitch et sur l'appareil, les
+     * plus regardées d'abord (comme l'accueil). Relues après 2 min, quand le
+     * compte change, ou avec `force` ; la page affichée garde sa chaîne si
+     * elle est toujours en direct.
+     */
+    suspend fun loadFollowed(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        val who = AppState.user?.id
+        if (!force && followedFor == who && followed.isNotEmpty() && now - followedAt < 120_000) return
+        if (followedLoading) return
+        followedLoading = true
+        followedFailed = false
+        try {
+            // null : une partie (compte ou appareil) n'a pas été lue.
+            val account: List<TwitchStream>? = if (AppState.user == null) emptyList() else try {
+                if (AppState.token != null) BrowseApi.followedStreams() else null
+            } catch (e: AuthExpiredException) {
+                null
+            }
+            val list = account?.let { acc ->
+                val known = acc.map { it.login.lowercase() }.toHashSet()
+                val local = AppState.localFollows.filter { it !in known }
+                val extra = if (local.isEmpty()) emptyList() else BrowseApi.liveByLogins(local, partial = true)
+                extra?.let { (acc + it).distinctBy { s -> s.login.lowercase() }.sortedByDescending { s -> s.viewers } }
+            }
+            if (list != null) {
+                val current = followed.getOrNull(followPage)?.login
+                followed.clear()
+                followed.addAll(list)
+                followedAt = now
+                followedFor = who
+                followPage = current?.let { c -> followed.indexOfFirst { it.login == c }.takeIf { it >= 0 } } ?: 0
+            } else if (followed.isEmpty()) {
+                followedFailed = true
+            }
+        } finally {
+            followedLoading = false
         }
     }
 
@@ -320,9 +371,14 @@ fun DiscoverScreen(nav: Navigator) {
         if (feed.mode == "clips") feed.loadClips()
     }
     LaunchedEffect(feed.mode, feed.lives.size) { if (feed.mode == "clips") feed.loadClips() }
-    val live = feed.mode == "live"
-    // Masquées écartées dès qu'elles le sont (menu ⋯ d'une page, accueil…).
-    val lives = feed.lives.filter { BrowseRules.shows(it) }
+    LaunchedEffect(feed.mode, AppState.user?.id, AppState.localFollows.size) {
+        if (feed.mode == "following") feed.loadFollowed()
+    }
+    val following = feed.mode == "following"
+    val live = feed.mode != "clips"
+    // Masquées écartées dès qu'elles le sont (menu ⋯ d'une page, accueil…) ;
+    // les chaînes suivies restent toutes.
+    val lives = if (following) feed.followed.toList() else feed.lives.filter { BrowseRules.shows(it) }
     // Catégorie masquée : ses clips aussi (seuls les directs l'étaient).
     val clips = feed.clips.filter {
         BrowseRules.follows(it.login) || (!Hidden.hidesChannel(it.login) && !Hidden.hidesCategory(it.gameId))
@@ -331,23 +387,37 @@ fun DiscoverScreen(nav: Navigator) {
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TabChip(AppState.t("discover_live"), live) { feed.mode = "live" }
+            TabChip(AppState.t("discover_live"), feed.mode == "live") { feed.mode = "live" }
+            TabChip(AppState.t("discover_following"), following) { feed.mode = "following" }
             TabChip(AppState.t("discover_clips"), !live) { feed.mode = "clips" }
         }
-        val loading = if (live) feed.livesLoading else feed.clipsLoading || feed.livesLoading
-        val failed = if (live) feed.livesFailed else feed.clipsFailed
+        val loading = when {
+            following -> feed.followedLoading
+            live -> feed.livesLoading
+            else -> feed.clipsLoading || feed.livesLoading
+        }
+        val failed = when {
+            following -> feed.followedFailed
+            live -> feed.livesFailed
+            else -> feed.clipsFailed
+        }
         val retry: () -> Unit = {
             scope.launch {
-                feed.loadLives(force = true)
-                if (!live) feed.loadClips(force = true)
+                if (following) {
+                    feed.loadFollowed(force = true)
+                } else {
+                    feed.loadLives(force = true)
+                    if (!live) feed.loadClips(force = true)
+                }
             }
         }
         when {
             count == 0 && loading -> LoadingBox()
             count == 0 && failed -> MessageBox(AppState.t("err_network"), action = AppState.t("retry"), onAction = retry)
-            count == 0 -> MessageBox(AppState.t("discover_empty"), action = AppState.t("retry"), onAction = retry)
+            count == 0 -> MessageBox(AppState.t(if (following) "discover_following_empty" else "discover_empty"),
+                                     action = AppState.t("retry"), onAction = retry)
             else -> key(feed.mode) {
-                FeedPager(count, live, lives, clips, player, firstFrame, previewFailed, nav,
+                FeedPager(feed.mode, count, live, lives, clips, player, firstFrame, previewFailed, nav,
                           onStart = { firstFrame = false; previewFailed = false }, onFail = { previewFailed = true })
             }
         }
@@ -357,20 +427,27 @@ fun DiscoverScreen(nav: Navigator) {
 @OptIn(ExperimentalFoundationApi::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun FeedPager(count: Int, live: Boolean, lives: List<TwitchStream>, clips: List<FeedClip>, player: ExoPlayer,
+private fun FeedPager(mode: String, count: Int, live: Boolean, lives: List<TwitchStream>, clips: List<FeedClip>, player: ExoPlayer,
                       firstFrame: Boolean, previewFailed: Boolean, nav: Navigator,
                       onStart: () -> Unit, onFail: () -> Unit) {
     val feed = DiscoverFeed
-    val pager = rememberPagerState(initialPage = (if (live) feed.livePage else feed.clipPage).coerceIn(0, count - 1)) { count }
+    val start = when (mode) {
+        "following" -> feed.followPage
+        "clips" -> feed.clipPage
+        else -> feed.livePage
+    }
+    val pager = rememberPagerState(initialPage = start.coerceIn(0, count - 1)) { count }
     // Onglet touché à nouveau : retour à la première page.
     TabTop.Listen(Screen.Discover) { pager.animateScrollToPage(0) }
     val settled = pager.settledPage.coerceIn(0, count - 1)
     LaunchedEffect(settled, count) {
-        if (live) {
-            feed.livePage = settled
-            if (settled >= count - 4) feed.loadMoreLives()
-        } else {
-            feed.clipPage = settled
+        when (mode) {
+            "following" -> feed.followPage = settled
+            "clips" -> feed.clipPage = settled
+            else -> {
+                feed.livePage = settled
+                if (settled >= count - 4) feed.loadMoreLives()
+            }
         }
     }
     val currentKey = if (live) "live:" + lives[settled].login.lowercase() else "clip:" + clips[settled].slug
@@ -535,6 +612,92 @@ private fun FeedPage(thumb: String, current: Boolean, exo: ExoPlayer, firstFrame
                 Box(Modifier.weight(1f)) { info() }
                 Spacer(Modifier.width(12.dp))
                 side()
+            }
+        }
+    }
+}
+
+/**
+ * Page d'une chaîne en direct : son aperçu muet en 16:9, comme sur Twitch
+ * (fb_mxui8m4x) ; un toucher ouvre le direct. Mêmes sources et même qualité
+ * que Découvrir (DiscoverFeed.liveUrl : 360p, 160p en données mobiles), son
+ * propre lecteur, rendu en quittant la page ; en pause hors premier plan.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+fun ChannelLivePreview(login: String, thumbnail: String, onOpen: () -> Unit) {
+    val context = LocalContext.current
+    val player = remember { PlayerFactory.build(context, audioFocus = false) }
+    var firstFrame by remember { mutableStateOf(false) }
+    var sound by remember { mutableStateOf(false) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                firstFrame = true
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                Logger.warn("DISCOVER", "Aperçu interrompu", error.errorCodeName)
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> player.pause()
+                Lifecycle.Event.ON_START -> if (player.mediaItemCount > 0) player.play()
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    // Son rallumé : le focus audio passe à l'aperçu ; coupé, la musique d'une autre app continue.
+    LaunchedEffect(sound) {
+        player.volume = if (sound) 1f else 0f
+        PlayerFactory.setAudioFocus(player, sound)
+    }
+    LaunchedEffect(login) {
+        firstFrame = false
+        val url = DiscoverFeed.liveUrl(login.lowercase()) ?: return@LaunchedEffect
+        player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build())
+        player.prepare()
+        player.playWhenReady = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+    }
+    val thumb = thumbnail.replace("{width}", "640").replace("{height}", "360")
+    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color.Black)
+            .clickable(onClick = onOpen)) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    useController = false
+                    isFocusable = false
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                }
+            },
+            update = { v -> if (v.player !== player) v.player = player },
+            onRelease = { v -> v.player = null },
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Miniature tant que l'aperçu n'a pas d'image.
+        if (!firstFrame && thumb.isNotEmpty()) {
+            AsyncImage(model = thumb, contentDescription = AppState.t("discover_tap"), contentScale = ContentScale.Crop,
+                       modifier = Modifier.fillMaxSize())
+        }
+        LiveBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
+        if (firstFrame) {
+            IconButton(onClick = { sound = !sound },
+                       modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(36.dp)
+                           .clip(CircleShape).background(Color(0x80000000))) {
+                Icon(if (sound) BrowseIcons.volumeUp else BrowseIcons.volumeOff,
+                     contentDescription = AppState.t(if (sound) "discover_mute" else "discover_unmute"), tint = Color.White)
             }
         }
     }

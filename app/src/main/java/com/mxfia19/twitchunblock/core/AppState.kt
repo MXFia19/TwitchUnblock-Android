@@ -55,6 +55,10 @@ object AppState {
      *  (fb_mwx5te0m) : la miniature, et ▶ pour l'aperçu à la demande. */
     var discoverAutoplay by mutableStateOf(true)
         private set
+    /** Page d'une chaîne en direct : aperçu muet du direct, comme sur Twitch
+     *  (fb_mxui8m4x). Coupé : seulement le titre et Regarder. */
+    var channelLivePreview by mutableStateOf(true)
+        private set
 
     var token by mutableStateOf<String?>(null)
         private set
@@ -78,6 +82,7 @@ object AppState {
         backgroundPlay = sp.getBoolean("background_play", true)
         autoPip = sp.getBoolean("auto_pip", true)
         discoverAutoplay = sp.getBoolean("discover_autoplay", true)
+        channelLivePreview = sp.getBoolean("channel_live_preview", true)
         customWorker = sp.getString("custom_worker", null)?.takeIf { it.isNotBlank() }
         LiveSourceList.init()
         // Jetons chiffrés (Keystore) ; ceux des versions d'avant le sont ici.
@@ -104,6 +109,7 @@ object AppState {
     fun updateBackgroundPlay(on: Boolean) { backgroundPlay = on; sp.edit().putBoolean("background_play", on).apply() }
     fun updateAutoPip(on: Boolean) { autoPip = on; sp.edit().putBoolean("auto_pip", on).apply() }
     fun updateDiscoverAutoplay(on: Boolean) { discoverAutoplay = on; sp.edit().putBoolean("discover_autoplay", on).apply() }
+    fun updateChannelLivePreview(on: Boolean) { channelLivePreview = on; sp.edit().putBoolean("channel_live_preview", on).apply() }
     fun updateCustomWorker(url: String?) {
         customWorker = url
         sp.edit().putString("custom_worker", url).apply()
