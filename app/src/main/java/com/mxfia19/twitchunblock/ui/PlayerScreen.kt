@@ -367,8 +367,11 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
     // diffusion, ligne du titre et barre des points partent avec les commandes
     // du lecteur, le chat prend leur place (rememberInfoShown).
     val infoShown = rememberInfoShown(session)
+    // Chat coupé (Réglages → Chat) : la vidéo prend la place du chat, centrée.
+    val videoOnly = !AppState.showChat && !(rewardsOpen && liveLogin != null)
     Column(Modifier.fillMaxSize().background(TU.bg)) {
-        Box(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding().portraitVideoSize(session)) {
+        Box(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding()
+            .then(if (videoOnly) Modifier.weight(1f) else Modifier.portraitVideoSize(session))) {
             VideoSurface(session, Modifier.fillMaxSize(), onFullscreen = toggleFullscreen)
             PlayerOverlay(session, Modifier.align(Alignment.Center))
             StreamVideoOverlay(session)
@@ -392,6 +395,10 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
                           onOpenChannel = { nav.push(Screen.Channel(it)) }) { nav.push(Screen.Login) }
             }
             vodChat != null -> VodChatList(vodChat, Modifier.weight(1f).navigationBarsPadding())
+            videoOnly -> {
+                extras(infoShown)
+                Spacer(Modifier.navigationBarsPadding())
+            }
             else -> {
                 extras(infoShown)
                 Spacer(Modifier.weight(1f))

@@ -154,7 +154,6 @@ fun SettingsScreen(nav: Navigator) {
                     AppState.updateDiscoverAutoplay(it)
                 }
                 Toggle(AppState.t("low_latency"), AppState.t("low_latency_sub"), AppState.lowLatency) { AppState.updateLowLatency(it) }
-                Toggle(AppState.t("tv_chat_show"), null, AppState.showChat) { AppState.updateShowChat(it) }
                 Toggle(AppState.t("background_play"), AppState.t("background_play_sub"), AppState.backgroundPlay) { AppState.updateBackgroundPlay(it) }
                 Toggle(AppState.t("auto_pip"), AppState.t("auto_pip_sub"), AppState.autoPip) { AppState.updateAutoPip(it) }
                 Toggle(AppState.t("dl_wifi_only"), AppState.t("dl_wifi_only_sub"), Features.dlWifiOnly.value) {
@@ -165,6 +164,13 @@ fun SettingsScreen(nav: Navigator) {
                 StreamSettings()
             }
             Group(AppState.t("settings_chat")) {
+                // « Couper le chat » (carte du 17/12, comme l'iPhone et le site) :
+                // l'ancien « Afficher le chat » des réglages du lecteur, à l'envers.
+                // Coupé, ni chat ni bouton du chat ; en portrait, la vidéo prend la place.
+                Toggle(AppState.t("cfg_chat_off"), AppState.t("cfg_chat_off_sub"), !AppState.showChat) {
+                    AppState.updateShowChat(!it)
+                    Logger.info("CHAT", "Chat coupé", if (it) "activé" else "désactivé")
+                }
                 Toggle(AppState.t("cfg_timestamps"), AppState.t("cfg_timestamps_sub"), Features.chatTimestamps.value) { Features.chatTimestamps.set(it) }
                 Toggle(AppState.t("cfg_deleted"), AppState.t("cfg_deleted_sub"), Features.chatKeepDeleted.value) { Features.chatKeepDeleted.set(it) }
                 Toggle(AppState.t("cfg_recent"), AppState.t("cfg_recent_sub"), Features.chatLoadHistory.value) { Features.chatLoadHistory.set(it) }

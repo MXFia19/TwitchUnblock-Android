@@ -160,8 +160,10 @@ private class PlaylistRewritingDataSource(private val upstream: DataSource) : Da
             Logger.trace("PLAYER", if (segments == 0) "Liste maîtresse lue" else "Playlist lue",
                 "${dataSpec.uri.host ?: "?"} · $segments segments · ${original.size / 1024} Ko · ${android.os.SystemClock.elapsedRealtime() - began} ms")
         }
-        // Passages coupés (son d'origine tant que le CDN l'a) et partie d'une VOD : VodUnmute.kt.
-        val rewritten = VodUnmute.rewrite(text, dataSpec.uri)
+        // Pubs cousues dans une VOD (certains pays) retirées d'abord : VodAds.kt.
+        // Puis passages coupés (son d'origine tant que le CDN l'a) et partie
+        // d'une VOD : VodUnmute.kt, sur la playlist sans pub (minutes justes).
+        val rewritten = VodUnmute.rewrite(VodAds.clean(dataSpec.uri, text), dataSpec.uri)
         val bytes = if (rewritten !== text) rewritten.toByteArray(Charsets.UTF_8) else original
         buffer = bytes
         position = 0

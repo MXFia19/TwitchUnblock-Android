@@ -141,7 +141,7 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     réseau ; écran de fin de direct (raid à suivre, Voir les VODs) ; minuterie (autre durée, temps restant, +15 min,
     multi-live) ; chapitres sur la barre ; haut-parleur et Recharger.
   - *Média* : sources du direct dans l'ordre choisi (Réglages → Lecteur) et choisies depuis le menu de qualité ;
-    « Source » avec sa résolution ; son d'origine des passages coupés tant que Twitch l'a ; VOD sans son chez Twitch
+    « Source » avec sa résolution ; son d'origine des passages coupés tant que Twitch l'a ; pubs cousues dans une VOD (certains pays : « Amazon » ou DATERANGE twitch-stitched-ad) retirées de la playlist, téléchargements compris, même règle que l'iPhone et le site 🧪 ; VOD sans son chez Twitch
     (piste audio vide, souvent la piste VOD d'OBS sans source) dite par un avis en haut du lecteur (croix ; 12 s sur
     une TV) : 4 s après le départ, `VodSilence.kt` lit le début de trois segments « audio seul » (10, 50, 90 %) et
     mesure leurs trames audio (6 octets = silence, 300 à 700 = son), comme le site et l'iPhone ; clips : « Voir dans la
@@ -567,7 +567,6 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Qualité en données mobiles** (*Quality on mobile data*) — par défaut : Auto (selon le débit) · en données mobiles, directs et VODs démarrent dans cette qualité : Auto, Comme en Wi-Fi, 720p, 480p, 360p ou Audio seul. Auto suit le débit, l'image ne gèle plus quand le réseau faiblit.
 - **Lecture automatique dans Découvrir** (*Autoplay in Discover*) — activé par défaut · la page affichée de Découvrir joue un aperçu muet ; coupée, seulement l'image, avec ▶︎ pour lancer l'aperçu.
 - **Mode faible latence** (*Low latency mode*) — activé par défaut · reste au plus près du direct, comme sur Twitch ; peut charger un peu plus souvent sur une connexion lente. S'applique au prochain direct lancé. Aussi sur Android TV.
-- **Afficher le chat** (*Show chat*) — activé par défaut · le chat dans le lecteur et dans le multi-live ; coupé, la vidéo s'affiche sans chat. Aussi sur Android TV (« Chat par défaut »).
 - **Lecture en arrière-plan** (*Background playback*) — activé par défaut · le son continue quand tu quittes l'app ou éteins l'écran, avec les commandes dans la notification.
 - **Image dans l'image** (*Picture-in-picture*) — activé par défaut · en quittant l'app pendant une lecture, la vidéo continue dans une petite fenêtre. Android 8 ou plus.
 - **Télécharger en Wi-Fi seulement** (*Download on Wi-Fi only*) — coupé par défaut · rien ne se télécharge en données mobiles : un téléchargement attend le Wi-Fi, puis repart seul. Aussi dans l'onglet Téléchargements et la fenêtre de téléchargement.
@@ -588,6 +587,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Chat dans le multi-live** (*Chat in multi-live*) — activé par défaut · en paysage, le chat de la vidéo qui a le son (rejoué pour une VOD), à droite de la mosaïque. Aussi au bouton du chat sur la mosaïque.
 
 #### Paramètres → Chat
+- **Couper le chat** (*Turn off chat*) — désactivé par défaut · vidéo seule, comme sur l'iPhone et le site : ni chat ni bouton du chat, dans le lecteur et le multi-live ; en portrait, la vidéo prend la place du chat, centrée. L'ancien « Afficher le chat » de Paramètres → Lecteur, à l'envers (même réglage, gardé). Aussi sur Android TV (« Chat par défaut »). 🧪
 - **Horodatage** (*Timestamps*) — activé par défaut · l'heure devant chaque message. Synchronisé avec le compte Twitch.
 - **Afficher les messages supprimés** (*Show deleted messages*) — coupé par défaut · garde barrés les messages retirés par la modération au lieu de les faire disparaître. Synchronisé avec le compte Twitch.
 - **Charger les messages récents** (*Load recent messages*) — activé par défaut · affiche les dernières lignes d'avant ton arrivée, prises chez recent-messages.robotty.de (service tiers). Synchronisé avec le compte Twitch.

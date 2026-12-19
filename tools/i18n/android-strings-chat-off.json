@@ -1,0 +1,11 @@
+{
+  "cfg_chat_off_sub": {
+    "fr": "Vidéo seule : le chat ne s’affiche plus, ni son bouton. En portrait, la vidéo prend la place.",
+    "en": "Video only: the chat and its button are hidden. In portrait, the video takes the room.",
+    "es": "Solo vídeo: el chat y su botón se ocultan. En vertical, el vídeo ocupa el espacio.",
+    "ru": "Только видео: чат и его кнопка скрыты. В портретной ориентации видео занимает всё место.",
+    "it": "Solo video: la chat e il suo pulsante spariscono. In verticale, il video prende lo spazio.",
+    "ja": "動画のみ：チャットとそのボタンが非表示になります。縦向きでは動画が画面を使います。",
+    "zh-Hant": "只看影片：聊天室和它的按鈕都會隱藏。直向時，影片會占滿空間。"
+  }
+}

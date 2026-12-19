@@ -30,17 +30,21 @@ function entries(text) {
   return out
 }
 
-/** Blocs « .xx: [ … » d'un fichier, dans l'ordre où ils apparaissent. */
+/** Blocs « .xx: [ … » d'un fichier, dans l'ordre où ils apparaissent. Un
+ *  bloc s'arrête au début du suivant, même d'une langue qu'Android n'a pas :
+ *  sans ça, le bloc arabe ajouté après le chinois dans TVStrings.swift (19/12)
+ *  était lu comme du chinois et en remplaçait les textes. */
 function blocks(text, langs) {
+  const starts = [...text.matchAll(/\n\s*\.[A-Za-z]+:\s*\[/g)].map((m) => m.index)
   const marks = langs.map((l) => {
     const i = text.search(new RegExp(`\\n\\s*\\.${l}:\\s*\\[`))
     return { l, i }
   }).filter((m) => m.i >= 0).sort((a, b) => a.i - b.i)
   const out = {}
-  marks.forEach((m, k) => {
-    const end = k + 1 < marks.length ? marks[k + 1].i : text.length
+  for (const m of marks) {
+    const end = starts.find((i) => i > m.i) ?? text.length
     out[m.l] = entries(text.slice(m.i, end))
-  })
+  }
   return out
 }
 
