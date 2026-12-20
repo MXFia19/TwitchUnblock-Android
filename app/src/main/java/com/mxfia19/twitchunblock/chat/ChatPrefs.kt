@@ -99,26 +99,26 @@ object EmoteLists {
      *  parmi celles du sélecteur (7TV, BTTV, FFZ), elle y reste visible ainsi. */
     private const val URLS_KEY = "chat_favorite_emote_urls"
 
-    var hidden by mutableStateOf<List<String>>(emptyList())
+    // Listes lues à la création de l'état, pas écrites après : l'objet peut
+    // être créé dans un instantané en lecture seule (snapshotFlow de
+    // SettingsSync), où toute écriture plante.
+    var hidden by mutableStateOf(codes(read(HIDDEN_KEY)).takeLast(MAX_HIDDEN))
         private set
     /** Les mêmes, pour la recherche faite à chaque emote affichée. */
-    var hiddenSet by mutableStateOf<Set<String>>(emptySet())
+    var hiddenSet by mutableStateOf<Set<String>>(hidden.toHashSet())
         private set
-    var favorites by mutableStateOf<List<String>>(emptyList())
+    var favorites by mutableStateOf(codes(read(FAVORITES_KEY)).takeLast(MAX_FAVORITES))
         private set
-    private var urls: Map<String, String> = emptyMap()
+    private var urls: Map<String, String> = readUrls()
 
-    init {
-        hidden = codes(read(HIDDEN_KEY)).takeLast(MAX_HIDDEN)
-        hiddenSet = hidden.toHashSet()
-        favorites = codes(read(FAVORITES_KEY)).takeLast(MAX_FAVORITES)
+    private fun read(key: String): List<String> = parseJsonArray(AppState.prefs.getString(key, null))?.strings().orEmpty()
+
+    private fun readUrls(): Map<String, String> {
         val saved = parseJson(AppState.prefs.getString(URLS_KEY, null))
         val map = HashMap<String, String>()
         if (saved != null) for (k in saved.keys()) saved.str(k)?.let { map[k] = it }
-        urls = map
+        return map
     }
-
-    private fun read(key: String): List<String> = parseJsonArray(AppState.prefs.getString(key, null))?.strings().orEmpty()
 
     /** Codes valides (sauvegarde, synchro, site) : sans espace, 100 caractères
      *  au plus, sans doublon, les 200 derniers. Comme AppStore.emoteCodes (iOS). */

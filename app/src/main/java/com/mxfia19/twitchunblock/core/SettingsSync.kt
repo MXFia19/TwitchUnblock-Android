@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -214,8 +215,20 @@ object SettingsSync {
     private fun start() {
         if (started) return
         started = true
+        // Première lecture hors de snapshotFlow : les objets de réglages
+        // (lecteur, chat, emotes…) se créent ici, pas dans son instantané en
+        // lecture seule, où l'écriture de leur état plantait l'app à chaque
+        // lancement dès qu'un réglage n'était plus à sa valeur par défaut.
+        try {
+            fingerprint()
+        } catch (e: Exception) {
+            Logger.error("SYNC", "Réglages illisibles pour la synchro", "${e.javaClass.simpleName}: ${e.message}")
+        }
         scope.launch {
-            snapshotFlow { fingerprint() }.collect {
+            snapshotFlow { fingerprint() }.catch { e ->
+                // Surveillance arrêtée plutôt que l'app entière.
+                Logger.error("SYNC", "Surveillance des réglages arrêtée", "${e.javaClass.simpleName}: ${e.message}")
+            }.collect {
                 noteJob?.cancel()
                 noteJob = scope.launch {
                     delay(DELAY_MS)

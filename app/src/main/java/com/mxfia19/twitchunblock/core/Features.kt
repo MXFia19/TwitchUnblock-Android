@@ -4,12 +4,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Réglage oui/non gardé dans les préférences, lu par l'interface. */
-class BoolPref(private val key: String, private val default: Boolean) {
-    var value by mutableStateOf(default)
+/** Réglage oui/non gardé dans les préférences, lu par l'interface.
+ *  `loadNow` : valeur enregistrée prise dès la création (boolPref), sans
+ *  écrire l'état : un objet de réglages créé dans un instantané Compose en
+ *  lecture seule (snapshotFlow) plantait si un réglage n'était plus à sa
+ *  valeur par défaut. */
+class BoolPref(private val key: String, private val default: Boolean, loadNow: Boolean = false) {
+    var value by mutableStateOf(if (loadNow) read() else default)
         private set
 
-    fun load() { value = AppState.prefs.getBoolean(key, default) }
+    private fun read(): Boolean = AppState.prefs.getBoolean(key, default)
+
+    fun load() { value = read() }
 
     fun set(on: Boolean) {
         value = on
@@ -18,11 +24,13 @@ class BoolPref(private val key: String, private val default: Boolean) {
 }
 
 /** Nombre borné gardé dans les préférences. */
-class IntPref(private val key: String, private val default: Int, val range: IntRange) {
-    var value by mutableStateOf(default)
+class IntPref(private val key: String, private val default: Int, val range: IntRange, loadNow: Boolean = false) {
+    var value by mutableStateOf(if (loadNow) read() else default)
         private set
 
-    fun load() { value = AppState.prefs.getInt(key, default).coerceIn(range) }
+    private fun read(): Int = AppState.prefs.getInt(key, default).coerceIn(range)
+
+    fun load() { value = read() }
 
     fun set(v: Int) {
         value = v.coerceIn(range)
@@ -31,11 +39,13 @@ class IntPref(private val key: String, private val default: Int, val range: IntR
 }
 
 /** Liste de mots (en minuscules), saisie séparée par des virgules. */
-class WordsPref(private val key: String, private val max: Int) {
-    var value by mutableStateOf<List<String>>(emptyList())
+class WordsPref(private val key: String, private val max: Int, loadNow: Boolean = false) {
+    var value by mutableStateOf(if (loadNow) read() else emptyList<String>())
         private set
 
-    fun load() { value = parseJsonArray(AppState.prefs.getString(key, null))?.strings().orEmpty() }
+    private fun read(): List<String> = parseJsonArray(AppState.prefs.getString(key, null))?.strings().orEmpty()
+
+    fun load() { value = read() }
 
     fun set(list: List<String>) {
         value = list.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct().take(max)
