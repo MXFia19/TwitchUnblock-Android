@@ -387,7 +387,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Son** : bouton pour couper le son, **Compresseur audio** (menu ⋮ ou Paramètres → Lecteur), **Remplir l'écran (paysage)** (Paramètres → Lecteur) ; bouton **Recharger** ; l'écran reste allumé pendant la lecture.
 - **Audio spatial (écouteurs)** : Automatique ou Désactivé, Paramètres → Lecteur (Android 12L ou plus).
 - **Minuteur de veille** : menu ⋮ du lecteur ; 15, 30 ou 45 min, 1 h, 2 h ou une durée au choix (1 à 720 min), prolongeable de 15 min.
-- **Fin du direct** : « Le live est terminé », avec **Regarder …** si la chaîne a lancé un raid, et **Voir les VODs**.
+- **Fin du direct** : « Le live est terminé », avec **Regarder …** si la chaîne a lancé un raid, et **Voir les VODs**. Repérée aussi quand la playlist du direct est refusée plusieurs fois d'affilée (lecteur en pause, réduit ou app en arrière-plan compris, et aussi sur Android TV et le multi-live) : le lecteur s'arrête au lieu de la redemander sans fin ; si la chaîne est encore en ligne, le direct est rouvert une fois. 🧪
 
 #### Arrière-plan, image dans l'image, mini-lecteur
 - **Lecture en arrière-plan** (écran verrouillé, autre app) avec les commandes dans la notification ; **Son seul en arrière-plan** pour économiser les données. Paramètres → Lecteur.
@@ -448,7 +448,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Onglets** Accueil, Découvrir, Recherche, Suivies, Téléchargements : ordre, onglets masqués et onglet au lancement dans Paramètres → Général → Personnaliser l'app.
 - **Accueil** : annonces et sondages, carte de connexion, rappel de la session web (✕ : masqué une semaine), **Continuer à regarder** (les 10 dernières VODs commencées et pas finies), chaînes **suivies** en direct (épinglées d'abord), **catégories suivies**, **Top** des lives dans ta langue ou « Monde » ; tirer pour rafraîchir ; grille ou liste. Ordre des parties : Personnaliser l'app.
 - **Découvrir** : un direct ou un clip récent par écran, à faire défiler vers le haut, avec un aperçu muet ; un toucher ouvre le lecteur. Colonne de droite : chaîne, spectateurs, partager, masquer ; bouton Suivre. Lecture automatique : Paramètres → Lecteur. **Suivies** (entre Live et Clips) : le même fil avec seulement les chaînes suivies en direct (compte Twitch et appareil), les plus regardées d'abord ; relu après 2 min, ou avec Réessayer. 🧪
-- **Aperçu du direct sur la page d'une chaîne** : une chaîne en direct montre son direct muet en 16:9 au-dessus du titre, comme sur Twitch (360p, 160p en données mobiles, bouton du son) ; un toucher ouvre le direct. Rien sous la mini-barre d'un lecteur, en pause hors de l'app. Se coupe dans Paramètres → Lecteur. 🧪
+- **Aperçu du direct sur la page d'une chaîne** : une chaîne en direct montre son direct muet en 16:9 au-dessus du titre, comme sur Twitch (360p, 160p en données mobiles, bouton du son) ; un toucher ouvre le direct. Rien sous la mini-barre d'un lecteur ; arrêté hors de l'app (repart du direct au retour) 🧪, comme l'aperçu de Découvrir, et arrêté si le direct se termine. Se coupe dans Paramètres → Lecteur. 🧪
 - **Recherche** : onglets Chaînes, Catégories, Lives et VODs avec leur nombre ; 10 recherches récentes ; streamers récents ; catégories du top. Ce qui est masqué apparaît grisé, avec **Réafficher**.
 
 #### Chaînes, catégories et suivis

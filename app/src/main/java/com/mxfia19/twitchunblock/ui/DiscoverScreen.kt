@@ -86,6 +86,7 @@ import com.mxfia19.twitchunblock.core.obj
 import com.mxfia19.twitchunblock.core.objects
 import com.mxfia19.twitchunblock.core.str
 import com.mxfia19.twitchunblock.player.PlayRequest
+import com.mxfia19.twitchunblock.player.DeadPlaylistGuard
 import com.mxfia19.twitchunblock.player.PlayerFactory
 import com.mxfia19.twitchunblock.web.TwitchFollow
 import com.mxfia19.twitchunblock.web.WebSession
@@ -312,6 +313,18 @@ object DiscoverFeed {
     }
 }
 
+/** Retour au premier plan d'un aperçu : arrêté (direct en arrière-plan,
+ *  préparé jamais, playlist morte, erreur), il repart du direct ; un clip en
+ *  pause reprend où il était. */
+private fun resumePreview(player: ExoPlayer, onRestart: () -> Unit) {
+    if (player.playbackState == Player.STATE_IDLE) {
+        onRestart()
+        player.seekToDefaultPosition()
+        player.prepare()
+    }
+    player.play()
+}
+
 /**
  * Onglet Découvrir : un direct (ou un clip) par écran, à faire défiler vers
  * le haut, comme le fil de l'app Twitch. La page affichée joue un aperçu
@@ -339,21 +352,33 @@ fun DiscoverScreen(nav: Navigator) {
                 previewFailed = true
             }
         }
+        // Playlist du direct refusée en boucle (direct terminé) : aperçu arrêté.
+        val guard = DeadPlaylistGuard { code ->
+            Logger.info("DISCOVER", "Aperçu arrêté : playlist refusée", "HTTP $code")
+            player.stop()
+            previewFailed = true
+        }
         player.addListener(listener)
+        player.addAnalyticsListener(guard)
         onDispose {
             player.removeListener(listener)
+            player.removeAnalyticsListener(guard)
             player.release()
             // Son recoupé en quittant l'onglet.
             feed.sound = false
         }
     }
-    // App en arrière-plan : l'aperçu s'arrête.
+    // App en arrière-plan : l'aperçu s'arrête. Un direct est arrêté, pas mis
+    // en pause (en pause, Media3 relit sa playlist sans fin), et repart du
+    // direct au retour ; un clip est mis en pause.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> player.pause()
-                Lifecycle.Event.ON_START -> if (player.mediaItemCount > 0) player.play()
+                Lifecycle.Event.ON_STOP ->
+                    if (player.currentMediaItem?.localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8) player.stop()
+                    else player.pause()
+                Lifecycle.Event.ON_START -> if (player.mediaItemCount > 0) resumePreview(player) { firstFrame = false; previewFailed = false }
                 else -> {}
             }
         }
@@ -473,10 +498,14 @@ private fun FeedPager(mode: String, count: Int, live: Boolean, lives: List<Twitc
                                 .setMimeType(if (live) MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4).build())
         // Un clip tourne en boucle.
         player.repeatMode = if (live) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
-        player.prepare()
         // État lu maintenant, pas au lancement de l'effet : app quittée
-        // pendant la recherche de l'adresse, l'aperçu attend le retour (ON_START).
-        player.playWhenReady = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        // pendant la recherche de l'adresse, l'aperçu attend le retour
+        // (ON_START) sans être préparé (préparé en pause, un direct relit sa
+        // playlist sans fin).
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            player.prepare()
+            player.playWhenReady = true
+        }
     }
     VerticalPager(
         state = pager,
@@ -640,18 +669,28 @@ fun ChannelLivePreview(login: String, thumbnail: String, onOpen: () -> Unit) {
                 Logger.warn("DISCOVER", "Aperçu interrompu", error.errorCodeName)
             }
         }
+        // Playlist refusée en boucle (direct terminé) : aperçu arrêté, la miniature reste.
+        val guard = DeadPlaylistGuard { code ->
+            Logger.info("DISCOVER", "Aperçu de la chaîne arrêté : playlist refusée", "HTTP $code")
+            player.stop()
+            firstFrame = false
+        }
         player.addListener(listener)
+        player.addAnalyticsListener(guard)
         onDispose {
             player.removeListener(listener)
+            player.removeAnalyticsListener(guard)
             player.release()
         }
     }
+    // Hors premier plan : arrêté, pas en pause (en pause, Media3 relit la
+    // playlist du direct sans fin) ; au retour, il repart du direct.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> player.pause()
-                Lifecycle.Event.ON_START -> if (player.mediaItemCount > 0) player.play()
+                Lifecycle.Event.ON_STOP -> player.stop()
+                Lifecycle.Event.ON_START -> if (player.mediaItemCount > 0) resumePreview(player) { firstFrame = false }
                 else -> {}
             }
         }
@@ -667,8 +706,11 @@ fun ChannelLivePreview(login: String, thumbnail: String, onOpen: () -> Unit) {
         firstFrame = false
         val url = DiscoverFeed.liveUrl(login.lowercase()) ?: return@LaunchedEffect
         player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build())
-        player.prepare()
-        player.playWhenReady = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        // Hors premier plan : préparé au retour (ON_START), pas en pause.
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            player.prepare()
+            player.playWhenReady = true
+        }
     }
     val thumb = thumbnail.replace("{width}", "640").replace("{height}", "360")
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color.Black)

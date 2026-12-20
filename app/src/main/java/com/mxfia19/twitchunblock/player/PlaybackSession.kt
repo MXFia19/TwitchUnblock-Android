@@ -173,8 +173,15 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     /** Qualités que le CDN a refusées pour la lecture en cours
      *  (otherQualityAfterRefusal), oubliées à la prochaine ouverture. */
     private val refusedQualities = HashSet<String>()
+    /** Playlist d'un direct refusée en boucle (DeadPlaylistGuard) : vérification
+     *  en cours, et dernière nouvelle ouverture pour ça (chaîne, instant) : une
+     *  au plus toutes les 2 min par chaîne, pas de boucle d'ouvertures. */
+    private val deadPlaylist = DeadPlaylistGuard { code -> onDeadPlaylist(code) }
+    private var deadCheck: Job? = null
+    private var deadReopen: Pair<String, Long>? = null
 
     init {
+        player.addAnalyticsListener(deadPlaylist)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 onError(error)
@@ -262,6 +269,8 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         // résolvait, ou par le menu qualité.
         retryJob?.cancel()
         seekJob?.cancel()
+        deadCheck?.cancel()
+        deadPlaylist.reset()
         val sameLive = req is PlayRequest.Live && req.login.lowercase() == channelLogin?.lowercase()
         request = req
         openCount++
@@ -714,6 +723,49 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         if (refused != null && otherQualityAfterRefusal(refused.toString())) return
         if (!isClip) Usage.count(if (isLive) "live_play_fail" else "vod_play_fail")
         state = State.Error(if (isOffline) "err_vod_unavailable" else "err_playback")
+    }
+
+    /** Playlist du direct refusée plusieurs fois d'affilée (DeadPlaylistGuard),
+     *  même lecteur en pause ou réduit, app en arrière-plan : on demande à
+     *  Twitch si la chaîne est en ligne. Plus de diffusion : fin du direct,
+     *  lecteur arrêté (plus de relecture sans fin de la playlist morte).
+     *  Toujours en ligne : jeton ou adresse périmés, une nouvelle ouverture
+     *  si la lecture était demandée (au plus toutes les 2 min), sinon arrêt
+     *  sur une erreur. Twitch injoignable : on redemandera aux prochains refus. */
+    private fun onDeadPlaylist(code: Int) {
+        if (!isLive || deadCheck?.isActive == true) return
+        val login = channelLogin ?: (request as? PlayRequest.Live)?.login ?: return
+        val opened = openCount
+        deadCheck = scope.launch {
+            val stats = LiveApi.streamStats(login)
+            if (opened != openCount || !isLive) return@launch
+            if (stats == null) {
+                Logger.warn("PLAYER", "Playlist du direct refusée en boucle", "HTTP $code · Twitch injoignable")
+                return@launch
+            }
+            if (stats.second == null) {
+                Logger.info("PLAYER", "Direct terminé (playlist refusée)", "$login · HTTP $code")
+                player.stop()
+                if (main) {
+                    com.mxfia19.twitchunblock.ui.LiveEnd.mark(this@PlaybackSession)
+                    com.mxfia19.twitchunblock.drops.DropsHeartbeat.stop()
+                } else {
+                    state = State.Error("offline_msg")
+                }
+                return@launch
+            }
+            val now = android.os.SystemClock.elapsedRealtime()
+            val last = deadReopen?.takeIf { it.first.equals(login, ignoreCase = true) }?.second
+            if (player.playWhenReady && (last == null || now - last > 120_000)) {
+                deadReopen = Pair(login, now)
+                Logger.warn("PLAYER", "Playlist du direct refusée en boucle : nouvelle ouverture", "HTTP $code")
+                retry()
+            } else {
+                Logger.warn("PLAYER", "Playlist du direct refusée en boucle : lecture arrêtée", "HTTP $code")
+                player.stop()
+                state = State.Error("err_playback")
+            }
+        }
     }
 
     /** Réponse HTTP en erreur dans l'erreur du lecteur ou ses causes. */
