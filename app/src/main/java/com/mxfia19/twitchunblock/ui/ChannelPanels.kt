@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.ChannelAbout
 import com.mxfia19.twitchunblock.core.ChannelExtras
 import com.mxfia19.twitchunblock.core.ChannelSchedule
@@ -77,7 +78,10 @@ class ChannelExtrasModel(val login: String, private val scope: CoroutineScope) {
             val s = ChannelExtras.schedule(login, channelId)
             schedule = s
             // Sans réponse : redemandé à la prochaine ouverture (jamais relu sinon).
-            if (s == null) scheduleAsked = false
+            if (s == null) {
+                scheduleAsked = false
+                Logger.trace("CHANNEL", "Planning non chargé", login)
+            }
         }
     }
 
@@ -91,6 +95,7 @@ class ChannelExtrasModel(val login: String, private val scope: CoroutineScope) {
             val a = ChannelExtras.about(login)
             about = a
             aboutFailed = a == null
+            if (a == null) Logger.warn("CHANNEL", "À propos non chargé", login)
             aboutLoading = false
         }
     }

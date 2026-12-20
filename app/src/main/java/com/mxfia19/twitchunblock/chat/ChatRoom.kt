@@ -9,6 +9,7 @@ import com.mxfia19.twitchunblock.core.Config
 import com.mxfia19.twitchunblock.core.Http
 import com.mxfia19.twitchunblock.core.HttpResult
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.NetFail
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.Locale
@@ -53,9 +54,17 @@ data class RoomModes(
                 MeasureFormat.getInstance(Locale.forLanguageTag(AppState.lang.code), MeasureFormat.FormatWidth.SHORT)
                     .formatMeasures(*shown.map { Measure(it.first, it.second) }.toTypedArray())
             } catch (e: Exception) {
+                // Une fois par séance : appelée à chaque affichage des modes.
+                if (!formatWarned) {
+                    formatWarned = true
+                    Logger.warn("CHAT", "Durée non mise en forme", NetFail.describe(e))
+                }
                 shown.joinToString(" ") { "${it.first}" }
             }
         }
+
+        @Volatile
+        private var formatWarned = false
     }
 }
 
@@ -91,8 +100,12 @@ object ChatColor {
     /** null : couleur changée ; sinon la clé du texte de l'erreur. Jeton
      *  refusé : renouvelé une fois, comme Auth.helix. */
     suspend fun set(name: String): String? {
-        val uid = AppState.user?.id?.takeIf { it.isNotEmpty() } ?: return "color_needs_relogin"
-        val token = AppState.token ?: return "color_needs_relogin"
+        val uid = AppState.user?.id?.takeIf { it.isNotEmpty() }
+        val token = AppState.token
+        if (uid == null || token == null) {
+            Logger.warn("CHAT", "Couleur non changée", "compte sans identifiant ou sans jeton")
+            return "color_needs_relogin"
+        }
         var r = put(token, uid, name) ?: return "color_network"
         if (r.code == 401) {
             r = when (Auth.renew(token)) {

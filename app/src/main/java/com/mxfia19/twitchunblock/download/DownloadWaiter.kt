@@ -43,9 +43,11 @@ object DownloadWaiter {
         try {
             val wm = WorkManager.getInstance(context)
             if (!waiting) {
+                Logger.trace("DOWNLOAD", "Attente du réseau annulée")
                 wm.cancelUniqueWork(WORK)
                 return
             }
+            Logger.trace("DOWNLOAD", "Attente du réseau programmée", if (wifiOnly) "Wi-Fi exigé" else "tout réseau")
             val request = OneTimeWorkRequestBuilder<DownloadWaitWorker>()
                 .setConstraints(Constraints.Builder()
                     .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
@@ -66,7 +68,10 @@ object DownloadWaiter {
     @OptIn(UnstableApi::class)
     fun onNetworkBack(context: Context) {
         val pending = Downloads.items.any { it.state == Download.STATE_QUEUED || it.state == Download.STATE_RESTARTING }
-        if (!pending || appVisible()) return
+        if (!pending || appVisible()) {
+            Logger.trace("DOWNLOAD", "Réseau revenu : rien à faire en arrière-plan", if (!pending) "aucun téléchargement en attente" else "app visible")
+            return
+        }
         Downloads.allowResume()
         if (Build.VERSION.SDK_INT < 31) {
             try {
@@ -112,7 +117,10 @@ object DownloadWaiter {
 /** Lancé par WorkManager quand le réseau attendu revient (DownloadWaiter). */
 class DownloadWaitWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        val began = android.os.SystemClock.elapsedRealtime()
+        Logger.trace("DOWNLOAD", "Tâche de fond « attente du réseau » : début", "essai ${runAttemptCount + 1}")
         DownloadWaiter.onNetworkBack(applicationContext)
+        Logger.trace("DOWNLOAD", "Tâche de fond « attente du réseau » : fin", "succès · ${android.os.SystemClock.elapsedRealtime() - began} ms")
         return Result.success()
     }
 }

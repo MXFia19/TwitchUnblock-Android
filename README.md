@@ -380,7 +380,7 @@ puis ajoute ces secrets au dépôt (Settings → Secrets and variables → Actio
 <details>
 <summary><b>Fonctionnalités</b> · what the app does, area by area</summary>
 
-Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre interface : voir « Android TV » plus bas). Presque tout marche sans compte Twitch : le compte sert surtout à écrire dans le chat et à retrouver les chaînes suivies du compte ; la session web (Paramètres → Compte) sert aux points, aux drops, aux prédictions et au visionnage sans pub des chaînes où tu es abonné.
+Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre interface : voir « Android TV » plus bas). Presque tout marche sans compte Twitch : le compte sert surtout à écrire dans le chat et à retrouver les chaînes suivies du compte ; la session web (Paramètres → Compte) sert aux points, aux drops, aux prédictions et au visionnage sans pub des chaînes où tu es abonné. Sa page de connexion (et celle de twitch.tv/activate pour la TV) restait vide, noire en thème sombre : la page de Twitch y recevait une hauteur nulle ; elle s'affiche maintenant en entier 🧪.
 
 #### Lecture
 - **Un seul lecteur** : directs, VODs, clips, VODs téléchargées et VODs retirées s'ouvrent d'un toucher sur leur carte. En cas d'erreur, un message et **Réessayer** ; la lecture repart toute seule après un calage ou au retour du réseau.
@@ -503,6 +503,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Discord** et **Ko-fi** dans la barre du haut, avec une confirmation « Ouvrir … ? » ; **Me soutenir sur Ko-fi** dans Paramètres → À propos.
 - **Journal** de l'app (Paramètres → À propos → Journal, à exporter).
 - **Plantages gardés** 🧪 : si l'app plante (même un service en arrière-plan), la trace est gardée sur le téléphone et ajoutée au journal à l'ouverture suivante, avec ce qu'Android a noté (plantage, blocage, mémoire faible) ; elle part avec ton prochain signalement, comme les autres erreurs. Rien n'est envoyé sans signalement.
+- **Journal plus complet** 🧪 : écrans ouverts et fermés, actions du lecteur, du chat et du multi-live, réglages changés (valeurs sensibles masquées), requêtes réseau en échec (adresse sans paramètres ni IP), services de lecture et de téléchargement, notifications, TV, et ce que montre la page de connexion web (pages chargées, refus de Twitch, erreurs de la page). Les erreurs partent avec un signalement ; le reste sert au journal détaillé.
 - **Journal détaillé** : en tête de la page Journal ; note bien plus de choses, ses 400 dernières lignes partent avec ton signalement.
 
 #### Pour les experts

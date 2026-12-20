@@ -78,7 +78,7 @@ object SettingsTransfer {
             Logger.info("BACKUP", "Réglages envoyés à une autre app", peer.name)
             true
         } catch (e: Exception) {
-            Logger.warn("BACKUP", "L'autre app ne s'ouvre pas", peer.name)
+            Logger.warn("BACKUP", "L'autre app ne s'ouvre pas", "${peer.name} · ${NetFail.describe(e)}")
             false
         }
     }
@@ -95,7 +95,7 @@ object SettingsTransfer {
         scope.launch {
             val read = uri?.let { Backup.readFrom(app, it) }?.let { Backup.read(it) }
             if (read == null) {
-                Logger.warn("BACKUP", "Réglages reçus illisibles")
+                Logger.warn("BACKUP", "Réglages reçus illisibles", if (uri == null) "fichier absent ou d'une autre app" else null)
                 unreadable = true
             } else {
                 Logger.info("BACKUP", "Réglages reçus d'une autre app")

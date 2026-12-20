@@ -135,7 +135,12 @@ object VodUnmute {
         return "$host/$folder"
     }
 
-    private fun enabledNow(): Boolean = try { enabled.value } catch (e: Exception) { true }
+    private fun enabledNow(): Boolean = try {
+        enabled.value
+    } catch (e: Exception) {
+        Logger.trace("UNMUTE", "Réglage des passages coupés illisible : actif", "${e.javaClass.simpleName}: ${e.message}")
+        true
+    }
 
     /**
      * Playlist lue par le lecteur ou un téléchargement : telle quelle sans
@@ -305,6 +310,7 @@ object VodUnmute {
                 urls.map { u -> async { gate.withPermit { Http.head(u, Config.TWITCH_HEADERS, timeout = 6) == 200 } } }.awaitAll()
             }
         } catch (e: InterruptedException) {
+            Logger.trace("UNMUTE", "Vérification des passages coupés interrompue", "${urls.size} fichiers")
             Thread.currentThread().interrupt()
             urls.map { false }
         }

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.BrowsePrefs
 import com.mxfia19.twitchunblock.core.BrowseRules
 import com.mxfia19.twitchunblock.core.Category
@@ -254,12 +255,14 @@ fun BrowseStreamItem(stream: TwitchStream, list: Boolean, pinnable: Boolean = fa
             if (hideChannel) {
                 DropdownMenuItem(text = { Text(AppState.t("hide_channel")) }, onClick = {
                     menu = false
+                    Logger.info("MASQUÉS", "Chaîne masquée", stream.login)
                     Hidden.hideChannel(stream.login, stream.name)
                 })
             }
             if (hideGame) {
                 DropdownMenuItem(text = { Text(AppState.t("hide_category").replace("{c}", stream.game)) }, onClick = {
                     menu = false
+                    Logger.info("MASQUÉS", "Catégorie masquée", "${stream.game} (${stream.gameId})")
                     Hidden.hideCategory(stream.gameId, stream.game, "")
                 })
             }

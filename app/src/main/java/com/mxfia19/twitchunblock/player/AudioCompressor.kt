@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.PlayerPrefs
 import java.nio.ByteBuffer
 import kotlin.math.abs
@@ -67,6 +68,11 @@ private class CompressorProcessor : BaseAudioProcessor() {
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val e = inputAudioFormat.encoding
+        if (Logger.detailed) {
+            Logger.trace("PLAYER", "Compresseur audio : format du son",
+                         "${inputAudioFormat.sampleRate} Hz · ${inputAudioFormat.channelCount} canaux · encodage $e" +
+                             if (e != C.ENCODING_PCM_16BIT && e != C.ENCODING_PCM_FLOAT) " · non géré, son tel quel" else "")
+        }
         if (e != C.ENCODING_PCM_16BIT && e != C.ENCODING_PCM_FLOAT) return AudioProcessor.AudioFormat.NOT_SET
         return inputAudioFormat
     }

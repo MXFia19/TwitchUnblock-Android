@@ -5,10 +5,16 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.NetFail
 import com.mxfia19.twitchunblock.core.long
 import com.mxfia19.twitchunblock.core.parseJson
 import com.mxfia19.twitchunblock.core.str
@@ -42,6 +48,7 @@ object Integrity {
     }
 
     fun invalidate() {
+        if (cached != null) Logger.trace("INTEGRITY", "Jeton d'intégrité oublié")
         cached = null
     }
 
@@ -61,7 +68,10 @@ object Integrity {
         cached?.let { c ->
             if (c.forToken == webToken && c.expiry > System.currentTimeMillis() + 60_000) return@withLock c
         }
-        if (!force && failedFor == webToken && System.currentTimeMillis() - failedAt < 120_000) return@withLock null
+        if (!force && failedFor == webToken && System.currentTimeMillis() - failedAt < 120_000) {
+            Logger.trace("INTEGRITY", "Jeton d'intégrité en pause", "échec il y a moins de 2 min")
+            return@withLock null
+        }
         Logger.info("INTEGRITY", "Jeton d'intégrité…", "page twitch.tv cachée, quelques secondes")
         val fresh = withTimeoutOrNull(30_000) { mint(webToken) }
         if (fresh == null) Logger.warn("INTEGRITY", "Jeton d'intégrité indisponible")
@@ -96,6 +106,7 @@ object Integrity {
                         web.stopLoading()
                         web.destroy()
                     } catch (e: Exception) {
+                        Logger.warn("INTEGRITY", "Page cachée non détruite", NetFail.describe(e))
                     }
                 }
                 if (cont.isActive) cont.resume(result)
@@ -149,21 +160,62 @@ object Integrity {
 
             web.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
+                    Logger.debug("INTEGRITY", "Page cachée chargée", NetFail.safeUrl(url))
                     // Le script anti-robots de twitch.tv se met en place après
                     // le chargement : 3 s avant la requête.
                     main.postDelayed({ request() }, 3_000)
                 }
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) {
+                        Logger.warn("INTEGRITY", "Page cachée en échec",
+                            "${error.errorCode} ${error.description} · ${NetFail.safeUrl(request.url.toString())}")
+                    }
+                    super.onReceivedError(view, request, error)
+                }
+
+                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+                    if (request.isForMainFrame) {
+                        Logger.warn("INTEGRITY", "Page cachée refusée",
+                            "HTTP ${errorResponse.statusCode} · ${NetFail.safeUrl(request.url.toString())}")
+                    }
+                    super.onReceivedHttpError(view, request, errorResponse)
+                }
+            }
+            // Erreurs de la console de la page : les 10 premières au journal,
+            // la suite au journal détaillé (twitch.tv en écrit beaucoup).
+            var consoleErrors = 0
+            web.webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                    if (consoleMessage.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                        val text = NetFail.noIp(Logger.scrub(consoleMessage.message() ?: "")).take(300)
+                        val where = "${NetFail.safeUrl(consoleMessage.sourceId() ?: "")}:${consoleMessage.lineNumber()}"
+                        if (++consoleErrors <= 10) Logger.debug("INTEGRITY", "Erreur de la console", "$text · $where")
+                        else Logger.trace("INTEGRITY", "Erreur de la console", "$text · $where")
+                    }
+                    return super.onConsoleMessage(consoleMessage)
+                }
             }
             // Page jamais finie (réseau lent) : la requête part quand même.
-            main.postDelayed({ request() }, 15_000)
-            main.postDelayed({ finish(null) }, 28_000)
+            main.postDelayed({
+                if (!started && !finished) Logger.debug("INTEGRITY", "Page cachée lente : requête sans attendre sa fin")
+                request()
+            }, 15_000)
+            main.postDelayed({
+                if (!finished) Logger.warn("INTEGRITY", "Pas de réponse de la page cachée en 28 s")
+                finish(null)
+            }, 28_000)
             cont.invokeOnCancellation { main.post { finish(null) } }
             web.loadUrl("https://www.twitch.tv/")
         }
     }
 
     private fun parse(text: String, webToken: String): Token? {
-        val outer = parseJson(text) ?: return null
+        val outer = parseJson(text)
+        if (outer == null) {
+            Logger.warn("INTEGRITY", "Réponse de la page illisible", "${text.length} caractères")
+            return null
+        }
         outer.str("error")?.let {
             Logger.warn("INTEGRITY", "Requête refusée", it)
             return null

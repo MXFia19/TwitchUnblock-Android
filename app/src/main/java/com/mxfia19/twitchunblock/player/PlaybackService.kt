@@ -8,6 +8,7 @@ import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -30,16 +31,30 @@ object PlayerHolder {
 
     fun attach(context: Context, session: PlaybackSession) {
         current = session
+        Logger.trace("SERVICE", "Lecture principale attachée", if (PlaybackService.instance != null) "service déjà là" else "service à créer")
         PlaybackService.instance?.setPlayer(session.player)
         if (controller == null) {
             // Se connecter au service le crée : il porte la session média.
             val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-            controller = MediaController.Builder(context, token).buildAsync()
+            val future = MediaController.Builder(context, token).buildAsync()
+            controller = future
+            // Journal seulement : connexion au service (notification, écran
+            // verrouillé) réussie ou non ; annulée par detach, rien à noter.
+            future.addListener({
+                if (future.isCancelled) return@addListener
+                try {
+                    future.get()
+                    Logger.trace("SERVICE", "Contrôleur de la session média connecté")
+                } catch (e: Exception) {
+                    Logger.warn("SERVICE", "Contrôleur de la session média non connecté", "${e.javaClass.simpleName}: ${e.message}")
+                }
+            }, ContextCompat.getMainExecutor(context))
         }
     }
 
     fun detach(session: PlaybackSession) {
         if (current !== session) return
+        Logger.trace("SERVICE", "Lecture principale détachée")
         current = null
         controller?.let { MediaController.releaseFuture(it) }
         controller = null
@@ -56,7 +71,14 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        Logger.info("SERVICE", "Service de lecture créé", if (PlayerHolder.current != null) "lecture en cours" else "sans lecture")
         PlayerHolder.current?.let { setPlayer(it.player) }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Logger.info("SERVICE", "Service de lecture démarré",
+                    if (intent == null) "relancé par Android" else (intent.action?.substringAfterLast('.') ?: "sans action") + " · n° $startId")
+        return super.onStartCommand(intent, flags, startId)
     }
 
     fun setPlayer(player: Player) {
@@ -71,11 +93,13 @@ class PlaybackService : MediaSessionService() {
             Logger.info("PLAYER", "Session média créée")
         } else if (s.player !== player) {
             s.player = player
+            Logger.trace("SERVICE", "Session média : autre lecteur")
         }
     }
 
     /** Plus de lecture : la session et la notification disparaissent. */
     fun end() {
+        Logger.info("SERVICE", "Fin de la lecture : session média retirée", if (session != null) "service arrêté" else "pas de session")
         session?.release()
         session = null
         stopSelf()
@@ -86,10 +110,16 @@ class PlaybackService : MediaSessionService() {
     /** App balayée des récentes : on s'arrête si rien ne joue. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player
-        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) end()
+        val stop = p == null || !p.playWhenReady || p.mediaItemCount == 0
+        Logger.info("SERVICE", "App retirée des récentes",
+                    (if (p == null) "pas de lecteur" else "état ${playerStateName(p.playbackState)} · " +
+                        (if (p.playWhenReady) "lecture demandée" else "en pause") + " · ${p.mediaItemCount} élément(s)") +
+                        if (stop) " · service arrêté" else " · lecture gardée")
+        if (stop) end()
     }
 
     override fun onDestroy() {
+        Logger.info("SERVICE", "Service de lecture détruit")
         session?.release()
         session = null
         if (instance === this) instance = null

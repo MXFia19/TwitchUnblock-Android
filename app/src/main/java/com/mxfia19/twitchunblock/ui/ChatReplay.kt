@@ -26,6 +26,7 @@ import com.mxfia19.twitchunblock.chat.ChatPrefs
 import com.mxfia19.twitchunblock.chat.ChatToken
 import com.mxfia19.twitchunblock.chat.VodChat
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Features
 import com.mxfia19.twitchunblock.core.Gql
 import com.mxfia19.twitchunblock.core.dbl
@@ -49,7 +50,10 @@ fun rememberReplayChat(session: PlaybackSession, show: Boolean): VodChat? {
     val clipSlug = if (ready && vodId == null) (session.request as? PlayRequest.Clip)?.slug else null
     // Clip : sa VOD d'origine et son instant dans la VOD (requête publique).
     var origin by remember(clipSlug) { mutableStateOf<Pair<String, Double>?>(null) }
-    LaunchedEffect(clipSlug) { origin = clipSlug?.let { clipOrigin(it) } }
+    LaunchedEffect(clipSlug) {
+        origin = clipSlug?.let { clipOrigin(it) }
+        if (clipSlug != null && origin == null) Logger.trace("CHAT", "Chat du clip : VOD d'origine introuvable", clipSlug)
+    }
     val id = vodId ?: origin?.first
     val base by rememberUpdatedState(if (vodId != null) 0.0 else origin?.second ?: 0.0)
     val offline = session.isOffline

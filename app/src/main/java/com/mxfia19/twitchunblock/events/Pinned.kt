@@ -41,6 +41,8 @@ class PinnedWatcher(private val scope: CoroutineScope) {
     private var channelId = ""
     private var job: Job? = null
     private var expiry: Job? = null
+    /** Dernières erreurs notées par fetch(). */
+    private var lastError: String? = null
 
     fun start(channelId: String) {
         stop()
@@ -67,7 +69,17 @@ class PinnedWatcher(private val scope: CoroutineScope) {
             "id startsAt endsAt pinnedBy { login displayName } pinnedMessage { " +
             "content { text fragments { text content { __typename ... on Emote { id } } } } " +
             "sender { login displayName chatColor displayBadges(channelID: \$id) { setID version imageURL(size: DOUBLE) } } } } } } } }"
-        val edges = Gql.raw(q, Gql.vars("id" to cid))?.obj("data")?.obj("channel")?.obj("pinnedChatMessages")?.arr("edges") ?: return
+        val json = Gql.raw(q, Gql.vars("id" to cid))
+        val edges = json?.obj("data")?.obj("channel")?.obj("pinnedChatMessages")?.arr("edges")
+        if (edges == null) {
+            // Relu toutes les 20 s : une ligne par message d'erreur, pas une par relecture.
+            val errors = if (json?.has("errors") == true) Gql.errorSummary(json) else ""
+            if (errors.isNotEmpty() && errors != lastError) {
+                lastError = errors
+                Logger.warn("PINNED", "Message épinglé illisible", errors)
+            }
+            return
+        }
         if (cid != channelId) return
         val node = edges.objects().firstOrNull()?.obj("node")
         val pm = node?.obj("pinnedMessage")
@@ -113,10 +125,12 @@ class PinnedWatcher(private val scope: CoroutineScope) {
             time = startsAt ?: System.currentTimeMillis(),
         )
         showPinned(PinnedChat(id, message, text, pinnedBy, startsAt, endsAt))
-        Logger.success("PINNED", "Message épinglé", text)
+        // Le texte du message n'est pas noté (contenu du chat).
+        Logger.success("PINNED", "Message épinglé", "par $senderLogin · ${text.length} caractères")
     }
 
     private fun showPinned(p: PinnedChat?) {
+        if (p == null && pinned != null) Logger.debug("PINNED", "Message épinglé retiré")
         pinned = p
         expiry?.cancel()
         val ends = p?.endsAt ?: return

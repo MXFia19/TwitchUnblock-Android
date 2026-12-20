@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Scheduler
 import com.mxfia19.twitchunblock.R
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.ui.MainActivity
 
 /** Service des téléchargements : tourne au premier plan (notification de
@@ -26,6 +27,23 @@ class VodDownloadService : DownloadService(
     private val helper by lazy { DownloadNotificationHelper(this, CHANNEL_ID) }
 
     override fun getDownloadManager(): DownloadManager = Downloads.manager
+
+    override fun onCreate() {
+        super.onCreate()
+        Logger.info("SERVICE", "Service des téléchargements créé")
+    }
+
+    // Action reçue (ADD_DOWNLOAD, RESUME_DOWNLOADS…), ou relance par Android (intention nulle).
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Logger.info("SERVICE", "Service des téléchargements démarré",
+                    if (intent == null) "relancé par Android" else (intent.action?.substringAfterLast('.') ?: "sans action") + " · n° $startId")
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    override fun onDestroy() {
+        Logger.info("SERVICE", "Service des téléchargements arrêté")
+        super.onDestroy()
+    }
 
     // Pas de planificateur : les téléchargements interrompus reprennent à la
     // prochaine ouverture de l'app (Downloads.resumePending).

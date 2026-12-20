@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.BrowseApi
 import com.mxfia19.twitchunblock.core.BrowsePrefs
 import com.mxfia19.twitchunblock.core.BrowseRules
@@ -174,7 +175,16 @@ class SearchModel(private val scope: CoroutineScope) {
                     if (found == null) failed = failed + "vods"
                 }
             }
-            if (g == gen) searching = false
+            if (g == gen) {
+                searching = false
+                // Texte cherché jamais noté (sa longueur seulement).
+                if (failed.isNotEmpty()) {
+                    Logger.warn("SEARCH", "Recherche sans réponse", "${failed.joinToString(", ")} · ${q.length} caractères")
+                } else {
+                    Logger.trace("SEARCH", "Recherche finie", "chaînes ${foundChannels?.size} · lives ${streams?.size} · " +
+                        "catégories ${foundCategories?.size} · VODs ${vods?.size}")
+                }
+            }
         }
     }
 
@@ -194,6 +204,7 @@ class SearchModel(private val scope: CoroutineScope) {
                 topLocked = false
             } else {
                 topFailed = top.isEmpty()
+                Logger.warn("SEARCH", "Catégories du moment non chargées", if (topFailed) "liste vide" else "ancienne liste gardée")
             }
             topLoading = false
         }
@@ -373,7 +384,10 @@ fun SearchScreen(model: SearchModel, nav: Navigator) {
                             found.isEmpty() -> item(span = FullSpan) { EmptyOrFailed(model, "channels") }
                             else -> items(found, key = { "u-" + it.login }, span = { GridItemSpan(maxLineSpan) }) { s ->
                                 // Masquée des listes : la recherche la montre, avec de quoi la réafficher.
-                                SuggestionRow(s, onUnhide = if (Hidden.hidesChannel(s.login)) ({ Hidden.unhideChannel(s.login) }) else null) {
+                                SuggestionRow(s, onUnhide = if (Hidden.hidesChannel(s.login)) ({
+                                    Hidden.unhideChannel(s.login)
+                                    Logger.info("MASQUÉS", "Chaîne démasquée", s.login)
+                                }) else null) {
                                     keep()
                                     nav.push(Screen.Channel(s.login))
                                 }
@@ -422,7 +436,10 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.recentSearches(m
     val terms = SearchHistory.items.toList()
     if (terms.isEmpty()) return
     item(span = FullSpan) {
-        SectionRow(AppState.t("search_recent")) { SearchHistory.clear() }
+        SectionRow(AppState.t("search_recent")) {
+            Logger.info("SEARCH", "Recherches récentes effacées")
+            SearchHistory.clear()
+        }
     }
     items(terms, key = { "rs-$it" }, span = { GridItemSpan(maxLineSpan) }) { term ->
         Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
@@ -447,7 +464,10 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.recentChannels(n
     val recent = History.channels.take(12)
     if (!com.mxfia19.twitchunblock.core.Features.showRecent.value || recent.isEmpty()) return
     item(span = FullSpan) {
-        SectionRow(AppState.t("show_recent")) { History.clear("channel") }
+        SectionRow(AppState.t("show_recent")) {
+            Logger.info("SEARCH", "Chaînes récentes effacées")
+            History.clear("channel")
+        }
     }
     item(span = FullSpan) {
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -488,7 +508,10 @@ private fun SearchCategoryCard(c: Category, onClick: () -> Unit) {
     }
     Column {
         CategoryCard(c, Modifier.alpha(0.45f), onClick = onClick)
-        HiddenMark(Modifier.padding(top = 4.dp)) { Hidden.unhideCategory(c.id) }
+        HiddenMark(Modifier.padding(top = 4.dp)) {
+            Hidden.unhideCategory(c.id)
+            Logger.info("MASQUÉS", "Catégorie démasquée", "${c.name} (${c.id})")
+        }
     }
 }
 

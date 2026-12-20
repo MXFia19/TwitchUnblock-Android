@@ -389,7 +389,13 @@ fun normalizeWorker(raw: String): String? {
     if (!s.lowercase().startsWith("http://") && !s.lowercase().startsWith("https://")) s = "https://$s"
     s = s.trimEnd('/')
     if (s.lowercase().endsWith("/api")) s = s.dropLast(4)
-    val host = try { java.net.URI(s).host } catch (e: Exception) { null }
+    val host = try {
+        java.net.URI(s).host
+    } catch (e: Exception) {
+        // Message sans l'adresse tapée (il la reprend).
+        Logger.trace("SETTINGS", "Adresse du Worker illisible", e.javaClass.simpleName)
+        null
+    }
     return if (host.isNullOrEmpty()) null else s
 }
 

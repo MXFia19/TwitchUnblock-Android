@@ -2,6 +2,7 @@ package com.mxfia19.twitchunblock.points
 
 import androidx.compose.runtime.mutableStateListOf
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.int
 import com.mxfia19.twitchunblock.core.long
 import com.mxfia19.twitchunblock.core.objects
@@ -115,6 +116,7 @@ object PointsTracker {
     val totalPoints: Int get() = stats.sumOf { it.points }
 
     fun clear() {
+        Logger.info("POINTS", "Suivi des points effacé", "${stats.size} chaînes")
         stats.clear()
         AppState.prefs.edit().remove("points_tracker").apply()
     }

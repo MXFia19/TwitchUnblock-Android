@@ -37,7 +37,8 @@ object ChatIdentity {
         val r = WebGql.raw("query { currentUser { id $BADGE_FIELDS } }", token = token)
         val user = r.data?.obj("currentUser")
         if (user == null) {
-            Logger.warn("CHAT", "Badges du compte indisponibles", if (r.code == 0) "réseau" else "HTTP ${r.code}")
+            Logger.warn("CHAT", "Badges du compte indisponibles",
+                        (if (r.code == 0) "réseau" else "HTTP ${r.code}") + WebGql.errors(r.json).take(160).let { if (it.isEmpty()) "" else " · $it" })
             return null
         }
         return badges(user) to selected(user)
@@ -52,7 +53,8 @@ object ChatIdentity {
         val id = user?.str("id")
         if (user == null || id.isNullOrEmpty()) {
             Logger.warn("CHAT", "Badges de la chaîne indisponibles",
-                        "$login · " + if (r.code == 0) "réseau" else "HTTP ${r.code}")
+                        "$login · " + (if (r.code == 0) "réseau" else "HTTP ${r.code}") +
+                            WebGql.errors(r.json).take(160).let { if (it.isEmpty()) "" else " · $it" })
             return null
         }
         val me = user.obj("self")
@@ -75,7 +77,11 @@ object ChatIdentity {
     /** Mutation de l'app, valeurs écrites dans la requête ; réussie si son
      *  champ rend un `user`, sans erreur. */
     private suspend fun select(tag: String, field: String, input: String, what: String): Boolean {
-        val token = WebSession.token?.takeIf { !WebSession.expired } ?: return false
+        val token = WebSession.token?.takeIf { !WebSession.expired }
+        if (token == null) {
+            Logger.warn("CHAT", "Badge du chat non choisi : pas de session web", what)
+            return false
+        }
         val res = WebGql.mutation(WebGql.written("mutation { $field(input: { $input }) { user { id } } }"), token, tag)
         val errors = WebGql.errors(res)
         val ok = res?.obj("data")?.obj(field)?.obj("user") != null && errors.isEmpty()

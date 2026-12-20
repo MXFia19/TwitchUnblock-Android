@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.bool
 import com.mxfia19.twitchunblock.core.parseJson
 import com.mxfia19.twitchunblock.core.str
@@ -85,6 +86,7 @@ object TvChatPrefs {
 
     /** Sans chaîne connue (VOD pas encore lue) : le réglage par défaut. */
     fun setPlace(login: String?, p: TvChatPlace) {
+        Logger.trace("TV", "Place du chat", "${key(login) ?: "par défaut"} · ${p.raw}")
         val k = key(login) ?: return setDefaultPlace(p)
         if (p == place) places.remove(k) else {
             places[k] = p.raw
@@ -94,6 +96,7 @@ object TvChatPrefs {
     }
 
     fun setShown(login: String?, on: Boolean) {
+        Logger.trace("TV", if (on) "Chat affiché" else "Chat masqué", key(login) ?: "par défaut")
         val k = key(login) ?: return AppState.updateShowChat(on)
         if (on == AppState.showChat) shownBy.remove(k) else {
             shownBy[k] = on
@@ -112,6 +115,7 @@ object TvChatPrefs {
     fun makeDefault(login: String?) {
         val p = place(login)
         val on = shown(login)
+        Logger.trace("TV", "Réglages du chat gardés pour toutes les chaînes", "${p.raw} · " + if (on) "affiché" else "masqué")
         key(login)?.let {
             places.remove(it)
             shownBy.remove(it)

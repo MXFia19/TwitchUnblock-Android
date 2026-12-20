@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Category
 import com.mxfia19.twitchunblock.web.AnnualRecap
 import com.mxfia19.twitchunblock.web.AnnualRecapPage
@@ -78,6 +79,7 @@ fun RecapScreen(nav: Navigator) {
     fun load(year: Int?) {
         if (loading) return
         loading = true
+        Logger.trace("RECAP", "Rétrospective demandée", year?.toString() ?: "dernière année")
         scope.launch {
             try {
                 page = AnnualRecap.load(year)
@@ -86,11 +88,14 @@ fun RecapScreen(nav: Navigator) {
                 page?.year?.let { RecapAnnouncer.markSeen(it) }
             } catch (e: RecapException) {
                 errorKey = if (e.session) "recap_session" else "recap_error"
+                Logger.warn("RECAP", "Rétrospective non chargée", "${year ?: "dernière année"} · " +
+                    (if (e.session) "session web" else "erreur") + " · ${e.message}")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Réponse inattendue : un message plutôt qu'un plantage.
                 errorKey = "recap_error"
+                Logger.warn("RECAP", "Rétrospective illisible", "${year ?: "dernière année"} · ${e.javaClass.simpleName}: ${e.message}")
             } finally {
                 loading = false
             }

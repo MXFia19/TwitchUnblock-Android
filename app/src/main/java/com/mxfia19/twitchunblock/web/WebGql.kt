@@ -1,5 +1,6 @@
 package com.mxfia19.twitchunblock.web
 
+import com.mxfia19.twitchunblock.core.Gql
 import com.mxfia19.twitchunblock.core.Http
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.arr
@@ -22,6 +23,15 @@ object WebGql {
     /** Mutations lancées par un geste de l'utilisateur (le reste : coffres,
      *  drops, raids suivis tout seuls). */
     private val EXPLICIT_TAGS = setOf("predict", "vote", "redeem", "CreateClip")
+    private val OPERATION = Regex("\"operationName\"\\s*:\\s*\"([A-Za-z0-9_]{1,60})\"")
+
+    /** Nom de la requête d'un corps, pour le journal : son operationName,
+     *  sinon le début d'une requête écrite (Gql.label). */
+    private fun operation(body: String): String {
+        OPERATION.find(body)?.groupValues?.get(1)?.let { return it }
+        val query = try { JSONObject(body).optString("query") } catch (e: Exception) { "" }
+        return if (query.isEmpty()) "?" else Gql.label(query)
+    }
 
     /** Réponse : code HTTP (0 sans réponse) et premier objet du corps. */
     class Result(val code: Int, val json: JSONObject?) {
@@ -52,7 +62,14 @@ object WebGql {
             val t = r.body.trim()
             if (t.startsWith("[")) JSONArray(t).optJSONObject(0) else JSONObject(t)
         } catch (e: Exception) {
+            Logger.warn("GQL", "Réponse illisible (session web)", "${operation(body)} · ${e.javaClass.simpleName} · ${r.body.length} caractères")
             null
+        }
+        // Erreurs dans un 200 : au journal détaillé seulement, les appelants
+        // qui en dépendent les notent déjà (mutation, drops, rétrospective qui
+        // se répare par ses erreurs).
+        if (Logger.detailed && json != null && json.has("errors")) {
+            Logger.trace("GQL", "Erreurs dans la réponse (session web)", "${operation(body)} · ${errors(json).take(200)}")
         }
         return Result(r.code, json)
     }
@@ -69,7 +86,11 @@ object WebGql {
      *  jeton ou pas de réponse. */
     suspend fun mutation(body: String, token: String, tag: String, retried: Boolean = false): JSONObject? {
         // Gestes de l'utilisateur : jeton toujours essayé (Integrity.get).
-        val signed = Integrity.get(token, force = tag in EXPLICIT_TAGS) ?: return null
+        val signed = Integrity.get(token, force = tag in EXPLICIT_TAGS)
+        if (signed == null) {
+            Logger.trace("GQL", "$tag : pas envoyée, sans jeton d'intégrité")
+            return null
+        }
         val r = post(body, token, signed)
         val json = r.json
         if (json == null) {
@@ -81,7 +102,10 @@ object WebGql {
             Logger.warn("GQL", "Erreurs dans $tag", msgs)
             if (msgs.lowercase().contains("integrity")) {
                 Integrity.invalidate()
-                if (!retried) return mutation(body, token, tag, retried = true)
+                if (!retried) {
+                    Logger.info("INTEGRITY", "Jeton d'intégrité refusé : nouvel essai", tag)
+                    return mutation(body, token, tag, retried = true)
+                }
             }
         }
         return json

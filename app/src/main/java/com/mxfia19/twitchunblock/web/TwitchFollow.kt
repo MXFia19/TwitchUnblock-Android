@@ -17,9 +17,14 @@ object TwitchFollow {
     /** (suivie ?, identifiant de la chaîne) ; null sans réponse. */
     suspend fun status(login: String): Pair<Boolean, String>? {
         val token = WebSession.token ?: return null
-        val user = WebGql.query("FollowButton_User", JSONObject().put("login", login.lowercase()), STATUS, token).data?.obj("user")
-            ?: return null
-        val id = user.str("id") ?: return null
+        val r = WebGql.query("FollowButton_User", JSONObject().put("login", login.lowercase()), STATUS, token)
+        val user = r.data?.obj("user")
+        val id = user?.str("id")
+        if (user == null || id == null) {
+            Logger.warn("FOLLOW", "Statut du suivi sur Twitch indisponible",
+                        "$login · " + WebGql.errors(r.json).take(160).ifEmpty { if (r.code == 0) "réseau" else "HTTP ${r.code}" })
+            return null
+        }
         val self = user.obj("self")
         val following = self != null && self.has("follower") && !self.isNull("follower")
         return Pair(following, id)
@@ -27,7 +32,11 @@ object TwitchFollow {
 
     /** Suit ou ne suit plus ; null si Twitch l'a fait, sinon le code du refus (vide s'il n'en donne pas). */
     suspend fun set(channelId: String, follow: Boolean): String? {
-        val token = WebSession.token ?: return ""
+        val token = WebSession.token
+        if (token == null) {
+            Logger.warn("FOLLOW", "Suivi sur Twitch impossible : pas de session web", channelId)
+            return ""
+        }
         val input = JSONObject().put("targetID", channelId)
         if (follow) input.put("disableNotifications", false)
         val op = if (follow) "FollowButton_FollowUser" else "FollowButton_UnfollowUser"
@@ -41,7 +50,7 @@ object TwitchFollow {
             return null
         }
         val code = error?.str("code") ?: ""
-        Logger.warn("FOLLOW", "Suivi refusé", code.ifEmpty { null })
+        Logger.warn("FOLLOW", "Suivi refusé", if (code.isEmpty()) channelId else "$channelId · $code")
         return code
     }
 
@@ -62,8 +71,15 @@ object TwitchFollow {
      * l'appareil.
      */
     suspend fun setGame(gameId: String, follow: Boolean): Boolean {
-        val token = WebSession.token ?: return false
-        if (gameId.isEmpty() || gameId.length > 20 || !gameId.all { it.isDigit() }) return false
+        val token = WebSession.token
+        if (token == null) {
+            Logger.warn("FOLLOW", "Catégorie : suivi sur Twitch impossible, pas de session web", gameId)
+            return false
+        }
+        if (gameId.isEmpty() || gameId.length > 20 || !gameId.all { it.isDigit() }) {
+            Logger.warn("FOLLOW", "Catégorie : identifiant refusé", gameId.take(30))
+            return false
+        }
         val field = if (follow) "followGame" else "unfollowGame"
         val operation = if (follow) "FollowGameButton_FollowGame" else "FollowGameButton_UnfollowGame"
         val body = WebGql.persisted(operation, JSONObject().put("input", JSONObject().put("gameID", gameId)),

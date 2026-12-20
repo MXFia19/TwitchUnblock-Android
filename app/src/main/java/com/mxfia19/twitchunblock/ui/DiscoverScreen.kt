@@ -164,6 +164,7 @@ object DiscoverFeed {
                 livePage = 0
             } else if (lives.isEmpty()) {
                 livesFailed = true
+                Logger.warn("DISCOVER", "Top non chargé", (if (page == null) "sans réponse" else "refusé par Twitch") + " · langue $lang")
             }
         } finally {
             livesLoading = false
@@ -205,6 +206,7 @@ object DiscoverFeed {
             val account: List<TwitchStream>? = if (AppState.user == null) emptyList() else try {
                 if (AppState.token != null) BrowseApi.followedStreams() else null
             } catch (e: AuthExpiredException) {
+                Logger.warn("DISCOVER", "Session Twitch refusée", "${e.javaClass.simpleName}: ${e.message}")
                 null
             }
             val list = account?.let { acc ->
@@ -222,6 +224,7 @@ object DiscoverFeed {
                 followPage = current?.let { c -> followed.indexOfFirst { it.login == c }.takeIf { it >= 0 } } ?: 0
             } else if (followed.isEmpty()) {
                 followedFailed = true
+                Logger.warn("DISCOVER", "Directs suivis non chargés", if (account == null) "suivis du compte" else "chaînes de l'appareil")
             }
         } finally {
             followedLoading = false
@@ -249,6 +252,7 @@ object DiscoverFeed {
                 clipPage = 0
             } else {
                 clipsFailed = clips.isEmpty()
+                Logger.warn("DISCOVER", "Clips non chargés", "${logins.size} chaînes")
             }
         } finally {
             clipsLoading = false
@@ -412,9 +416,9 @@ fun DiscoverScreen(nav: Navigator) {
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TabChip(AppState.t("discover_live"), feed.mode == "live") { feed.mode = "live" }
-            TabChip(AppState.t("discover_following"), following) { feed.mode = "following" }
-            TabChip(AppState.t("discover_clips"), !live) { feed.mode = "clips" }
+            TabChip(AppState.t("discover_live"), feed.mode == "live") { feed.mode = "live"; Logger.trace("DISCOVER", "Mode", "live") }
+            TabChip(AppState.t("discover_following"), following) { feed.mode = "following"; Logger.trace("DISCOVER", "Mode", "following") }
+            TabChip(AppState.t("discover_clips"), !live) { feed.mode = "clips"; Logger.trace("DISCOVER", "Mode", "clips") }
         }
         val loading = when {
             following -> feed.followedLoading
@@ -489,8 +493,10 @@ private fun FeedPager(mode: String, count: Int, live: Boolean, lives: List<Twitc
         player.stop()
         player.clearMediaItems()
         if (idle) return@LaunchedEffect
+        Logger.trace("DISCOVER", "Aperçu demandé", "$currentKey · page ${settled + 1}/$count")
         val url = if (live) feed.liveUrl(lives[settled].login.lowercase()) else feed.clipUrl(clips[settled].slug)
         if (url == null) {
+            Logger.trace("DISCOVER", "Aperçu sans adresse", currentKey)
             onFail()
             return@LaunchedEffect
         }
@@ -628,7 +634,7 @@ private fun FeedPage(thumb: String, current: Boolean, exo: ExoPlayer, firstFrame
                 if (current && !idle) {
                     // Son de l'aperçu (coupé au départ), d'un toucher.
                     val on = DiscoverFeed.sound
-                    IconButton(onClick = { DiscoverFeed.sound = !on },
+                    IconButton(onClick = { DiscoverFeed.sound = !on; Logger.trace("DISCOVER", "Son des aperçus", if (!on) "activé" else "désactivé") },
                                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(40.dp)
                                    .clip(CircleShape).background(Color(0x80000000))) {
                         Icon(if (on) BrowseIcons.volumeUp else BrowseIcons.volumeOff,
@@ -704,7 +710,11 @@ fun ChannelLivePreview(login: String, thumbnail: String, onOpen: () -> Unit) {
     }
     LaunchedEffect(login) {
         firstFrame = false
-        val url = DiscoverFeed.liveUrl(login.lowercase()) ?: return@LaunchedEffect
+        val url = DiscoverFeed.liveUrl(login.lowercase())
+        if (url == null) {
+            Logger.trace("DISCOVER", "Aperçu de la chaîne sans adresse", login)
+            return@LaunchedEffect
+        }
         player.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build())
         // Hors premier plan : préparé au retour (ON_START), pas en pause.
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
@@ -850,12 +860,14 @@ private fun SideBar(login: String, name: String, avatar: String?, viewers: Int?,
                     if (hideChannel) {
                         DropdownMenuItem(text = { Text(AppState.t("hide_channel")) }, onClick = {
                             menu = false
+                            Logger.info("MASQUÉS", "Chaîne masquée", login)
                             Hidden.hideChannel(login, name)
                         })
                     }
                     if (hideGame) {
                         DropdownMenuItem(text = { Text(AppState.t("hide_category").replace("{c}", game)) }, onClick = {
                             menu = false
+                            Logger.info("MASQUÉS", "Catégorie masquée", "$game ($gameId)")
                             Hidden.hideCategory(gameId, game, "")
                         })
                     }

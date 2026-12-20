@@ -52,10 +52,16 @@ object Auth {
         val scopes = if (mod || modTools.value) "$SCOPES $MOD_SCOPES" else SCOPES
         val r = Http.postForm("https://id.twitch.tv/oauth2/device",
                               mapOf("client_id" to Config.HELIX_CLIENT_ID, "scopes" to scopes)) ?: return null
-        val j = parseJson(r.body) ?: return null
-        val device = j.str("device_code") ?: return null
-        val user = j.str("user_code") ?: return null
+        val j = parseJson(r.body)
+        val device = j?.str("device_code")
+        val user = j?.str("user_code")
+        if (j == null || device == null || user == null) {
+            // Refus (4xx/5xx) déjà noté par NetFail ; ici, une réponse sans code.
+            if (r.ok) Logger.warn("AUTH", "Code de connexion illisible", "HTTP ${r.code}")
+            return null
+        }
         val uri = j.str("verification_uri") ?: "https://www.twitch.tv/activate"
+        Logger.info("AUTH", "Code de connexion demandé", if (scopes != SCOPES) "avec les outils de modération" else null)
         return DeviceCode(device, user, uri, j.int("interval") ?: 5,
                           System.currentTimeMillis() + (j.int("expires_in") ?: 1800) * 1000L, scopes)
     }
@@ -89,11 +95,13 @@ object Auth {
             val message = j?.str("message")?.lowercase() ?: ""
             if (message.contains("slow_down")) {
                 interval += 5
+                Logger.trace("AUTH", "Twitch demande d'attendre plus entre deux essais", "$interval s")
             } else if (message.isNotEmpty() && !message.contains("authorization_pending")) {
                 Logger.warn("AUTH", "Connexion par code refusée", message)
                 return false
             }
         }
+        Logger.warn("AUTH", "Code de connexion expiré sans validation")
         return false
     }
 
@@ -130,12 +138,19 @@ object Auth {
                 "client_id" to Config.HELIX_CLIENT_ID,
                 "grant_type" to "refresh_token",
                 "refresh_token" to refresh,
-            )) ?: return@withLock Renewal.UNREACHABLE
+            ))
+            if (r == null) {
+                Logger.warn("AUTH", "Renouvellement du jeton sans réponse", "session gardée")
+                return@withLock Renewal.UNREACHABLE
+            }
             val j = parseJson(r.body)
             val access = j?.str("access_token")
             if (access == null) {
                 // Refus explicite seulement : une panne de Twitch n'efface rien.
-                if (r.code != 400 && r.code != 401) return@withLock Renewal.UNREACHABLE
+                if (r.code != 400 && r.code != 401) {
+                    Logger.warn("AUTH", "Renouvellement du jeton impossible", "HTTP ${r.code} · session gardée")
+                    return@withLock Renewal.UNREACHABLE
+                }
                 Logger.warn("AUTH", "Session expirée", "renouvellement refusé (HTTP ${r.code}), reconnexion nécessaire")
                 AppState.clearAuth()
                 return@withLock Renewal.REFUSED
@@ -144,6 +159,7 @@ object Auth {
                 // Déconnecté pendant la requête : le compte ne revient pas avec
                 // ce jeton, révoqué aussitôt (reconnecté : le nouveau reste).
                 if (AppState.token != null) return@withLock Renewal.RENEWED
+                Logger.info("AUTH", "Déconnecté pendant le renouvellement", "nouveau jeton révoqué")
                 revoke(access)
                 return@withLock Renewal.REFUSED
             }
@@ -157,7 +173,12 @@ object Auth {
     suspend fun restore() {
         val token = AppState.token ?: return
         val r = Http.get("https://id.twitch.tv/oauth2/validate", mapOf("Authorization" to "OAuth $token"), timeout = 10)
-            ?: return   // pas de réseau : la session reste
+        if (r == null) {
+            Logger.info("AUTH", "Jeton non vérifié au lancement (pas de réponse)", "session gardée")
+            return   // pas de réseau : la session reste
+        }
+        if (r.code == 401) Logger.info("AUTH", "Jeton expiré au lancement", "renouvellement")
+        else if (r.ok) Logger.trace("AUTH", "Jeton vérifié au lancement")
         // Refus : compte déjà retiré par renew ; panne : la session reste.
         if (r.code == 401 && renew(token) != Renewal.RENEWED) return
         loadUser()
@@ -167,11 +188,18 @@ object Auth {
         val token = AppState.token ?: return
         val r = helix("https://api.twitch.tv/helix/users") ?: return
         if (r.code != 200) return
-        val u = parseJson(r.body)?.arr("data")?.objects()?.firstOrNull() ?: return
+        val u = parseJson(r.body)?.arr("data")?.objects()?.firstOrNull()
+        if (u == null) {
+            Logger.warn("AUTH", "Profil du compte illisible", "${r.body.length} caractères")
+            return
+        }
         val id = u.str("id") ?: ""
         // Autre compte en place depuis la requête (changement rapide) : réponse
         // périmée, ignorée. Jeton renouvelé entre-temps : même compte, gardée.
-        if (AppState.token != token && AppState.user?.id != id) return
+        if (AppState.token != token && AppState.user?.id != id) {
+            Logger.trace("AUTH", "Profil d'un compte remplacé entre-temps, ignoré")
+            return
+        }
         AppState.updateUser(TwitchUser(id, u.str("login") ?: "",
                                        u.str("display_name") ?: "", u.str("profile_image_url") ?: ""))
     }

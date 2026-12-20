@@ -35,6 +35,7 @@ import androidx.compose.ui.window.Dialog
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Category
 import com.mxfia19.twitchunblock.core.Hidden
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.TwitchStream
 import com.mxfia19.twitchunblock.ui.TU
 
@@ -141,6 +142,7 @@ private fun TvActionDialog(menu: TvMenu, onDismiss: () -> Unit, onAction: (TvAct
         LaunchedEffect(Unit) {
             withFrameNanos { }   // fenêtre attachée
             runCatching { first.requestFocus() }
+                .onFailure { Logger.trace("TV", "Focus non posé sur le menu d'actions", it.javaClass.simpleName) }
         }
     }
 }

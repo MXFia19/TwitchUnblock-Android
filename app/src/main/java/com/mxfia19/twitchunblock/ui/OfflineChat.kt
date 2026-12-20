@@ -32,6 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mxfia19.twitchunblock.chat.ChatClient
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.BrowseApi
 import com.mxfia19.twitchunblock.player.PlayRequest
 import kotlinx.coroutines.delay
@@ -61,6 +62,7 @@ fun OfflineChatWindow(login: String, channelId: String?, nav: Navigator, onClose
             delay(30_000)
             if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) continue
             liveName = BrowseApi.liveByLogins(listOf(login.lowercase()))?.firstOrNull()?.name
+            if (liveName != null) Logger.info("CHAT", "Chat hors ligne : la chaîne est passée en direct", login)
         }
     }
     val name = liveName

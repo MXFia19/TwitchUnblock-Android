@@ -42,7 +42,9 @@ class ChannelFollow(private val scope: CoroutineScope) {
         if (!WebSession.active) return
         val l = this.login
         job = scope.launch {
-            TwitchFollow.status(l)?.let { (on, id) ->
+            val status = TwitchFollow.status(l)
+            if (status == null) Logger.trace("FOLLOW", "Statut de suivi Twitch illisible", "$l · suivi de l'appareil affiché")
+            status?.let { (on, id) ->
                 if (l != this@ChannelFollow.login) return@launch
                 onTwitch = on
                 channelId = id
@@ -77,6 +79,7 @@ class ChannelFollow(private val scope: CoroutineScope) {
                     if (l != login) return@launch
                     busy = false
                     if (status == null) {
+                        Logger.warn("FOLLOW", "Suivi impossible", "statut Twitch illisible · $l")
                         failed = true
                         return@launch
                     }

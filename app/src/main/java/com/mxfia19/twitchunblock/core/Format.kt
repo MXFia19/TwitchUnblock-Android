@@ -33,6 +33,9 @@ object Format {
         return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
     }
 
+    /** Une date illisible déjà notée (une seule fois : appelée pour chaque élément des listes). */
+    @Volatile private var dateWarned = false
+
     /** Date ISO de Twitch (avec ou sans fractions de seconde) en ms. */
     fun parseDate(s: String?): Long? {
         if (s == null || s.length < 19) return null
@@ -41,6 +44,10 @@ object Format {
             f.timeZone = TimeZone.getTimeZone("UTC")
             f.parse(s.substring(0, 19))?.time
         } catch (e: Exception) {
+            if (!dateWarned) {
+                dateWarned = true
+                Logger.warn("APP", "Date de Twitch illisible (notée une fois)", "${s.take(40)} · ${e.javaClass.simpleName}")
+            }
             null
         }
     }

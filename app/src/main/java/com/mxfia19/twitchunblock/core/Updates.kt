@@ -83,6 +83,7 @@ object Updates {
         available = newer
         saveFound(newer)
         if (newer != null) Logger.info("UPDATE", "Nouvelle version", newer.name)
+        else Logger.debug("UPDATE", "Aucune version plus récente", "build ${BuildConfig.VERSION_CODE} · ${BuildConfig.CHANNEL}")
         return newer
     }
 
@@ -121,6 +122,7 @@ object Updates {
     /** « Plus tard » : cette version n'est plus proposée d'elle-même. */
     fun skip(update: Update) {
         AppState.prefs.edit().putInt(SKIPPED, update.code).apply()
+        Logger.info("UPDATE", "Version mise de côté", update.name)
     }
 
     fun skipped(update: Update): Boolean = AppState.prefs.getInt(SKIPPED, 0) >= update.code

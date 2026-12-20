@@ -8,6 +8,7 @@ import com.mxfia19.twitchunblock.core.Config
 import com.mxfia19.twitchunblock.core.Gql
 import com.mxfia19.twitchunblock.core.Http
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.NetFail
 import com.mxfia19.twitchunblock.core.arr
 import com.mxfia19.twitchunblock.core.bool
 import com.mxfia19.twitchunblock.core.dbl
@@ -70,6 +71,7 @@ class VodChat(private val videoId: String, private val scope: CoroutineScope, pr
                 return@launch
             }
             channelId = owner(videoId)
+            Logger.trace("VODCHAT", "Chat de la VOD", "$videoId · chaîne ${channelId ?: "inconnue"}")
             // Emotes et badges à part : le chat de la VOD ne les attend plus
             // (vide le temps de leur chargement) ; ils s'affichent en arrivant.
             val cid = channelId
@@ -130,6 +132,11 @@ class VodChat(private val videoId: String, private val scope: CoroutineScope, pr
             failures++
             error = true
             retryAt = System.currentTimeMillis() + minOf(30_000L, 3_000L shl minOf(failures - 1, 4))
+            // Hors ligne : déjà noté par SavedChat.
+            if (local == null) {
+                if (failures == 1) Logger.warn("VODCHAT", "Page du chat de la VOD indisponible", "$videoId · $offset s")
+                else Logger.trace("VODCHAT", "Page du chat de la VOD indisponible", "$videoId · $offset s · échec $failures")
+            }
             return
         }
         failures = 0
@@ -234,7 +241,12 @@ class VodChat(private val videoId: String, private val scope: CoroutineScope, pr
             val r = Http.postJson("https://gql.twitch.tv/gql", body.toString(), mapOf(
                 "Client-ID" to Config.GQL_CLIENT_ID, "X-Device-Id" to deviceId, "User-Agent" to Config.USER_AGENT,
             )) ?: return null
-            val first = parseJsonArray(r.body)?.optJSONObject(0) ?: parseJson(r.body) ?: return null
+            val first = parseJsonArray(r.body)?.optJSONObject(0) ?: parseJson(r.body)
+            if (first == null) {
+                // Code 400 et plus : déjà noté par NetFail ; repli en GraphQL brut.
+                if (r.ok) Logger.trace("VODCHAT", "Requête persistée illisible", "HTTP ${r.code}")
+                return null
+            }
             if (first.has("errors")) {
                 Logger.warn("VODCHAT", "Requête persistée refusée", Gql.errorSummary(first))
                 return null
@@ -265,7 +277,12 @@ class VodChat(private val videoId: String, private val scope: CoroutineScope, pr
          *  faisait planter l'app. Nombre de messages, ou null en échec. */
         suspend fun archive(videoId: String, lengthSeconds: Double, file: File, from: Double = 0.0): Int? = withContext(Dispatchers.IO) {
             val channelId = owner(videoId)
-            val writer = try { SavedChat.Writer(file) } catch (e: Exception) { return@withContext null }
+            val writer = try {
+                SavedChat.Writer(file)
+            } catch (e: Exception) {
+                Logger.warn("DOWNLOAD", "Chat non gardé", "$videoId · fichier non créé · ${NetFail.describe(e)}")
+                return@withContext null
+            }
             var done = false
             try {
                 // Identifiants récents seulement : les pages se chevauchent de peu.
@@ -285,6 +302,7 @@ class VodChat(private val videoId: String, private val scope: CoroutineScope, pr
                         // 429, app suspendue). Avant : au 3e échec, tout ce qui
                         // avait été lu était jeté.
                         failures++
+                        Logger.trace("DOWNLOAD", "Chat à garder : page indisponible", "$videoId · $position s · échec $failures")
                         if (failures > 6) { interrupted = true; break }
                         delay(if (failures <= 2) failures * 2000L else 30_000L shl (failures - 3))
                         continue
@@ -315,7 +333,10 @@ class VodChat(private val videoId: String, private val scope: CoroutineScope, pr
                 }
                 // La suite n'est jamais venue : ce qui est lu est gardé (chat
                 // partiel) ; rien du tout : échec, « Réessayer » le relance.
-                if (interrupted && writer.count == 0) return@withContext null
+                if (interrupted && writer.count == 0) {
+                    Logger.warn("DOWNLOAD", "Chat non gardé", "$videoId · aucune page lue")
+                    return@withContext null
+                }
                 writer.finish(channelId)
                 done = true
                 if (interrupted) Logger.warn("DOWNLOAD", "Chat gardé en partie", "$videoId · ${writer.count} messages")

@@ -18,8 +18,10 @@ class BoolPref(private val key: String, private val default: Boolean, loadNow: B
     fun load() { value = read() }
 
     fun set(on: Boolean) {
+        val changed = on != value
         value = on
         AppState.prefs.edit().putBoolean(key, on).apply()
+        if (changed) PrefLog.changed(key, on.toString())
     }
 }
 
@@ -33,8 +35,10 @@ class IntPref(private val key: String, private val default: Int, val range: IntR
     fun load() { value = read() }
 
     fun set(v: Int) {
+        val before = value
         value = v.coerceIn(range)
         AppState.prefs.edit().putInt(key, value).apply()
+        if (value != before) PrefLog.changed(key, value.toString())
     }
 }
 
@@ -48,8 +52,10 @@ class WordsPref(private val key: String, private val max: Int, loadNow: Boolean 
     fun load() { value = read() }
 
     fun set(list: List<String>) {
+        val before = value
         value = list.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct().take(max)
         AppState.prefs.edit().putString(key, org.json.JSONArray(value).toString()).apply()
+        if (value != before) PrefLog.changed(key, "${value.size} élément(s)")
     }
 
     fun setText(text: String) = set(text.split(','))
@@ -121,8 +127,10 @@ object Features {
     }
 
     fun updateTopLang(code: String?) {
+        val before = topLang
         topLang = code?.takeIf { it in TopLanguage.codes }
         AppState.prefs.edit().putString("top_lang", topLang).apply()
+        if (topLang != before) PrefLog.changed("top_lang", topLang ?: "(appareil)")
     }
 
     val knownBots = setOf("nightbot", "streamelements", "moobot", "fossabot", "streamlabs", "wizebot", "soundalerts",

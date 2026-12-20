@@ -2,6 +2,7 @@ package com.mxfia19.twitchunblock.ui
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
@@ -77,6 +78,7 @@ private suspend fun clearWebData(): Unit = suspendCancellableCoroutine<Unit> { c
         CookieManager.getInstance().removeAllCookies { if (cont.isActive) cont.resume(Unit) }
     } catch (e: Exception) {
         // WebView absente ou en cours de mise à jour : rien à vider.
+        Logger.warn("AUTH", "Données des pages web non vidées", "${e.javaClass.simpleName}: ${e.message}")
         if (cont.isActive) cont.resume(Unit)
     }
 }
@@ -99,6 +101,7 @@ fun ActivatePage(url: String, onClose: () -> Unit) {
     }
     DisposableEffect(Unit) {
         onDispose {
+            Logger.trace("AUTH", "Page de connexion de l'app fermée")
             web?.stopLoading()
             web?.destroy()
             WebSession.clearCookies()
@@ -118,6 +121,10 @@ fun ActivatePage(url: String, onClose: () -> Unit) {
                     AndroidView(
                         factory = { ctx ->
                             WebView(ctx).apply {
+                                // Toute la place, pas « hauteur du contenu » (défaut d'une vue
+                                // dans Compose) : le moteur web donnait alors à la page une hauteur
+                                // nulle, et celle de Twitch s'affichait vide (formulaire hors de vue).
+                                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
                                 settings.userAgentString = WebSession.UA
@@ -131,12 +138,22 @@ fun ActivatePage(url: String, onClose: () -> Unit) {
                                             view.context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
                                         } catch (e: Exception) {
                                             // Aucune app pour ce lien : il n'est pas ouvert.
+                                            Logger.warn("AUTH", "Lien de la page de connexion non ouvert",
+                                                "${request.url.host} — ${e.javaClass.simpleName}: ${e.message}")
                                         }
                                         return true
                                     }
 
                                     override fun onPageFinished(view: WebView, url: String?) {
                                         loading = false
+                                    }
+
+                                    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                                        super.onReceivedError(view, request, error)
+                                        if (request.isForMainFrame) {
+                                            Logger.warn("AUTH", "Page de connexion de l'app non chargée",
+                                                "${request.url.host} · ${error.errorCode} ${error.description}")
+                                        }
                                     }
                                 }
                                 loadUrl(url)

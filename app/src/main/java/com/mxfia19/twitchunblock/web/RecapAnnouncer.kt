@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.NetFail
 import com.mxfia19.twitchunblock.core.StringPref
 import com.mxfia19.twitchunblock.core.stringPref
 import java.util.Calendar
@@ -67,6 +68,7 @@ object RecapAnnouncer {
             throw e
         } catch (e: Exception) {
             // Session refusée ou réseau : nouvel essai dans 6 h.
+            Logger.warn("RECAP", "Annonce de la rétrospective : vérification échouée", "$t · ${NetFail.describe(e)} · nouvel essai dans 6 h")
         } finally {
             running = false
         }
@@ -77,6 +79,7 @@ object RecapAnnouncer {
     fun markSeen(y: Int) {
         if (y <= num(seen)) return
         seen.set(y.toString())
+        Logger.debug("RECAP", "Annonce de la rétrospective vue", y.toString())
         year = pending()
     }
 }

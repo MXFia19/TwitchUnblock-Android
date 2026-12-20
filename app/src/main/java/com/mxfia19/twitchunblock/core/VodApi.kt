@@ -127,10 +127,20 @@ object VodApi {
     private suspend fun originalInfo(url: String): Original? {
         val head = Http.headBytes(url, Config.TWITCH_HEADERS) ?: return null
         val text = String(head, Charsets.UTF_8)
-        if (!text.startsWith("#EXTM3U")) return null
+        if (!text.startsWith("#EXTM3U")) {
+            Logger.trace("M3U8", "Original : pas une playlist", "${head.size} octets")
+            return null
+        }
         val map = Regex("#EXT-X-MAP:URI=\"([^\"]+)\"").find(text)?.groupValues?.get(1) ?: return Original(0, "h264")
-        val initUrl = try { URI(url).resolve(map).toString() } catch (e: Exception) { return Original(0, null) }
-        val init = Http.headBytes(initUrl, Config.TWITCH_HEADERS, max = 65_536) ?: return Original(0, null)
+        val initUrl = try { URI(url).resolve(map).toString() } catch (e: Exception) {
+            Logger.trace("M3U8", "Original : adresse d'initialisation non résolue", e.javaClass.simpleName)
+            return Original(0, null)
+        }
+        val init = Http.headBytes(initUrl, Config.TWITCH_HEADERS, max = 65_536)
+        if (init == null) {
+            Logger.trace("M3U8", "Original : segment d'initialisation illisible")
+            return Original(0, null)
+        }
         return mp4VideoEntry(init)
     }
 
@@ -159,16 +169,23 @@ object VodApi {
     /** Playlists retrouvées sur le CDN depuis l'adresse des miniatures de
      *  prévisualisation (`seekPreviewsURL`) : …/<dossier>/storyboards/… */
     private suspend fun storyboard(id: String): Map<String, String> = coroutineScope {
-        val seek = Gql.raw("query { video(id: \"${Gql.str(id)}\") { seekPreviewsURL } }")
-            ?.obj("data")?.obj("video")?.str("seekPreviewsURL")
+        val json = Gql.raw("query { video(id: \"${Gql.str(id)}\") { seekPreviewsURL } }")
+        val seek = json?.obj("data")?.obj("video")?.str("seekPreviewsURL")
         if (seek == null) {
-            Logger.warn("STORYBOARD", "seekPreviewsURL absent", id)
+            Logger.warn("STORYBOARD", "seekPreviewsURL absent",
+                if (json != null && json.has("errors")) "$id · ${Gql.errorSummary(json)}" else id)
             return@coroutineScope emptyMap()
         }
         val parts = seek.split("/")
         val index = parts.indexOf("storyboards")
-        val host = try { URI(seek).host } catch (e: Exception) { null }
-        if (index <= 0 || host == null) return@coroutineScope emptyMap()
+        val host = try { URI(seek).host } catch (e: Exception) {
+            Logger.trace("STORYBOARD", "Adresse des miniatures illisible", e.javaClass.simpleName)
+            null
+        }
+        if (index <= 0 || host == null) {
+            Logger.warn("STORYBOARD", "Adresse des miniatures inattendue", NetFail.safeUrl(seek))
+            return@coroutineScope emptyMap()
+        }
         val root = "https://$host/${parts[index - 1]}"
         val qualities = listOf("chunked", "1080p60", "1080p30", "720p60", "720p30", "480p30", "360p30", "160p30", "audio_only")
         // Archive : « index-dvr.m3u8 » ; temps fort (et ceux réservés aux
@@ -184,6 +201,7 @@ object VodApi {
                 }
             }
         }.awaitAll().filterNotNull()
+        if (found.isEmpty()) Logger.warn("STORYBOARD", "Aucune playlist trouvée sur le CDN", id)
         LinkedHashMap<String, String>().apply { found.forEach { put(it.first, it.second) } }
     }
 
@@ -204,7 +222,10 @@ object VodApi {
      *  externe, par le Worker) ; null si la source ne répond pas. */
     suspend fun recoverList(channel: String): List<RecoverableStream>? {
         val json = Workers.json("/api/recover-list?channel=${Http.encode(channel.lowercase())}") ?: return null
-        if (json.bool("unavailable") == true) return null
+        if (json.bool("unavailable") == true) {
+            Logger.warn("M3U8", "Diffusions passées : source externe indisponible", channel)
+            return null
+        }
         return json.arr("streams")?.objects().orEmpty().mapNotNull { o ->
             val id = o.str("streamID") ?: return@mapNotNull null
             val epoch = o.long("epoch") ?: return@mapNotNull null
@@ -218,7 +239,10 @@ object VodApi {
         val json = Workers.json("/api/recover-resolve?login=${Http.encode(s.login)}&streamID=${Http.encode(s.streamId)}" +
                                 "&epoch=${s.epoch}&proxy=false") ?: return null
         val links = linksOf(json.obj("links"))
-        if (links.isEmpty()) return null
+        if (links.isEmpty()) {
+            Logger.warn("M3U8", "Diffusion passée plus sur le CDN", "${s.login} · ${s.streamId}")
+            return null
+        }
         return Master(links, emptyMap(), synthesizeMaster(links, emptyMap()))
     }
 
@@ -234,7 +258,11 @@ object VodApi {
         val d = Gql.request("query(\$id: ID!) { video(id: \$id) { id title lengthSeconds viewCount publishedAt " +
                             "owner { login displayName profileImageURL(width: 150) } previewThumbnailURL(height: 180, width: 320) } }",
                             Gql.vars("id" to id)) ?: return null
-        val v = d.obj("video") ?: return null
+        val v = d.obj("video")
+        if (v == null) {
+            Logger.warn("M3U8", "VOD introuvable", id)
+            return null
+        }
         val vod = Vod(v.str("id") ?: id, v.str("title") ?: "", v.str("previewThumbnailURL") ?: "",
                       v.str("publishedAt") ?: "", v.int("lengthSeconds") ?: 0, v.int("viewCount") ?: 0)
         val owner = v.obj("owner")?.let { o ->

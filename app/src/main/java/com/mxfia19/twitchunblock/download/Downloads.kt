@@ -129,22 +129,31 @@ object Downloads {
         manager.maxParallelDownloads = 2
         manager.addListener(object : DownloadManager.Listener {
             override fun onDownloadChanged(downloadManager: DownloadManager, download: Download, finalException: Exception?) {
-                if (finalException != null) Logger.warn("DOWNLOAD", "Téléchargement en échec", "${download.request.id} — ${finalException.message}")
+                if (finalException != null) Logger.warn("DOWNLOAD", "Téléchargement en échec",
+                    "${download.request.id} — ${com.mxfia19.twitchunblock.core.NetFail.describe(finalException)}" +
+                        (finalException.cause?.let { " ← " + com.mxfia19.twitchunblock.core.NetFail.describe(it) } ?: "") +
+                        " · raison Media3 ${download.failureReason}" +
+                        " · ${freeBytes() / 1_048_576} Mo libres")
                 else if (download.state == Download.STATE_COMPLETED) Logger.success("DOWNLOAD", "VOD téléchargée", download.request.id)
+                else logState(download)
                 refresh()
             }
 
             override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
+                Logger.trace("DOWNLOAD", "Téléchargement effacé du stockage", download.request.id)
                 refresh()
             }
 
             override fun onDownloadsPausedChanged(downloadManager: DownloadManager, downloadsPaused: Boolean) {
+                Logger.info("DOWNLOAD", if (downloadsPaused) "Gestionnaire des téléchargements en pause" else "Gestionnaire des téléchargements relancé")
                 refresh()
             }
 
             // Réseau perdu ou retrouvé, Wi-Fi seulement : l'attente est affichée.
             override fun onRequirementsStateChanged(downloadManager: DownloadManager, requirements: Requirements,
                                                     notMetRequirements: Int) {
+                Logger.info("DOWNLOAD", if (notMetRequirements == 0) "Conditions des téléchargements remplies" else "Téléchargements en attente",
+                            if (notMetRequirements == 0) null else missing(notMetRequirements))
                 refresh()
             }
         })
@@ -161,6 +170,30 @@ object Downloads {
     }
 
     fun chatFile(vodId: String) = File(appContext.filesDir, "vodchat/$vodId.json")
+
+    /** Changement d'état d'un téléchargement (hors fin et échec), pour le journal. */
+    private fun logState(d: Download) {
+        val id = d.request.id
+        when (d.state) {
+            Download.STATE_DOWNLOADING -> Logger.info("DOWNLOAD", "Téléchargement démarré",
+                                                      "$id · ${d.percentDownloaded.toInt().coerceAtLeast(0)} %")
+            Download.STATE_STOPPED -> Logger.info("DOWNLOAD", "Téléchargement en pause", "$id · raison ${d.stopReason}")
+            Download.STATE_FAILED -> Logger.warn("DOWNLOAD", "Téléchargement en échec", "$id · raison Media3 ${d.failureReason}")
+            Download.STATE_QUEUED -> Logger.trace("DOWNLOAD", "Téléchargement en file d'attente", id)
+            Download.STATE_RESTARTING -> Logger.trace("DOWNLOAD", "Téléchargement relancé du début", id)
+            Download.STATE_REMOVING -> Logger.trace("DOWNLOAD", "Téléchargement en cours d'effacement", id)
+            else -> Logger.trace("DOWNLOAD", "État du téléchargement", "$id · ${d.state}")
+        }
+    }
+
+    /** Conditions non remplies (Requirements), en clair. */
+    private fun missing(flags: Int): String = listOfNotNull(
+        "réseau absent".takeIf { (flags and Requirements.NETWORK) != 0 },
+        "Wi-Fi exigé".takeIf { (flags and Requirements.NETWORK_UNMETERED) != 0 },
+        "appareil pas au repos".takeIf { (flags and Requirements.DEVICE_IDLE) != 0 },
+        "appareil pas en charge".takeIf { (flags and Requirements.DEVICE_CHARGING) != 0 },
+        "stockage presque plein".takeIf { (flags and Requirements.DEVICE_STORAGE_NOT_LOW) != 0 },
+    ).joinToString(" · ").ifEmpty { "conditions $flags" }
 
     fun find(vodId: String): Item? = items.firstOrNull { it.vodId == vodId }
 
@@ -179,6 +212,7 @@ object Downloads {
     fun resumePending(context: Context) {
         if (resumedAtLaunch) return
         if (items.none { !it.completed && !it.failed }) return
+        Logger.trace("DOWNLOAD", "Téléchargements à finir au lancement", "${items.count { !it.completed && !it.failed }}")
         try {
             resumeAll(context)
             resumedAtLaunch = true
@@ -270,6 +304,7 @@ object Downloads {
             var part = DownloadPart(options.from, options.to, options.restore)
             if (part.isPart) {
                 Http.get(playlistUrl, Config.TWITCH_HEADERS, timeout = 15)?.takeIf { it.code == 200 }?.let { part = part.snapped(it.body) }
+                    ?: Logger.warn("DOWNLOAD", "Partie non calée sur les segments : playlist illisible", vodId)
             }
             val end = if (part.to > 0) part.to else lengthSeconds.toDouble()
             val length = if (part.isPart) maxOf(0.0, end - part.from).toInt() else lengthSeconds
@@ -301,6 +336,8 @@ object Downloads {
         chatCounts[vodId] = -1
         chatJobs[vodId] = scope.launch {
             val n = VodChat.archive(vodId, end, chatFile(vodId), from)
+            if (n == null) Logger.warn("DOWNLOAD", "Chat de la VOD non gardé", vodId)
+            else Logger.info("DOWNLOAD", "Chat de la VOD gardé", "$vodId · $n messages")
             chatJobs.remove(vodId)
             // Pas de chat du tout : « chat non gardé · Réessayer » (la ligne
             // disparaissait, sans moyen de le relancer).
@@ -330,7 +367,12 @@ object Downloads {
     /** Relance un téléchargement en échec avec la même demande : les
      *  segments déjà gardés ne sont pas redemandés. */
     fun retry(context: Context, vodId: String) {
-        val download = try { manager.downloadIndex.getDownload(vodId) } catch (e: Exception) { null } ?: return
+        val download = try {
+            manager.downloadIndex.getDownload(vodId)
+        } catch (e: Exception) {
+            Logger.warn("DOWNLOAD", "Téléchargement à relancer illisible", "$vodId · ${e.javaClass.simpleName}: ${e.message}")
+            null
+        } ?: return
         DownloadService.sendAddDownload(context, VodDownloadService::class.java, download.request, false)
         if (manager.downloadsPaused) resumeAll(context)
         Logger.info("DOWNLOAD", "Téléchargement relancé", vodId)
@@ -351,12 +393,18 @@ object Downloads {
     fun resumeAll(context: Context) = DownloadService.sendResumeDownloads(context, VodDownloadService::class.java, false)
 
     /** Place prise par les téléchargements (octets). */
-    fun usedBytes(): Long = try { cache.cacheSpace } catch (e: Exception) { 0L }
+    fun usedBytes(): Long = try {
+        cache.cacheSpace
+    } catch (e: Exception) {
+        Logger.trace("DOWNLOAD", "Place des téléchargements illisible", "${e.javaClass.simpleName}: ${e.message}")
+        0L
+    }
 
     /** Espace libre là où vont les téléchargements (octets), -1 s'il est illisible. */
     fun freeBytes(): Long = try {
         StatFs((if (dir.exists()) dir else dir.parentFile ?: dir).path).availableBytes
     } catch (e: Exception) {
+        Logger.trace("DOWNLOAD", "Espace libre illisible", "${e.javaClass.simpleName}: ${e.message}")
         -1L
     }
 

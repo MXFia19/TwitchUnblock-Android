@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mxfia19.twitchunblock.core.Http
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.NetFail
 import com.mxfia19.twitchunblock.core.dbl
 import com.mxfia19.twitchunblock.core.int
 import com.mxfia19.twitchunblock.core.obj
@@ -71,12 +72,16 @@ class RaidWatcher(private val scope: CoroutineScope) {
         watchdog = scope.launch {
             while (isActive) {
                 delay(5_000)
-                if (socket != null && System.currentTimeMillis() - lastSeen > (keepalive * 2 + 5) * 1000) scheduleReconnect()
+                if (socket != null && System.currentTimeMillis() - lastSeen > (keepalive * 2 + 5) * 1000) {
+                    Logger.warn("RAID", "Connexion muette", "${(System.currentTimeMillis() - lastSeen) / 1000} s sans message · reconnexion")
+                    scheduleReconnect()
+                }
             }
         }
     }
 
     fun stop() {
+        if (channelId.isNotEmpty()) Logger.debug("RAID", "Suivi des raids arrêté")
         generation++
         watchdog?.cancel()
         reconnect?.cancel()
@@ -94,7 +99,10 @@ class RaidWatcher(private val scope: CoroutineScope) {
         socket?.close(1000, null)
         val gen = ++generation
         lastSeen = System.currentTimeMillis()
-        val request = try { Request.Builder().url(address).build() } catch (e: IllegalArgumentException) { return }
+        val request = try { Request.Builder().url(address).build() } catch (e: IllegalArgumentException) {
+            Logger.warn("RAID", "Adresse du temps réel invalide", NetFail.safeUrl(address))
+            return
+        }
         socket = Http.client.newWebSocket(request, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 scope.launch { if (gen == generation) handle(webSocket, text) }
@@ -103,7 +111,7 @@ class RaidWatcher(private val scope: CoroutineScope) {
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 scope.launch {
                     if (gen != generation) return@launch
-                    Logger.warn("RAID", "Connexion perdue", t.message)
+                    Logger.warn("RAID", "Connexion perdue", NetFail.describe(t))
                     scheduleReconnect()
                 }
             }
@@ -130,6 +138,7 @@ class RaidWatcher(private val scope: CoroutineScope) {
         socket?.close(1000, null)
         socket = null
         val wait = retryDelay
+        Logger.debug("RAID", "Reconnexion", "nouvel essai dans ${wait / 1000} s")
         retryDelay = minOf(retryDelay * 2, 60_000L)
         reconnect?.cancel()
         reconnect = scope.launch {
@@ -140,11 +149,15 @@ class RaidWatcher(private val scope: CoroutineScope) {
 
     private fun handle(ws: WebSocket, text: String) {
         lastSeen = System.currentTimeMillis()
-        val json = parseJson(text) ?: return
+        val json = parseJson(text) ?: run {
+            Logger.trace("RAID", "Message du temps réel illisible", "${text.length} caractères")
+            return
+        }
         when (json.str("type")) {
             "welcome" -> {
                 retryDelay = 2_000L
                 json.obj("welcome")?.dbl("keepaliveSec")?.let { keepalive = it }
+                Logger.debug("RAID", "Temps réel connecté", "abonnement au sujet raid.$channelId · signe de vie toutes les ${keepalive.toInt()} s")
                 val sub = JSONObject()
                     .put("type", "subscribe")
                     .put("id", UUID.randomUUID().toString())
@@ -156,12 +169,25 @@ class RaidWatcher(private val scope: CoroutineScope) {
                 ws.send(sub.toString())
             }
             "notification" -> json.obj("notification")?.str("pubsub")?.let { inner(it) }
-            "reconnect" -> json.obj("reconnect")?.str("url")?.let { open(it) }
+            "reconnect" -> json.obj("reconnect")?.str("url")?.let {
+                Logger.info("RAID", "Reconnexion demandée par Twitch")
+                open(it)
+            }
+            "subscribeResponse" -> {
+                val res = json.obj("subscribeResponse")
+                val result = res?.str("result")
+                if (result != null && result != "ok") {
+                    Logger.warn("RAID", "Abonnement au sujet refusé", result + (res?.str("error")?.let { " · $it" } ?: ""))
+                }
+            }
         }
     }
 
     private fun inner(text: String) {
-        val j = parseJson(text) ?: return
+        val j = parseJson(text) ?: run {
+            Logger.trace("RAID", "Notification illisible", "${text.length} caractères")
+            return
+        }
         val r = j.obj("raid")
         when (j.str("type")) {
             "raid_update_v2", "raid_update" -> {

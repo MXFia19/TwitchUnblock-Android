@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -116,6 +117,7 @@ fun TileSoundButton(sound: TileSound, modifier: Modifier = Modifier) {
                 val checked = sound.on && abs(sound.volume - level) < 0.01f
                 DropdownMenuItem(text = { Text(percent.format(level.toDouble()) + if (checked) "  ✓" else "") }, onClick = {
                     menu = false
+                    Logger.trace("MULTI", "Volume d'une vidéo", "${(level * 100).toInt()} %")
                     sound.onVolume(level)
                 })
             }

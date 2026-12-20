@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Features
 import com.mxfia19.twitchunblock.core.Format
 import com.mxfia19.twitchunblock.core.Hidden
@@ -65,7 +66,10 @@ fun DropsScreen(nav: Navigator) {
     Column(Modifier.fillMaxSize()) {
         PageHeader(AppState.t("drops"), nav) {
             if (WebSession.token != null) {
-                TextButton(onClick = { scope.launch { Drops.refresh(); Drops.refreshAvailable() } }) {
+                TextButton(onClick = {
+                    Logger.trace("DROPS", "Actualisation demandée")
+                    scope.launch { Drops.refresh(); Drops.refreshAvailable() }
+                }) {
                     Text(AppState.t("drops_refresh"), color = TU.primary)
                 }
             }
@@ -98,6 +102,7 @@ private fun DropsList(scope: kotlinx.coroutines.CoroutineScope, openUri: (String
             permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         } catch (e: Exception) {
             // Pas d'écran pour la demander : le réglage reste tel quel.
+            Logger.warn("DROPS", "Autorisation des notifications non demandée", "${e.javaClass.simpleName}: ${e.message}")
         }
     }
     LaunchedEffect(Unit) {
@@ -297,7 +302,9 @@ private fun HiddenTagsField() {
     LaunchedEffect(current) { if (!edited.value) text.value = current }
     fun save() {
         if (!edited.value) return
+        val before = Hidden.tags.size
         Hidden.replaceTags(text.value.split(',', ' ', '\n'))
+        Logger.info("MASQUÉS", "Tags masqués enregistrés", "$before → ${Hidden.tags.size} tag(s)")
         edited.value = false
         text.value = Hidden.tags.joinToString(", ")
     }
@@ -326,7 +333,10 @@ private fun HiddenList() {
                 items(Hidden.channels, key = { "h-" + it.login }) { c ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(c.name, color = TU.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { Hidden.unhideChannel(c.login) }) { Text(AppState.t("remove"), color = TU.primary) }
+                        TextButton(onClick = {
+                            Hidden.unhideChannel(c.login)
+                            Logger.info("MASQUÉS", "Chaîne démasquée", c.login)
+                        }) { Text(AppState.t("remove"), color = TU.primary) }
                     }
                 }
             }
@@ -340,7 +350,10 @@ private fun HiddenList() {
                             Spacer(Modifier.width(10.dp))
                         }
                         Text(c.name, color = TU.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { Hidden.unhideCategory(c.id) }) { Text(AppState.t("remove"), color = TU.primary) }
+                        TextButton(onClick = {
+                            Hidden.unhideCategory(c.id)
+                            Logger.info("MASQUÉS", "Catégorie démasquée", "${c.name} (${c.id})")
+                        }) { Text(AppState.t("remove"), color = TU.primary) }
                     }
                 }
             }

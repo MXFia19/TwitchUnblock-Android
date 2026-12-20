@@ -81,6 +81,7 @@ import com.mxfia19.twitchunblock.chat.EmoteLists
 import com.mxfia19.twitchunblock.chat.Emotes
 import com.mxfia19.twitchunblock.chat.TwitchEmotes
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Features
 import com.mxfia19.twitchunblock.core.Links
 import kotlinx.coroutines.launch
@@ -415,7 +416,10 @@ fun ChatPanel(client: ChatClient, modifier: Modifier = Modifier, onOpenChannel: 
                 ChatSyncBadge(client)
                 // ChatMenu.kt : reconnecter, emotes, présents, commandes des bots, chat seul.
                 ChatMenuButton(client, chatOnly = onExitChatOnly != null,
-                               onChatOnly = { if (onExitChatOnly != null) onExitChatOnly() else chatOnly = true },
+                               onChatOnly = {
+                                   Logger.trace("CHAT", if (onExitChatOnly != null) "Chat seul fermé" else "Chat seul ouvert", client.channel)
+                                   if (onExitChatOnly != null) onExitChatOnly() else chatOnly = true
+                               },
                                onUser = openUser,
                                onUseCommand = if (client.canSend) ({ cmd: String -> client.draft = withCommand(client.draft, cmd) }) else null)
             }
@@ -498,6 +502,7 @@ private fun ChatInput(client: ChatClient, draft: TextFieldValue, onDraft: (TextF
         // Règles du chat pas encore acceptées (comme sur Twitch) : elles
         // d'abord, le message part une fois acceptées.
         if (draft.text.isNotBlank() && client.rules.isNotEmpty() && !ChatRules.accepted(client.channel, client.rules)) {
+            Logger.info("CHAT", "Message retenu : règles du chat à accepter", client.channel)
             awaitingRules = draft.text
         } else {
             sendNow(draft.text)
@@ -520,7 +525,7 @@ private fun ChatInput(client: ChatClient, draft: TextFieldValue, onDraft: (TextF
         Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             // Cloche des notifications de live de la chaîne (suivie, notifications actives).
             NotifBell(client.channel, Modifier.size(40.dp))
-            IconButton(onClick = { picker = !picker }) {
+            IconButton(onClick = { picker = !picker; Logger.trace("CHAT", if (picker) "Choix des emotes ouvert" else "Choix des emotes fermé", client.channel) }) {
                 Icon(Icons.Filled.Face, contentDescription = AppState.t("emotes_channel"), tint = if (picker) TU.primary else TU.muted)
             }
             OutlinedTextField(
@@ -550,6 +555,7 @@ private fun ChatInput(client: ChatClient, draft: TextFieldValue, onDraft: (TextF
     awaitingRules?.let { text ->
         ChatRulesDialog(client.channel, client.rules) { accepted ->
             awaitingRules = null
+            Logger.info("CHAT", if (accepted) "Règles du chat acceptées" else "Règles du chat refusées", client.channel)
             if (accepted) {
                 ChatRules.accept(client.channel, client.rules)
                 sendNow(text)

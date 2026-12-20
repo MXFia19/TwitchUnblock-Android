@@ -29,15 +29,19 @@ fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJ
 
 fun JSONArray.strings(): List<String> = (0 until length()).mapNotNull { opt(it) as? String }
 
+// Texte illisible : au journal détaillé, sans son contenu (le message de
+// JSONException le recopie, jetons compris), seulement sa taille.
 fun parseJson(text: String?): JSONObject? = try {
     if (text.isNullOrBlank()) null else JSONObject(text)
 } catch (e: Exception) {
+    Logger.trace("APP", "JSON illisible", "${e.javaClass.simpleName} · ${text?.length ?: 0} caractères")
     null
 }
 
 fun parseJsonArray(text: String?): JSONArray? = try {
     if (text.isNullOrBlank()) null else JSONArray(text)
 } catch (e: Exception) {
+    Logger.trace("APP", "Liste JSON illisible", "${e.javaClass.simpleName} · ${text?.length ?: 0} caractères")
     null
 }
 

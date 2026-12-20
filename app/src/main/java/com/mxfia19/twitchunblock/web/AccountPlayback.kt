@@ -36,20 +36,27 @@ object AccountPlayback {
             "params: {platform: \"web\", playerBackend: \"mediaplayer\", playerType: \"site\"}) { value signature } }"
         val body = WebGql.written(q, JSONObject().put("l", login))
         var r = WebGql.post(body, webToken, timeout = 8)
-        if (r.code == 401 || r.code == 403) return Result.Expired
+        if (r.code == 401 || r.code == 403) {
+            Logger.warn("TOKEN", "Jeton du compte : session web refusée", "HTTP ${r.code} · $login")
+            return Result.Expired
+        }
         var tries = 0
         while (useIntegrity && tries < 2 && WebGql.errors(r.json).lowercase().contains("integrity")) {
             tries++
             if (tries > 1) Integrity.invalidate()
             val signed = Integrity.get(webToken) ?: break
             r = WebGql.post(body, webToken, signed, timeout = 8)
-            if (r.code == 401 || r.code == 403) return Result.Expired
+            if (r.code == 401 || r.code == 403) {
+                Logger.warn("TOKEN", "Jeton du compte : session web refusée", "HTTP ${r.code} · $login (avec jeton d'intégrité)")
+                return Result.Expired
+            }
         }
         val pat = r.data?.obj("streamPlaybackAccessToken")
         val value = pat?.str("value")
         val signature = pat?.str("signature")
         if (value == null || signature == null) {
-            Logger.warn("TOKEN", "Jeton du compte indisponible", WebGql.errors(r.json).ifEmpty { null })
+            Logger.warn("TOKEN", "Jeton du compte indisponible",
+                        WebGql.errors(r.json).ifEmpty { if (r.code == 0) "réseau" else "HTTP ${r.code}" } + " · $login")
             return Result.Unavailable
         }
         // Jeton anonyme (« user_id »: null) : session expirée ou ignorée.
@@ -73,7 +80,10 @@ object AccountPlayback {
     /** Pour le lancement d'un direct : 6 s au plus en tout. */
     suspend fun forLaunch(login: String): Result {
         val token = WebSession.token ?: return Result.Unavailable
-        if (WebSession.expired) return Result.Unavailable
+        if (WebSession.expired) {
+            Logger.trace("TOKEN", "Jeton du compte non demandé : session web expirée", login)
+            return Result.Unavailable
+        }
         val work = background.async { fetch(login, token) }
         return withTimeoutOrNull(6_000) { work.await() } ?: run {
             Logger.warn("TOKEN", "Jeton du compte trop lent (6 s)", "sources habituelles")

@@ -99,6 +99,7 @@ object HigherQualities {
         if (hardwareDecoder("video/av01")) list += "av1"
         if (hardwareDecoder("video/hevc")) list += "h265"
         list += "h264"
+        Logger.debug("PLAYER", "Codecs décodés en matériel", list.joinToString(","))
         list
     }
 
@@ -122,6 +123,7 @@ object HigherQualities {
             }
         }
     } catch (e: Exception) {
+        Logger.warn("PLAYER", "Liste des décodeurs illisible", "$mime · ${NetFail.describe(e)}")
         false
     }
 }

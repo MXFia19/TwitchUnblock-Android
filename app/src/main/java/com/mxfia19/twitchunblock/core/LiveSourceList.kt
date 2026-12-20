@@ -53,8 +53,14 @@ object LiveSourceList {
         askedAt = now
         val r = Http.get("${CustomWorker.base}/api/sources", timeout = 10)
         QuotaPause.note(r)
+        if (r?.code == 200 && parseJson(r.body)?.arr("sources") == null) {
+            Logger.warn("LIVE", "Liste des sources illisible", "${r.body.length} caractères · liste gardée")
+        }
         val list = (if (r?.code == 200) parseJson(r.body) else null)?.arr("sources")?.let { parse(it) } ?: return
-        if (list == items) return
+        if (list == items) {
+            Logger.trace("LIVE", "Sources du direct inchangées", list.joinToString(", ") { it.id })
+            return
+        }
         val saved = JSONArray()
         for (s in list) saved.put(JSONObject().put("id", s.id).put("url", s.url).put("country", s.country).put("name", s.name))
         AppState.prefs.edit().putString(KEY, saved.toString()).apply()

@@ -21,8 +21,13 @@ object QuotaPause {
     /** Lit l'avis de la réserve sur une réponse du Worker. */
     fun note(r: HttpResult?) {
         if (r?.quota != "reserve") return
-        val until = System.currentTimeMillis() + waitMs(r.retryAfter)
-        if (until > AppState.prefs.getLong(KEY, 0L)) AppState.prefs.edit().putLong(KEY, until).apply()
+        val now = System.currentTimeMillis()
+        val until = now + waitMs(r.retryAfter)
+        val before = AppState.prefs.getLong(KEY, 0L)
+        if (until > before) {
+            AppState.prefs.edit().putLong(KEY, until).apply()
+            if (before <= now) Logger.info("WORKER", "Réserve du quota : envois automatiques en pause", "${(until - now) / 60_000} min")
+        }
     }
 
     /** Attente d'après un Retry-After (secondes) : une heure s'il manque, un

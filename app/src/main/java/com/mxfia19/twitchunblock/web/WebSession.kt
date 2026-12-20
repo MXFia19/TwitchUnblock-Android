@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.NetFail
 import com.mxfia19.twitchunblock.core.Secrets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,7 @@ object WebSession {
         // Chiffré (Secrets), comme les jetons du compte.
         token = Secrets.read(AppState.prefs, "web_token")?.takeIf { it.length >= 20 }
         login = AppState.prefs.getString("web_login", null)
+        Logger.debug("WEB", "Session web au lancement", if (token != null) "@${login ?: "?"}" else "aucune")
         checkAccount()
     }
 
@@ -94,6 +96,7 @@ object WebSession {
         if (l.isEmpty() || login != null) return
         login = l.lowercase()
         AppState.prefs.edit().putString("web_login", login).apply()
+        Logger.debug("WEB", "Pseudo de la session web donné par Twitch", "@$login")
     }
 
     /** Session d'un autre compte que celui de l'app (vérifiée auprès de
@@ -135,6 +138,7 @@ object WebSession {
             WebStorage.getInstance().deleteAllData()
         } catch (e: Exception) {
             // WebView absente ou en cours de mise à jour : rien à effacer.
+            Logger.warn("WEB", "Cookies de twitch.tv non effacés", NetFail.describe(e))
         }
     }
 
@@ -161,8 +165,13 @@ object WebSession {
 
     /** Cookies de twitch.tv, par nom. */
     fun cookies(): Map<String, String> {
-        val raw = try { CookieManager.getInstance().getCookie("https://www.twitch.tv") } catch (e: Exception) { null }
-            ?: return emptyMap()
+        val raw = try {
+            CookieManager.getInstance().getCookie("https://www.twitch.tv")
+        } catch (e: Exception) {
+            // Relu à chaque page de la connexion : au journal détaillé.
+            Logger.trace("WEB", "Cookies de twitch.tv illisibles", NetFail.describe(e))
+            null
+        } ?: return emptyMap()
         val out = HashMap<String, String>()
         for (part in raw.split(';')) {
             val i = part.indexOf('=')

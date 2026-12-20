@@ -131,6 +131,7 @@ object AnnualRecap {
         }
         latest = System.currentTimeMillis() to found
         if (found != null) Logger.debug("RECAP", "Dernière année", found.toString())
+        else Logger.debug("RECAP", "Aucune année disponible pour ce compte")
         return found
     }
 
@@ -159,8 +160,14 @@ object AnnualRecap {
                     return@repeat
                 }
             }
-            if (msg.contains("does not exist in \"AnnualRecapYear\"") || UNKNOWN_TYPE_RE.containsMatchIn(msg)) return YearResult.Missing
-            if (msg.isEmpty()) return YearResult.Found(null)
+            if (msg.contains("does not exist in \"AnnualRecapYear\"") || UNKNOWN_TYPE_RE.containsMatchIn(msg)) {
+                Logger.debug("RECAP", "Année absente chez Twitch", year.toString())
+                return YearResult.Missing
+            }
+            if (msg.isEmpty()) {
+                Logger.debug("RECAP", "Rien pour ce compte cette année", year.toString())
+                return YearResult.Found(null)
+            }
             if (msg.contains("unauthenticated", ignoreCase = true)) throw RecapException(true, msg)
             Logger.warn("RECAP", "Rétrospective refusée par Twitch", "$year : ${msg.take(160)}")
             throw RecapException(false, msg)

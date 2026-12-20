@@ -83,6 +83,8 @@ class ChannelPoints(private val scope: CoroutineScope) {
     private val failedClaims = HashSet<String>()
     private val claimAttempts = HashMap<String, Int>()
     private var generation = 0
+    /** Dernières erreurs GQL notées par auth() (pas une ligne par sondage). */
+    private var lastAuthError: String? = null
 
     fun load(login: String, id: String) {
         stop()
@@ -102,6 +104,7 @@ class ChannelPoints(private val scope: CoroutineScope) {
         jobs += scope.launch {
             rewards = fetchRewards().sortedBy { it.cost }
             if (token.isEmpty() || WebSession.expired) {
+                Logger.info("POINTS", "Solde sans session web", "$channelLogin · " + if (token.isEmpty()) "pas de session" else "session expirée")
                 needsWebLogin = true
                 loading = false
                 return@launch
@@ -128,6 +131,7 @@ class ChannelPoints(private val scope: CoroutineScope) {
 
     fun stop() {
         generation++
+        if (jobs.isNotEmpty() && channelLogin.isNotEmpty()) Logger.debug("POINTS", "Suivi des points arrêté", channelLogin)
         jobs.forEach { it.cancel() }
         jobs.clear()
         if (channelLogin.isNotEmpty()) PointsTracker.end(channelLogin)
@@ -147,6 +151,7 @@ class ChannelPoints(private val scope: CoroutineScope) {
         if (!balanceKnown) {
             // Première lecture réussie (celle de l'ouverture avait échoué) : le
             // solde posé tel quel, pas compté comme un gain (« +250 000 »).
+            Logger.info("POINTS", "Solde lu après un échec", "$channelLogin · ${format(b.first)} pts")
             balance = b.first
             balanceKnown = true
         } else if (delta > 0) {
@@ -157,7 +162,10 @@ class ChannelPoints(private val scope: CoroutineScope) {
         } else if (delta < 0) {
             balance = b.first
         }
-        if (b.second == null && pendingClaimId != null) pendingClaimId = null
+        if (b.second == null && pendingClaimId != null) {
+            Logger.info("POINTS", "Coffre plus disponible", channelLogin)
+            pendingClaimId = null
+        }
         val cid = b.second
         if (pendingClaimId == null && cid != null && cid !in failedClaims) {
             pendingClaimId = cid
@@ -243,10 +251,12 @@ class ChannelPoints(private val scope: CoroutineScope) {
     suspend fun redeem(reward: ChannelReward, input: String?): Boolean {
         if (redeeming != null) return false
         if (!balanceKnown) {
+            Logger.info("POINTS", "Rachat impossible", if (needsWebLogin) "session web nécessaire" else "solde inconnu")
             error = AppState.t(if (needsWebLogin) "points_connect_title" else "points_network_error")
             return false
         }
         if (balance < reward.cost) {
+            Logger.info("POINTS", "Rachat impossible", "solde insuffisant · ${reward.cost - balance} pts manquants")
             val missing = reward.cost - balance
             error = "${AppState.t("points_missing")} ${format(missing)} ${AppState.tn("points_unit", missing)}"
             return false
@@ -263,6 +273,7 @@ class ChannelPoints(private val scope: CoroutineScope) {
             val result = WebGql.mutation(WebGql.written(mutation), token, "redeem")
                 ?.obj("data")?.obj("redeemCommunityPointsCustomReward")
             if (result == null) {
+                Logger.warn("POINTS", "Rachat sans réponse", reward.title)
                 error = AppState.t("points_network_error")
                 return false
             }
@@ -314,7 +325,10 @@ class ChannelPoints(private val scope: CoroutineScope) {
             // broadcast_id relu toutes les 10 min, et après une minute refusée :
             // un direct coupé puis relancé (chat resté ouvert) en a un nouveau,
             // et les minutes partaient avec l'ancien (ni points ni coffres).
-            if (gen == generation && (!accepted || minutes % 10 == 0)) fetchBroadcastId()?.let { broadcast = it }
+            if (gen == generation && (!accepted || minutes % 10 == 0)) fetchBroadcastId()?.let {
+                if (it != broadcast) Logger.info("POINTS", "Nouvelle diffusion", "$channelLogin · minutes envoyées avec son broadcast_id")
+                broadcast = it
+            }
         }
     }
 
@@ -335,6 +349,7 @@ class ChannelPoints(private val scope: CoroutineScope) {
         val login = channelLogin
         val sent = Spade.send(spade, b64) ?: return true
         if (sent.first in 200..299) {
+            Logger.trace("POINTS", "Minute regardée comptée", login + if (sent.second) " · par le Worker" else "")
             PointsTracker.addMinute(login)
             return true
         }
@@ -354,9 +369,14 @@ class ChannelPoints(private val scope: CoroutineScope) {
         val spadeRe = Regex("\"spade_url\"\\s*:\\s*\"(https:[^\"]+)\"")
         spadeRe.find(html)?.groupValues?.get(1)?.let { return it.replace("\\/", "/") }
         val settings = Regex("(https://[^\"']+?/config/settings\\.[A-Za-z0-9]+\\.js)").find(html)?.groupValues?.get(1)
-            ?: return null
+        if (settings == null) {
+            Logger.debug("POINTS", "Adresse spade introuvable", "ni spade_url ni fichier de réglages dans la page de la chaîne")
+            return null
+        }
         val js = Http.get(settings, headers, timeout = 15)?.body ?: return null
-        return spadeRe.find(js)?.groupValues?.get(1)?.replace("\\/", "/")
+        val found = spadeRe.find(js)?.groupValues?.get(1)?.replace("\\/", "/")
+        if (found == null) Logger.debug("POINTS", "Adresse spade introuvable", "fichier de réglages sans spade_url")
+        return found
     }
 
     // ── Lectures ──
@@ -364,7 +384,12 @@ class ChannelPoints(private val scope: CoroutineScope) {
         val q = "{ channel(name: \"${Gql.str(channelLogin)}\") { communityPointsSettings { isEnabled customRewards { " +
             "id title cost isEnabled isPaused isInStock isUserInputRequired prompt backgroundColor " +
             "image { url2x } defaultImage { url2x } } } } }"
-        val settings = Gql.raw(q)?.obj("data")?.obj("channel")?.obj("communityPointsSettings") ?: return emptyList()
+        val json = Gql.raw(q)
+        val settings = json?.obj("data")?.obj("channel")?.obj("communityPointsSettings")
+        if (settings == null) {
+            if (json?.has("errors") == true) Logger.warn("POINTS", "Récompenses refusées", "${Gql.errorSummary(json)} · $channelLogin")
+            return emptyList()
+        }
         if (settings.bool("isEnabled") != true) return emptyList()
         return settings.arr("customRewards")?.objects().orEmpty().mapNotNull { r ->
             val id = r.str("id") ?: return@mapNotNull null
@@ -400,9 +425,16 @@ class ChannelPoints(private val scope: CoroutineScope) {
         if (token.isEmpty()) return null
         val r = WebGql.raw(query, token = token)
         if (r.code == 401) {
+            Logger.warn("POINTS", "Session web refusée (401)", "suivi des points arrêté · $channelLogin")
             needsWebLogin = true
             stop()
             return null
+        }
+        // Erreurs GQL dans un 200 : notées une fois par message (sondages toutes les 30 s).
+        val errors = WebGql.errors(r.json)
+        if (errors.isNotEmpty() && errors != lastAuthError) {
+            lastAuthError = errors
+            Logger.warn("POINTS", "Lecture refusée", "$errors · ${Gql.label(query)}")
         }
         return r.data
     }

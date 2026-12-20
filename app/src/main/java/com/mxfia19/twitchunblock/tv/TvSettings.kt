@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Hidden
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.stringPref
 import com.mxfia19.twitchunblock.ui.Choice
 import com.mxfia19.twitchunblock.ui.Group
@@ -80,8 +81,10 @@ private fun HiddenGroup(anchor: FocusRequester) {
     // La ligne réaffichée disparaît : le focus passe d'abord à une voisine,
     // ou au-dessus du groupe pour la dernière (la liste disparaît avec elle).
     fun leave() {
-        if (Hidden.channels.size + Hidden.categories.size + Hidden.tags.size <= 1) runCatching { anchor.requestFocus() }
-        else if (!focus.moveFocus(FocusDirection.Down)) focus.moveFocus(FocusDirection.Up)
+        if (Hidden.channels.size + Hidden.categories.size + Hidden.tags.size <= 1) {
+            runCatching { anchor.requestFocus() }
+                .onFailure { Logger.trace("TV", "Focus non posé au-dessus des masqués", it.javaClass.simpleName) }
+        } else if (!focus.moveFocus(FocusDirection.Down)) focus.moveFocus(FocusDirection.Up)
     }
     Group(AppState.t("hidden_title")) {
         Text(AppState.t("hidden_sub"), color = TU.muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
@@ -126,7 +129,9 @@ private fun HiddenList(leave: () -> Unit, anchor: FocusRequester) {
         }
     }
     LinkRow(AppState.t("unhide_all")) {
+        Logger.trace("TV", "Tout réaffiché", "${Hidden.channels.size} chaîne(s) · ${Hidden.categories.size} catégorie(s) · ${Hidden.tags.size} tag(s)")
         runCatching { anchor.requestFocus() }
+            .onFailure { Logger.trace("TV", "Focus non posé au-dessus des masqués", it.javaClass.simpleName) }
         Hidden.channels.map { it.login }.forEach { Hidden.unhideChannel(it) }
         Hidden.categories.map { it.id }.forEach { Hidden.unhideCategory(it) }
         Hidden.replaceTags(emptyList())

@@ -43,6 +43,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import coil.compose.AsyncImage
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Features
 import com.mxfia19.twitchunblock.core.Format
 import com.mxfia19.twitchunblock.core.History
@@ -158,7 +159,10 @@ fun LibraryScreen(nav: Navigator) {
                     val chat = Downloads.chatCounts[d.vodId]
                     if (chat == Downloads.CHAT_FAILED) {
                         Text(AppState.t("dl_chat_failed") + " · " + AppState.t("retry"), color = TU.primary, fontSize = 12.sp,
-                             modifier = Modifier.clickable { Downloads.retryChat(d.vodId) })
+                             modifier = Modifier.clickable {
+                                 Logger.info("DOWNLOAD", "Chat de la VOD redemandé", d.vodId)
+                                 Downloads.retryChat(d.vodId)
+                             })
                     } else if (chat != null) {
                         Text(if (chat < 0) AppState.t("dl_chat_pending")
                              else AppState.tn("dl_chat_count", chat).replace("{n}", chat.toString()),
@@ -170,7 +174,10 @@ fun LibraryScreen(nav: Navigator) {
                 if (d.failed) {
                     TextButton(onClick = { Downloads.retry(context, d.vodId) }) { Text(AppState.t("retry"), color = TU.primary) }
                 } else if (d.completed && !DownloadExport.progress.containsKey(d.vodId)) {
-                    TextButton(onClick = { DownloadExport.export(context, d) }) { Text(AppState.t("export_data"), color = TU.primary) }
+                    TextButton(onClick = {
+                        Logger.info("DOWNLOAD", "Export de la VOD demandé", d.vodId)
+                        DownloadExport.export(context, d)
+                    }) { Text(AppState.t("export_data"), color = TU.primary) }
                 } else if (resumable) {
                     TextButton(onClick = { Downloads.resume(context, d.vodId) }) { Text(AppState.t("dl_resume"), color = TU.primary) }
                 }
@@ -199,7 +206,11 @@ fun LibraryScreen(nav: Navigator) {
             title = { Text(AppState.t("btn_clear")) },
             text = { Text(AppState.t("confirm")) },
             confirmButton = {
-                TextButton(onClick = { confirmClear = false; History.clear("vod") }) { Text(AppState.t("erase"), color = TU.danger) }
+                TextButton(onClick = {
+                    confirmClear = false
+                    Logger.info("LIBRARY", "Historique des VODs effacé", "${History.vods.size} VOD(s)")
+                    History.clear("vod")
+                }) { Text(AppState.t("erase"), color = TU.danger) }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(AppState.t("cancel"), color = TU.text) } },
             containerColor = TU.surface,
@@ -220,7 +231,10 @@ private fun HistoryVodCard(h: HistoryItem, nav: Navigator) {
                 AsyncImage(model = h.thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
             if (resume > 0) Pill("▶ " + Format.clock(resume / 1000), Modifier.align(Alignment.BottomStart).padding(4.dp))
-            IconButton(onClick = { History.remove(h.term) }, modifier = Modifier.align(Alignment.TopEnd).size(28.dp)) {
+            IconButton(onClick = {
+                Logger.info("LIBRARY", "VOD retirée de l'historique", h.term)
+                History.remove(h.term)
+            }, modifier = Modifier.align(Alignment.TopEnd).size(28.dp)) {
                 Icon(Icons.Filled.Close, contentDescription = AppState.t("delete_vod"), tint = androidx.compose.ui.graphics.Color.White,
                      modifier = Modifier.size(16.dp))
             }

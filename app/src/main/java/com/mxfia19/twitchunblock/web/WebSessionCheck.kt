@@ -1,6 +1,7 @@
 package com.mxfia19.twitchunblock.web
 
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Gql
 import com.mxfia19.twitchunblock.core.Http
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.arr
@@ -38,17 +39,35 @@ object WebSessionCheck {
             return Verdict.Unknown
         }
         if (r.code == 401 || r.code == 403) return Verdict.Invalid
-        if (r.code != 200) return Verdict.Unknown
-        val json = parseJson(r.body) ?: return Verdict.Unknown
-        val data = json.obj("data") ?: return Verdict.Unknown
+        if (r.code != 200) {
+            Logger.debug("WEB", "Vérification impossible", "HTTP ${r.code} — session conservée")
+            return Verdict.Unknown
+        }
+        val json = parseJson(r.body)
+        if (json == null) {
+            Logger.warn("WEB", "Vérification de la session : réponse illisible", "currentUser — session conservée")
+            return Verdict.Unknown
+        }
+        val data = json.obj("data")
+        if (data == null) {
+            Logger.warn("WEB", "Vérification de la session : pas de données", "${Gql.errorSummary(json)} — session conservée")
+            return Verdict.Unknown
+        }
         val user = data.obj("currentUser")
         if (user == null) {
             // currentUser nul = jeton refusé, même en HTTP 200 ; sauf avec des
             // « errors » : panne passagère de Twitch, la session reste.
-            if ((json.arr("errors")?.length() ?: 0) > 0) return Verdict.Unknown
+            if ((json.arr("errors")?.length() ?: 0) > 0) {
+                Logger.warn("WEB", "Vérification de la session : erreurs de Twitch", "${Gql.errorSummary(json)} — session conservée")
+                return Verdict.Unknown
+            }
             return Verdict.Invalid
         }
-        val id = user.str("id") ?: return Verdict.Unknown
+        val id = user.str("id")
+        if (id == null) {
+            Logger.warn("WEB", "Vérification de la session : compte sans id", "session conservée")
+            return Verdict.Unknown
+        }
         return Verdict.Valid(id, user.str("login") ?: "")
     }
 
@@ -62,7 +81,10 @@ object WebSessionCheck {
         val verdict = identity(token)
         // Autre session entre-temps (nouvelle connexion, déconnexion) : ce
         // verdict-là ne la concerne pas.
-        if (WebSession.token != token) return
+        if (WebSession.token != token) {
+            Logger.trace("WEB", "Vérification ignorée : session changée entre-temps")
+            return
+        }
         when (verdict) {
             is Verdict.Unknown -> Unit
             is Verdict.Invalid -> {

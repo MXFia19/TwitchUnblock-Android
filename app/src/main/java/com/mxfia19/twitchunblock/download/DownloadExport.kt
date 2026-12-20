@@ -42,7 +42,11 @@ object DownloadExport {
         progress[item.vodId] = 0f
         val app = context.applicationContext
         MediaFiles.scope.launch {
-            val plan = withContext(Dispatchers.IO) { runCatching { plan(app, item.uri) }.getOrNull() }
+            val plan = withContext(Dispatchers.IO) {
+                runCatching { plan(app, item.uri) }
+                    .onFailure { e -> Logger.warn("DOWNLOAD", "Playlist de l'export non lue", "${item.vodId} · ${e.javaClass.simpleName}") }
+                    .getOrNull()
+            }
             if (plan == null || plan.segments.isEmpty()) {
                 progress.remove(item.vodId)
                 Logger.warn("DOWNLOAD", "Export impossible : playlist illisible", item.vodId)

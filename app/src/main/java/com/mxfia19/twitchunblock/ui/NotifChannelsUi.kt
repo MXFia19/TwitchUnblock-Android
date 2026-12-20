@@ -79,6 +79,7 @@ fun NotifChannelsDialog(onClose: () -> Unit) {
             // Liste du compte illisible : rien plutôt qu'une liste amputée.
             val account = BrowseApi.followedLogins()
             if (account == null) {
+                Logger.warn("NOTIF", "Chaînes des notifications non chargées", "suivis du compte illisibles")
                 failed = true
                 channels = emptyList()
                 return@LaunchedEffect

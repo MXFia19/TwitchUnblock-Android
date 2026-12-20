@@ -234,6 +234,7 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
     DisposableEffect(landscape, pip) {
         val window = activity?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        Logger.trace("PLAYER", "Orientation", (if (landscape) "paysage" else "portrait") + if (pip) " · image dans l'image" else "")
         if (landscape || pip) {
             controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller?.hide(WindowInsetsCompat.Type.systemBars())
@@ -294,7 +295,7 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
         if (liveLogin != null) {
             LiveExtras(points, events, pinned, raids,
                        onJoinRaid = { nav.play(PlayRequest.Live(it)) },
-                       onOpenRewards = { rewardsOpen = true },
+                       onOpenRewards = { rewardsOpen = true; Logger.trace("POINTS", "Récompenses ouvertes", liveLogin) },
                        onWebLogin = { nav.push(Screen.WebLogin) },
                        pointsShown = pointsShown,
                        pointsModifier = Modifier.holdInfoOnTouch())
@@ -307,8 +308,10 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
         forcedLandscape = !landscape
         activity?.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                                          else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        Logger.info("PLAYER", if (landscape) "Plein écran quitté (bouton)" else "Plein écran demandé (bouton)")
     }
     BackHandler(enabled = forcedLandscape && landscape) {
+        Logger.trace("PLAYER", "Retour : plein écran quitté")
         forcedLandscape = false
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
@@ -527,7 +530,11 @@ private fun MoreMenu(session: PlaybackSession, nav: Navigator) {
                     for (c in session.chapters) {
                         DropdownMenuItem(
                             text = { Text(Format.clock(c.start.toLong()) + "  " + c.title.ifEmpty { "—" }) },
-                            onClick = { open = false; session.seekTo((c.start * 1000).toLong()) },
+                            onClick = {
+                                open = false
+                                Logger.trace("PLAYER", "Chapitre choisi", Format.clock(c.start.toLong()))
+                                session.seekTo((c.start * 1000).toLong())
+                            },
                         )
                     }
                 }
@@ -568,7 +575,11 @@ private fun MoreMenu(session: PlaybackSession, nav: Navigator) {
                         } else DropdownMenuItem(
                             text = { Text(if (saved != null) AppState.t("dl_section") + "  ✓" else AppState.t("dl_download")) },
                             // Qualité, partie, son d'origine, chat : DownloadDialog (série 6).
-                            onClick = { open = false; if (saved != null) nav.tab(Screen.Library) else MediaUi.downloadOpen = true },
+                            onClick = {
+                                open = false
+                                if (saved != null) nav.tab(Screen.Library) else MediaUi.downloadOpen = true
+                                if (saved == null) Logger.trace("DOWNLOAD", "Fenêtre de téléchargement ouverte", vod)
+                            },
                         )
                     }
                     if (session.chapters.isNotEmpty()) {
@@ -578,6 +589,7 @@ private fun MoreMenu(session: PlaybackSession, nav: Navigator) {
                     if (session.isLive && dvr != null) {
                         DropdownMenuItem(text = { Text(AppState.t("rewind")) }, onClick = {
                             open = false
+                            Logger.info("PLAYER", "Rembobinage du direct", "${session.channelLogin} · VOD $dvr")
                             session.open(PlayRequest.Vod(dvr, session.title, session.channelLogin, rewind = true))
                         })
                     }
@@ -586,6 +598,7 @@ private fun MoreMenu(session: PlaybackSession, nav: Navigator) {
                     if (rewound != null && rewound.rewind && back != null) {
                         DropdownMenuItem(text = { Text(AppState.t("rewind_back")) }, onClick = {
                             open = false
+                            Logger.info("PLAYER", "Rembobinage quitté : retour au direct", back)
                             session.open(PlayRequest.Live(back))
                         })
                     }
@@ -601,7 +614,10 @@ private fun MoreMenu(session: PlaybackSession, nav: Navigator) {
                         DropdownMenuItem(text = { Text(AppState.t(if (casting) "st_cast_stop" else "st_cast")) }, onClick = {
                             open = false
                             if (casting) com.mxfia19.twitchunblock.cast.CastManager.stop()
-                            else com.mxfia19.twitchunblock.cast.CastManager.openPicker(context)
+                            else {
+                                Logger.trace("CAST", "Choix d'un appareil", session.channelLogin)
+                                com.mxfia19.twitchunblock.cast.CastManager.openPicker(context)
+                            }
                         })
                     }
                     // Autre lecteur et lien du flux (ShareClip.kt), comme « Ouvrir
@@ -614,6 +630,7 @@ private fun MoreMenu(session: PlaybackSession, nav: Navigator) {
                         DropdownMenuItem(text = { Text(AppState.t("copy_stream_link")) }, onClick = {
                             open = false
                             clipboard.setText(androidx.compose.ui.text.AnnotatedString(url))
+                            Logger.trace("PLAYER", "Lien du flux copié", session.channelLogin ?: session.vodId)
                             PlayerUi.flash(AppState.t("copied"), 2_000)
                         })
                     }

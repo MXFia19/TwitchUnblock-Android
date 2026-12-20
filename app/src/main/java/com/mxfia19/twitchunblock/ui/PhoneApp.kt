@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Category
 import com.mxfia19.twitchunblock.core.Config
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.player.PlayRequest
 import com.mxfia19.twitchunblock.player.PlaybackSession
 import com.mxfia19.twitchunblock.player.PlayerHolder
@@ -108,12 +109,14 @@ class Navigator {
     fun push(s: Screen) {
         minimizeUnder(s)
         stack.add(s)
+        Logger.trace("NAV", "Page ouverte", "${navName(s)} · pile ${stack.size}")
     }
 
     fun pop(): Boolean {
         if (stack.size <= 1) return false
-        stack.removeAt(stack.lastIndex)
+        val gone = stack.removeAt(stack.lastIndex)
         reopenAfterPop()
+        Logger.trace("NAV", "Page fermée", "${navName(gone)} → ${navName(current)} · pile ${stack.size}")
         return true
     }
 
@@ -121,10 +124,13 @@ class Navigator {
         keepPlaying()
         stack.clear()
         stack.add(s)
+        Logger.trace("NAV", "Onglet", navName(s) + if (mini != null) " · mini-lecteur" else "")
     }
 
     /** Une lecture remplace celle en cours (un seul lecteur à la fois). */
     fun play(request: PlayRequest) {
+        val replaced = stack.lastOrNull { it is Screen.Player || it is Screen.MultiLive } ?: mini
+        Logger.info("NAV", "Lecture demandée", playName(request) + (replaced?.let { " · remplace ${navName(it)}" } ?: ""))
         dropMini()
         stack.removeAll { it is Screen.Player || it is Screen.MultiLive }
         stack.add(Screen.Player(request))
@@ -139,6 +145,7 @@ class Navigator {
 
     /** Multi-live à la place de la lecture en cours. */
     fun multi(first: String?) {
+        Logger.info("NAV", "Multi-live ouvert", first?.let { "@$it" } ?: "vide")
         dropMini()
         stack.removeAll { it is Screen.Player || it is Screen.MultiLive }
         stack.add(Screen.MultiLive(first))
@@ -257,6 +264,27 @@ fun PhoneApp(nav: Navigator) {
           }
         }
     }
+}
+
+/** Écran pour le journal : son nom et ce qu'il montre (chaîne, catégorie,
+ *  VOD), jamais de donnée perso. */
+internal fun navName(s: Screen): String = when (s) {
+    is Screen.Channel -> "Channel @" + s.login
+    is Screen.CategoryPage -> "CategoryPage " + s.category.name + " (" + s.category.id + ")"
+    is Screen.FeedbackThread -> "FeedbackThread " + s.id
+    is Screen.Player -> "Player " + playName(s.request)
+    is Screen.MultiLive -> "MultiLive" + (s.first?.let { " @$it" } ?: "")
+    else -> s.javaClass.simpleName
+}
+
+/** Lecture pour le journal : type, chaîne, identifiant de VOD ou de clip. */
+internal fun playName(r: PlayRequest): String = when (r) {
+    is PlayRequest.Live -> "Live @" + r.login
+    is PlayRequest.Vod -> "Vod " + r.id + (r.channel?.let { " @$it" } ?: "") +
+        (if (r.startMs >= 0) " · départ ${r.startMs / 1000} s" else "") + (if (r.rewind) " · rembobinage" else "")
+    is PlayRequest.Clip -> "Clip " + r.slug
+    is PlayRequest.Download -> "Download " + r.vodId
+    is PlayRequest.Recovered -> "Recovered " + r.stream.streamId + " @" + r.stream.login
 }
 
 /** Clé d'une page de la pile : sa place et ce qu'elle montre (texte simple,

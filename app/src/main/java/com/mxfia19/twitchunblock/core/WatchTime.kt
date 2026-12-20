@@ -21,7 +21,10 @@ object WatchTime {
     /** Score de chaque chaîne (pseudo en minuscules), en secondes, à l'instant `now`. */
     fun scores(now: Long = System.currentTimeMillis()): Map<String, Double> {
         val raw = AppState.prefs.getString(KEY, null) ?: return emptyMap()
-        val o = runCatching { JSONObject(raw) }.getOrNull() ?: return emptyMap()
+        val o = runCatching { JSONObject(raw) }.getOrNull() ?: run {
+            Logger.trace("APP", "Temps regardé illisible", "${raw.length} caractères")
+            return emptyMap()
+        }
         val out = HashMap<String, Double>()
         for (login in o.keys()) {
             val v = o.optJSONArray(login) ?: continue

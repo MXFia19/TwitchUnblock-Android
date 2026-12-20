@@ -90,6 +90,7 @@ fun CustomWorkerField() {
         val raw = text.trim()
         // Trafic en clair bloqué par Android : refusé avec la raison.
         if (raw.lowercase().startsWith("http://")) {
+            Logger.info("SETTINGS", "Worker personnel refusé", "http:// bloqué par Android")
             result = "expert_http_android"
             resultOk = false
             resultFor = normalizeWorker(raw)
@@ -97,6 +98,7 @@ fun CustomWorkerField() {
         }
         val base = normalizeWorker(raw)
         if (base == null) {
+            Logger.info("SETTINGS", "Worker personnel refusé", "adresse invalide")
             result = "expert_bad"
             resultOk = false
             resultFor = null
@@ -219,7 +221,9 @@ fun BackupRows() {
         scope.launch {
             try {
                 val text = Backup.export(Backup.accountFollows())
-                message = AppState.t(if (Backup.writeTo(context, target, text)) "export_done" else "file_write_failed")
+                val ok = Backup.writeTo(context, target, text)
+                if (ok) Logger.info("BACKUP", "Sauvegarde exportée", "${text.length} caractères")
+                message = AppState.t(if (ok) "export_done" else "file_write_failed")
             } finally {
                 exporting = false
             }
@@ -228,8 +232,10 @@ fun BackupRows() {
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { source ->
         if (source == null) return@rememberLauncherForActivityResult
         scope.launch {
-            val read = Backup.readFrom(context, source)?.let { Backup.read(it) }
+            val raw = Backup.readFrom(context, source)
+            val read = raw?.let { Backup.read(it) }
             if (read == null) {
+                Logger.warn("BACKUP", "Sauvegarde refusée", if (raw == null) "fichier illisible" else "pas une sauvegarde de l'app · ${raw.length} caractères")
                 message = AppState.t("import_bad")
             } else {
                 message = null
@@ -248,8 +254,14 @@ fun BackupRows() {
     Text(AppState.t("backup_sub"), color = TU.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(12.dp)) {
-        OutlinedButton(onClick = { exporter.launch(Backup.fileName()) }, enabled = !exporting) { Text(AppState.t("export_data"), color = TU.text) }
-        OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) {
+        OutlinedButton(onClick = {
+            Logger.trace("BACKUP", "Export : choix du fichier")
+            exporter.launch(Backup.fileName())
+        }, enabled = !exporting) { Text(AppState.t("export_data"), color = TU.text) }
+        OutlinedButton(onClick = {
+            Logger.trace("BACKUP", "Import : choix du fichier")
+            importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+        }) {
             Text(AppState.t("import_data"), color = TU.text)
         }
         if (exporting) CircularProgressIndicator(color = TU.primary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
@@ -291,7 +303,14 @@ fun BackupRows() {
     }
 
     pending?.let { file ->
-        ImportChoiceDialog { choice -> if (choice == null) pending = null else applyImport(file, choice) }
+        ImportChoiceDialog { choice ->
+            if (choice == null) {
+                Logger.info("BACKUP", "Import annulé")
+                pending = null
+            } else {
+                applyImport(file, choice)
+            }
+        }
     }
     summary?.let { text -> ImportInfoDialog(AppState.t("import_sum_title"), text) { summary = null } }
 }
@@ -407,7 +426,12 @@ fun ChangelogPage(onClose: () -> Unit) {
         failed = false
         versions = null
         val list = Updates.history()
-        if (list.isNullOrEmpty()) failed = true else versions = list
+        if (list.isNullOrEmpty()) {
+            Logger.warn("UPDATE", "Journal des modifications vide", if (list == null) "sans réponse" else "aucune version")
+            failed = true
+        } else {
+            versions = list
+        }
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(TU.bg)) {

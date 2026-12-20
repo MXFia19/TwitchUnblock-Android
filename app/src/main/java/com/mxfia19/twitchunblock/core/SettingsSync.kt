@@ -268,7 +268,7 @@ object SettingsSync {
                 val refused = try {
                     exchange(pull)
                 } catch (e: Exception) {
-                    Logger.warn("SYNC", "Synchronisation des réglages interrompue", e.javaClass.simpleName)
+                    Logger.warn("SYNC", "Synchronisation des réglages interrompue", NetFail.describe(e))
                     false
                 }
                 // Section refusée par le Worker (plus récente chez lui) : relue une fois.
@@ -295,6 +295,7 @@ object SettingsSync {
             sentFrom[name] = s.at
         }
         if (send.length() == 0) return null
+        Logger.info("SYNC", "Envoi des réglages avant changement de compte", sentFrom.keys.sorted().joinToString())
         return scope.launch {
             val res = push(t, send) ?: return@launch
             accepted(t.userId, sentFrom, res)
@@ -356,12 +357,15 @@ object SettingsSync {
             } else if (name == "common" || name == "ios") {
                 // Les deux ont changé : la plus récente.
                 if (r.at < s.at) {
+                    Logger.info("SYNC", "Réglages changés des deux côtés", "$name · ceux de l'appareil, plus récents, l'emportent")
                     send.put(name, JSONObject().put("at", s.at).put("data", outgoing(name, r.data)))
                     sentFrom[name] = s.at
                     continue
                 }
+                Logger.info("SYNC", "Réglages changés des deux côtés", "$name · ceux du compte, plus récents, l'emportent")
                 next = r.data
             } else {
+                Logger.trace("SYNC", "Listes changées des deux côtés : fusion", name)
                 next = merged(name, r.data, s, first = false)
             }
             applySection(name, next)
@@ -393,10 +397,12 @@ object SettingsSync {
         val accepted = res.arr("accepted")?.strings()?.toSet().orEmpty()
         val sections = remoteSections(res)
         var refused = false
+        val refusedNames = mutableListOf<String>()
         for (name in sentFrom.keys) {
             val r = sections[name]
             if (name !in accepted || r == null) {
                 refused = true
+                refusedNames += name
                 continue
             }
             val s = sec(name)
@@ -408,6 +414,9 @@ object SettingsSync {
         }
         saveState()
         if (accepted.isNotEmpty()) Logger.debug("SYNC", "Réglages envoyés", accepted.sorted().joinToString())
+        if (refusedNames.isNotEmpty()) {
+            Logger.info("SYNC", "Sections refusées par le Worker (plus récentes chez lui)", refusedNames.sorted().joinToString())
+        }
         return refused
     }
 
@@ -454,13 +463,16 @@ object SettingsSync {
     private fun fit(send: JSONObject, userId: String): JSONObject {
         val hidden = send.optJSONObject("hidden")?.optJSONObject("data") ?: return send
         fun size() = JSONObject().put("userId", userId).put("sections", send).toString().toByteArray().size
+        var cut = false
         while (size() > MAX_BODY) {
             val ch = hidden.optJSONArray("channels") ?: JSONArray()
             val cats = hidden.optJSONArray("categories") ?: JSONArray()
             if (ch.length() == 0 && cats.length() == 0) break
+            cut = true
             hidden.put("channels", JSONArray((0 until ch.length() * 9 / 10).map { ch.get(it) }))
             hidden.put("categories", JSONArray((0 until cats.length() * 9 / 10).map { cats.get(it) }))
         }
+        if (cut) Logger.warn("SYNC", "Masqués trop nombreux pour l'envoi", "les plus anciens restent sur cet appareil")
         return send
     }
 
@@ -508,7 +520,10 @@ object SettingsSync {
                 if (list != p.logins) p.replace(list)
             }
             else -> {
-                val o = data as? JSONObject ?: return
+                val o = data as? JSONObject ?: run {
+                    Logger.warn("SYNC", "Section reçue illisible", name)
+                    return
+                }
                 for (e in entries.filter { it.section == name }) {
                     if (o.has(e.key)) e.write(o.opt(e.key))
                 }
@@ -721,7 +736,11 @@ object SettingsSync {
     private fun loadState() {
         if (stateLoaded) return
         stateLoaded = true
-        val o = parseJson(AppState.prefs.getString(STATE_KEY, null)) ?: return
+        val raw = AppState.prefs.getString(STATE_KEY, null)
+        val o = parseJson(raw) ?: run {
+            if (raw != null) Logger.warn("SYNC", "État de la synchro illisible", "repart de zéro")
+            return
+        }
         owner = o.str("owner")
         val all = o.obj("sections") ?: return
         val keys = all.keys()
@@ -754,6 +773,8 @@ object SettingsSync {
     private fun adoptOwner(userId: String) {
         loadState()
         if (owner == userId) return
+        // Sans l'identifiant du compte : seulement le cas.
+        Logger.info("SYNC", "Synchro des réglages : nouveau compte", if (owner == null) "première connexion" else "autre compte, dates remises à zéro")
         for (name in sections()) {
             val s = sec(name)
             s.at = 0L
@@ -771,6 +792,7 @@ object SettingsSync {
     private fun noteChanges(): Boolean {
         var touched = false
         var dated = false
+        val changed = mutableListOf<String>()
         for (name in sections()) {
             val s = sec(name)
             val sum = digest(digestData(name))
@@ -778,11 +800,13 @@ object SettingsSync {
             if (s.sum != null) {
                 s.at = maxOf(System.currentTimeMillis(), s.srv + 1)
                 dated = true
+                changed += name
             }
             s.sum = sum
             touched = true
         }
         if (touched) saveState()
+        if (changed.isNotEmpty()) Logger.trace("SYNC", "Réglages changés ici, à envoyer", changed.joinToString())
         return dated
     }
 

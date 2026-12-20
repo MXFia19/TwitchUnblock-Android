@@ -74,6 +74,7 @@ import com.mxfia19.twitchunblock.chat.TwitchEmotes
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Features
 import com.mxfia19.twitchunblock.core.Format
+import com.mxfia19.twitchunblock.core.Logger
 
 /**
  * Fiche d'une personne du chat (son message, son pseudo ou une mention
@@ -358,7 +359,7 @@ private fun EmoteContent(emote: ChatToken.Emote, onInsert: ((String) -> Unit)?, 
     }
     emotePage(emote)?.let { (name, url) ->
         Text("↗ " + AppState.t("emote_view_on").replace("{p}", name), color = TU.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-             modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(6.dp)).clickable { runCatching { uri.openUri(url) } }.padding(4.dp))
+             modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(6.dp)).clickable { runCatching { uri.openUri(url) }.onFailure { e -> Logger.warn("CHAT", "Page de l'emote non ouverte", "$name — ${e.javaClass.simpleName}: ${e.message}") } }.padding(4.dp))
     }
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = {
@@ -413,7 +414,7 @@ private fun GifContent(gif: ChatToken.Emote) {
     author?.let { Text(AppState.t("chat_gif_by").replace("{a}", it), color = TU.muted, fontSize = 12.sp, textAlign = TextAlign.Center) }
     giphyPage(gif.url)?.let { page ->
         Text("↗ " + AppState.t("emote_view_on").replace("{p}", "GIPHY"), color = TU.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-             modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(6.dp)).clickable { runCatching { uri.openUri(page) } }.padding(4.dp))
+             modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(6.dp)).clickable { runCatching { uri.openUri(page) }.onFailure { e -> Logger.warn("CHAT", "Page GIPHY non ouverte", "${e.javaClass.simpleName}: ${e.message}") } }.padding(4.dp))
     }
     Button(onClick = {
         clipboard.setText(AnnotatedString(gif.url))

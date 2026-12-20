@@ -94,7 +94,12 @@ class ChannelDrops(private val scope: CoroutineScope) {
         val q = "query(\$id: ID!) { user(id: \$id) { channel { viewerDropCampaigns { id name endAt detailsURL " +
             "game { id name displayName } timeBasedDrops { name requiredMinutesWatched " +
             "benefitEdges { benefit { name imageAssetURL } } } } } } }"
-        val channel = Gql.raw(q, Gql.vars("id" to cid))?.obj("data")?.obj("user")?.obj("channel") ?: return
+        val json = Gql.raw(q, Gql.vars("id" to cid))
+        val channel = json?.obj("data")?.obj("user")?.obj("channel")
+        if (channel == null) {
+            if (json?.has("errors") == true) Logger.warn("DROPS", "Drops de la chaîne refusés", Gql.errorSummary(json))
+            return
+        }
         if (cid != channelId) return
         val skip = dismissed().toSet()
         val now = System.currentTimeMillis()
@@ -120,7 +125,10 @@ class ChannelDrops(private val scope: CoroutineScope) {
                 specialEvent = isSpecialEvents(game),
             )
         }
-        if (found != campaigns) campaigns = found
+        if (found != campaigns) {
+            if (found.isNotEmpty()) Logger.debug("DROPS", "Drops de la chaîne", "${found.size} campagnes · ${found.first().game}")
+            campaigns = found
+        }
     }
 
     companion object {

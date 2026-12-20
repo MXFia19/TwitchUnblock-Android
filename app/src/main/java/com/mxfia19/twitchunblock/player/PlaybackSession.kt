@@ -193,6 +193,9 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                     if (readyAt == 0L) readyAt = android.os.SystemClock.elapsedRealtime()
                 }
                 if (playbackState == Player.STATE_BUFFERING) onBuffering()
+                if (playbackState == Player.STATE_ENDED) {
+                    Logger.info("PLAYER", if (isLive) "Fin du flux du direct" else "Fin de la vidéo", channelLogin ?: vodId ?: "?")
+                }
             }
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
@@ -261,6 +264,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     fun bandwidth(key: String): Int = estimatedBandwidth(key, master.links.keys, master.variants)
 
     fun open(req: PlayRequest) {
+        Logger.trace("PLAYER", "Ouverture demandée", describe(req) + if (main) "" else " · lecture secondaire")
         saveProgress()
         job?.cancel()
         tickJob?.cancel()
@@ -358,6 +362,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                 // (pas une partie seulement : la VOD entière reste en ligne).
                 val saved = Downloads.find(req.id)
                 if (saved != null && saved.completed && !saved.isPart) {
+                    Logger.trace("PLAYER", "VOD déjà téléchargée : lecture hors ligne", req.id)
                     open(PlayRequest.Download(req.id))
                     return
                 }
@@ -414,9 +419,12 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
             is PlayRequest.Download -> {
                 val item = Downloads.find(req.vodId)
                 if (item == null) {
+                    Logger.warn("PLAYER", "VOD téléchargée introuvable", req.vodId)
                     state = State.Error("err_vod_unavailable")
                     return
                 }
+                Logger.info("PLAYER", "Lecture d'une VOD téléchargée",
+                            "${req.vodId} · ${item.quality.ifEmpty { "Source" }}" + if (item.isPart) " · partie" else "")
                 title = item.title
                 val login = item.channel.takeIf { it.isNotEmpty() }
                 setChannel(login, login)
@@ -437,6 +445,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                 source = null
                 val m = VodApi.recoverResolve(st)
                 if (m == null) {
+                    Logger.warn("PLAYER", "Diffusion passée introuvable sur le CDN", st.login)
                     state = State.Error("err_vod_unavailable")
                     return
                 }
@@ -448,6 +457,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
             is PlayRequest.Clip -> {
                 val c = BrowseApi.clip(req.slug)
                 if (c == null) {
+                    Logger.warn("PLAYER", "Clip introuvable", req.slug)
                     state = State.Error("err_clip_unavailable")
                     return
                 }
@@ -679,9 +689,11 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     fun setSleepTimer(minutes: Int?) {
         sleepJob?.cancel()
         if (minutes == null) {
+            if (sleepAt != null) Logger.info("PLAYER", "Minuterie annulée")
             sleepAt = null
             return
         }
+        Logger.info("PLAYER", "Minuterie réglée", "$minutes min")
         val at = System.currentTimeMillis() + minutes * 60_000L
         sleepAt = at
         sleepJob = scope.launch {
@@ -695,12 +707,13 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun onError(error: PlaybackException) {
         errors++
-        Logger.warn("PLAYER", "Erreur de lecture", "${error.errorCodeName} (${errors})")
+        val http = httpError(error)
+        Logger.warn("PLAYER", "Erreur de lecture", "${error.errorCodeName} (${errors}) · ${error.cause?.javaClass?.simpleName ?: "?"}" +
+            (http?.let { " · HTTP ${it.responseCode} · ${it.dataSpec.uri.host ?: "?"}" } ?: ""))
         // Segment de VOD refusé (403) : souvent l'original d'un passage coupé,
         // sondé « servi » puis effacé. Sans ça, chaque relance relisait la même
         // playlist gardée et retombait dessus. Plus d'originaux pour cette VOD :
         // la relance ci-dessous relit une playlist sans eux.
-        val http = httpError(error)
         if (!isLive && http != null && http.responseCode == 403) VodUnmute.distrust(http.dataSpec.uri.toString())
         // Qualité refusée par le CDN (403, 404, 410) : sa playlist, tout de
         // suite (la relire ne sert à rien, et ExoPlayer l'a déjà relue trois
@@ -711,6 +724,8 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         if (playlistRefused && otherQualityAfterRefusal(refused.toString())) return
         if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW || errors <= 3) {
             // Direct trop loin derrière, ou coupure passagère : on reprend.
+            Logger.trace("PLAYER", "Relance après une erreur",
+                         "dans ${if (errors <= 1) 500 else 2000} ms" + if (isLive) " · bord du direct" else "")
             retryJob?.cancel()
             retryJob = scope.launch {
                 delay(if (errors <= 1) 500L else 2000L)
@@ -722,6 +737,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         }
         if (refused != null && otherQualityAfterRefusal(refused.toString())) return
         if (!isClip) Usage.count(if (isLive) "live_play_fail" else "vod_play_fail")
+        Logger.error("PLAYER", "Lecture abandonnée après les relances", "${error.errorCodeName} · $errors erreurs")
         state = State.Error(if (isOffline) "err_vod_unavailable" else "err_playback")
     }
 
@@ -838,6 +854,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     }
 
     fun release() {
+        Logger.trace("PLAYER", "Lecture fermée", request?.let { describe(it) } ?: "rien d'ouvert")
         saveProgress()
         job?.cancel()
         tickJob?.cancel()
@@ -852,6 +869,15 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     }
 
     companion object {
+        /** Ce qu'on demande à lire, pour le journal (chaîne ou identifiant, jamais d'adresse). */
+        fun describe(req: PlayRequest): String = when (req) {
+            is PlayRequest.Live -> "direct ${req.login}"
+            is PlayRequest.Vod -> "VOD ${req.id}" + if (req.rewind) " (rembobinage)" else ""
+            is PlayRequest.Clip -> "clip ${req.slug}"
+            is PlayRequest.Download -> "VOD téléchargée ${req.vodId}"
+            is PlayRequest.Recovered -> "diffusion passée ${req.stream.login}"
+        }
+
         /** Refus du CDN (qualité ou fichier absent), pas une coupure du réseau. */
         private val REFUSED_CODES = setOf(403, 404, 410)
 

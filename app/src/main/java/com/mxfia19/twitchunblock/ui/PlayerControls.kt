@@ -85,6 +85,7 @@ fun BoxScope.PlayerTopOverlay(session: PlaybackSession, nav: Navigator, raid: Ra
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         RoundAction(if (muted) BrowseIcons.volumeOff else BrowseIcons.volumeUp, AppState.t("pb_mute")) {
             session.player.volume = if (muted) 1f else 0f
+            Logger.trace("PLAYER", if (muted) "Son rendu (bouton)" else "Son coupé (bouton)")
             PlayerUi.flash(AppState.t(if (muted) "player_unmuted" else "player_muted"))
         }
         RoundAction(Icons.Filled.Refresh, AppState.t("pb_refresh")) { reloadSource(session) }
@@ -236,6 +237,7 @@ fun ChapterDialogHost(session: PlaybackSession) {
                     val color = if (i == current) TU.primary else TU.text
                     Row(Modifier.fillMaxWidth().clickable {
                         ChapterUi.open = false
+                        Logger.trace("PLAYER", "Chapitre choisi", Format.clock(c.start.toLong()))
                         session.seekTo((c.start * 1000).toLong())
                     }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(Format.clock(c.start.toLong()), color = if (i == current) TU.primary else TU.muted, fontSize = 13.sp)

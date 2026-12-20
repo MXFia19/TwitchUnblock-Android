@@ -37,7 +37,10 @@ object ProxyToken {
     @Synchronized
     private fun load() {
         if (loaded) return
-        val prefs = try { AppState.prefs } catch (e: Exception) { return }   // pas encore ouvertes
+        val prefs = try { AppState.prefs } catch (e: Exception) {
+            Logger.trace("PROXY", "Jeton de séance : préférences pas encore ouvertes", e.javaClass.simpleName)
+            return
+        }
         loaded = true
         val v = prefs.getString(KEY, null)
         val exp = prefs.getLong(KEY_EXP, 0L)
@@ -80,12 +83,19 @@ object ProxyToken {
     private fun keep(v: String, exp: Long) {
         if (!FORMAT.matches(v) || exp <= System.currentTimeMillis()) return
         load()
-        if (current() != null && exp <= expires) return
+        val had = current() != null
+        if (had && exp <= expires) return
         value = v
         expires = exp
+        // Jamais la valeur : seulement sa durée.
+        val minutes = (exp - System.currentTimeMillis()) / 60_000
+        if (had) Logger.trace("PROXY", "Jeton de séance renouvelé", "valable $minutes min")
+        else Logger.info("PROXY", "Jeton de séance reçu", "valable $minutes min")
         try {
             AppState.prefs.edit().putString(KEY, v).putLong(KEY_EXP, exp).apply()
-        } catch (e: Exception) {}
+        } catch (e: Exception) {
+            Logger.warn("PROXY", "Jeton de séance non enregistré", NetFail.describe(e))
+        }
     }
 
     /** Avant de fabriquer une adresse /api/proxy de `base` : sans jeton

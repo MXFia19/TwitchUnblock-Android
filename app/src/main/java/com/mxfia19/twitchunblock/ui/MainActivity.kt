@@ -23,6 +23,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Auth
 import com.mxfia19.twitchunblock.core.Links
 import com.mxfia19.twitchunblock.core.News
@@ -129,6 +130,7 @@ class MainActivity : ComponentActivity() {
         if (openFromNotice(intent, navigator)) return
         if (com.mxfia19.twitchunblock.core.SettingsTransfer.receive(this, intent, lifecycleScope)) return
         val login = Links.liveLink(intent?.data) ?: return
+        Logger.info("NAV", "Lien reçu : direct", login)
         // « Regarder » ne ferme pas la notification d'elle-même.
         NotificationManagerCompat.from(this).cancel(LiveNotifier.notificationId(login))
         navigator.play(PlayRequest.Live(login))
@@ -150,6 +152,7 @@ class MainActivity : ComponentActivity() {
             setPictureInPictureParams(pipParams())
         } catch (e: Exception) {
             // Image dans l'image coupée par le système pour l'app.
+            Logger.trace("PLAYER", "Réglages de l'image dans l'image refusés", "${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
@@ -185,6 +188,7 @@ class MainActivity : ComponentActivity() {
                 enterPictureInPictureMode(pipParams())
             } catch (e: Exception) {
                 // Refusé par le système.
+                Logger.warn("PLAYER", "Image dans l'image refusée en quittant l'app", "${e.javaClass.simpleName}: ${e.message}")
             }
         }
     }
@@ -195,12 +199,15 @@ class MainActivity : ComponentActivity() {
         return try {
             enterPictureInPictureMode(pipParams())
         } catch (e: Exception) {
+            Logger.warn("PLAYER", "Image dans l'image refusée", "${e.javaClass.simpleName}: ${e.message}")
             false
         }
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        Logger.info("PLAYER", if (isInPictureInPictureMode) "Image dans l'image ouverte" else "Image dans l'image fermée",
+            if (navigator.mini != null) "mini-lecteur" else navName(navigator.current))
         PipState.active = isInPictureInPictureMode
         // Série 6 : fenêtre agrandie, le lecteur réduit revient en grand sur la même lecture (MiniPlayer.kt).
         if (!isInPictureInPictureMode && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navigator.expand()

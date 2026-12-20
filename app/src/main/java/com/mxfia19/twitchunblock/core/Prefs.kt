@@ -14,8 +14,44 @@ class StringPref(private val key: String, private val default: String, loadNow: 
     fun load() { value = read() }
 
     fun set(v: String) {
+        val changed = v != value
         value = v
         AppState.prefs.edit().putString(key, v).apply()
+        if (changed) PrefLog.changed(key, PrefLog.text(key, v))
+    }
+}
+
+/** Réglage changé par set() (jamais par load()), noté au journal une fois
+ *  ses changements arrêtés depuis 1,5 s : un curseur glissé ou un texte
+ *  tapé ne donne qu'une ligne, avec la dernière valeur. Un texte sensible
+ *  (adresse, identifiant, pseudo…) est masqué ; une liste de mots ne donne
+ *  que son nombre d'éléments (WordsPref). */
+internal object PrefLog {
+    private val SENSITIVE = listOf("token", "key", "secret", "pass", "proxy", "worker", "url", "cookie", "auth",
+                                   "custom_source", "pseudo", "user")
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val pending = HashMap<String, Runnable>()
+
+    /** Valeur d'un réglage texte telle que notée : « *** » si la clé est sensible. */
+    fun text(key: String, v: String): String {
+        val k = key.lowercase()
+        return when {
+            v.isEmpty() -> "(vide)"
+            SENSITIVE.any { k.contains(it) } -> "***"
+            else -> v.take(100)
+        }
+    }
+
+    fun changed(key: String, value: String) {
+        val line = "$key = $value"
+        val run = object : Runnable {
+            override fun run() {
+                synchronized(pending) { if (pending[key] === this) pending.remove(key) }
+                Logger.info("SETTINGS", "Réglage changé", line)
+            }
+        }
+        synchronized(pending) { pending.put(key, run)?.let { handler.removeCallbacks(it) } }
+        handler.postDelayed(run, 1500)
     }
 }
 

@@ -53,6 +53,7 @@ object Usage {
         if (on) {
             // Rallumé : plus rien à effacer.
             AppState.prefs.edit().remove(FORGET_PENDING).apply()
+            if (!was) Logger.info("USAGE", "Comptage d'utilisation rallumé")
         } else if (was) {
             scope.launch { forget() }
         }
@@ -128,14 +129,22 @@ object Usage {
         val last = AppState.prefs.getLong(LAST, 0L)
         if (!force && System.currentTimeMillis() - last < INTERVAL) return
         // Réserve du quota du Worker (QuotaPause) : les compteurs attendent, gardés ici.
-        if (QuotaPause.active) return
+        if (QuotaPause.active) {
+            Logger.trace("USAGE", "Signal en attente (réserve du quota)")
+            return
+        }
         val base = CustomWorker.base
         // Vérifié une fois par adresse, comme l'Apple TV : la vérification
         // doublait chaque signal, et chaque requête compte dans le quota du
         // jour du Worker.
         if (AppState.prefs.getString(PLATFORM_OK, null) != base) {
             val platforms = parseJson(Http.get("$base/api/ping", timeout = 10)?.body)?.arr("platforms")?.strings()
-            if (platforms == null || "android" !in platforms) return
+            if (platforms == null || "android" !in platforms) {
+                // Sans réponse : déjà noté par NetFail ; Worker qui ne compte pas Android : à dire.
+                if (platforms == null) Logger.trace("USAGE", "Signal non envoyé", "plateformes du Worker illisibles")
+                else Logger.warn("USAGE", "Signal non envoyé", "le Worker ne compte pas Android")
+                return
+            }
             AppState.prefs.edit().putString(PLATFORM_OK, base).apply()
         }
         // Coupé pendant la relecture : rien ne part.

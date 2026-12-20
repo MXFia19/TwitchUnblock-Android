@@ -106,7 +106,11 @@ object MyProxy {
                 builder.proxyAuthenticator(object : Authenticator {
                     override fun authenticate(route: Route?, response: Response): Request? {
                         // Déjà refusés avec ces identifiants : on n'insiste pas.
-                        if (response.request.header("Proxy-Authorization") != null) return null
+                        if (response.request.header("Proxy-Authorization") != null) {
+                            Logger.warn("PROXY", "Mon proxy : identifiants refusés", "HTTP ${response.code}" + (if (slot > 1) " · #$slot" else ""))
+                            return null
+                        }
+                        Logger.trace("PROXY", "Mon proxy demande les identifiants", if (slot > 1) "#$slot" else null)
                         return response.request.newBuilder().header("Proxy-Authorization", credential).build()
                     }
                 })
@@ -204,6 +208,7 @@ object MyProxy {
         val request = try {
             Request.Builder().url(url).header("User-Agent", Config.USER_AGENT).build()
         } catch (e: IllegalArgumentException) {
+            Logger.warn("PROXY", "Mon proxy : adresse de playlist invalide", e.javaClass.simpleName)
             return null
         }
         return c.newCall(request).execute().use { r ->

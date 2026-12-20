@@ -89,12 +89,13 @@ object CastManager {
             cast = c
             available = true
             c.sessionManager.addSessionManagerListener(listener, CastSession::class.java)
+            Logger.trace("CAST", "Cast prêt")
             // Diffusion encore en cours (app relancée) : reprise.
             val current = c.sessionManager.currentCastSession
             if (current != null) attach(current) else rememberActive(false)
             c
         } catch (e: Exception) {
-            Logger.warn("CAST", "Cast indisponible", e.message)
+            Logger.warn("CAST", "Cast indisponible", "${e.javaClass.simpleName}: ${e.message}")
             available = false
             null
         }
@@ -133,7 +134,11 @@ object CastManager {
         pickerOpen = true
         failed = false
         val c = context(ctx) ?: return
-        val sel = c.mergedSelector ?: return
+        val sel = c.mergedSelector ?: run {
+            Logger.warn("CAST", "Recherche des appareils impossible", "sélecteur absent")
+            return
+        }
+        Logger.trace("CAST", "Recherche des appareils")
         selector = sel
         val r = MediaRouter.getInstance(ctx.applicationContext)
         router = r
@@ -143,6 +148,7 @@ object CastManager {
     }
 
     fun closePicker() {
+        if (pickerOpen) Logger.trace("CAST", "Fin de la recherche des appareils", "${routes.size} trouvé(s)")
         pickerOpen = false
         router?.removeCallback(routerCallback)
     }
@@ -168,6 +174,7 @@ object CastManager {
     fun load(item: Item) {
         val client = session?.remoteMediaClient
         if (client == null) {
+            Logger.trace("CAST", "Direct en attente de la session Cast")
             pending = item
             return
         }
@@ -200,11 +207,13 @@ object CastManager {
     }
 
     fun togglePlayback() {
+        Logger.trace("CAST", "Lecture ou pause sur l'appareil")
         session?.remoteMediaClient?.togglePlayback()
     }
 
     /** Fin de la diffusion : la lecture reprend sur le téléphone (ended). */
     fun stop() {
+        Logger.info("CAST", "Diffusion arrêtée depuis le téléphone")
         cast?.sessionManager?.endCurrentSession(true)
     }
 
@@ -251,6 +260,7 @@ object CastManager {
 
     private val listener = object : SessionManagerListener<CastSession> {
         override fun onSessionStarting(session: CastSession) {
+            Logger.trace("CAST", "Session Cast : démarrage")
             connecting = true
         }
 
@@ -263,17 +273,26 @@ object CastManager {
             Logger.warn("CAST", "Connexion à l'appareil refusée", error.toString())
         }
 
-        override fun onSessionEnding(session: CastSession) {}
+        override fun onSessionEnding(session: CastSession) {
+            Logger.trace("CAST", "Session Cast : fin en cours")
+        }
 
-        override fun onSessionEnded(session: CastSession, error: Int) = ended()
+        override fun onSessionEnded(session: CastSession, error: Int) {
+            if (error != 0) Logger.warn("CAST", "Diffusion terminée sur une erreur", "code $error")
+            ended()
+        }
 
         override fun onSessionResuming(session: CastSession, sessionId: String) {
+            Logger.trace("CAST", "Session Cast : reprise")
             connecting = true
         }
 
         override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = attach(session)
 
-        override fun onSessionResumeFailed(session: CastSession, error: Int) = ended()
+        override fun onSessionResumeFailed(session: CastSession, error: Int) {
+            Logger.warn("CAST", "Reprise de la diffusion impossible", "code $error")
+            ended()
+        }
 
         // Liaison perdue un moment (réseau, appareil en veille) : l'écran
         // dit « connexion… » au lieu de rester figé sur « diffusion ».

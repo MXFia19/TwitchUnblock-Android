@@ -39,11 +39,16 @@ object Backup {
             val out = try {
                 context.contentResolver.openOutputStream(target, "wt")
             } catch (e: IllegalArgumentException) {
+                Logger.debug("BACKUP", "Mode « wt » refusé, repli sur « w »", e.javaClass.simpleName)
                 context.contentResolver.openOutputStream(target)
             } catch (e: java.io.FileNotFoundException) {
+                Logger.debug("BACKUP", "Mode « wt » refusé, repli sur « w »", e.javaClass.simpleName)
                 context.contentResolver.openOutputStream(target)
             }
-            out?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+            if (out == null) Logger.warn("BACKUP", "Export impossible", "aucun flux du fournisseur")
+            val written = out?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+            if (written) Logger.info("BACKUP", "Sauvegarde exportée", "${text.length} caractères")
+            written
         } catch (e: Exception) {
             Logger.warn("BACKUP", "Export impossible", e.message)
             false
@@ -55,14 +60,19 @@ object Backup {
      *  refusé sans tout charger en mémoire. null : illisible ou trop gros. */
     suspend fun readFrom(context: Context, source: Uri): String? = withContext(Dispatchers.IO) {
         try {
-            context.contentResolver.openInputStream(source)?.use { input ->
+            val stream = context.contentResolver.openInputStream(source)
+            if (stream == null) Logger.warn("BACKUP", "Fichier non lu", "aucun flux du fournisseur")
+            stream?.use { input ->
                 val out = ByteArrayOutputStream()
                 val buf = ByteArray(64 * 1024)
                 while (true) {
                     val n = input.read(buf)
                     if (n < 0) break
                     out.write(buf, 0, n)
-                    if (out.size() > MAX_BYTES) return@use null
+                    if (out.size() > MAX_BYTES) {
+                        Logger.warn("BACKUP", "Fichier non lu", "plus de $MAX_BYTES octets")
+                        return@use null
+                    }
                 }
                 String(out.toByteArray(), Charsets.UTF_8)
             }
@@ -70,6 +80,7 @@ object Backup {
             Logger.warn("BACKUP", "Import illisible", e.message)
             null
         } catch (e: OutOfMemoryError) {
+            Logger.warn("BACKUP", "Import trop gros pour la mémoire", e.javaClass.simpleName)
             null
         }
     }
@@ -101,7 +112,11 @@ object Backup {
      *  ou sans réponse. */
     suspend fun accountFollows(): List<String> {
         if (AppState.user == null || AppState.token == null) return emptyList()
-        val list = withTimeoutOrNull(10_000) { BrowseApi.followedLogins() } ?: return emptyList()
+        val list = withTimeoutOrNull(10_000) { BrowseApi.followedLogins() }
+        if (list == null) {
+            Logger.warn("BACKUP", "Chaînes suivies du compte non relues", "export sans elles")
+            return emptyList()
+        }
         return list.map { it.lowercase() }.filter { Links.isValidLogin(it) }.distinct()
     }
 
@@ -286,9 +301,20 @@ object Backup {
     /** Lit une sauvegarde sans rien appliquer ; null si le fichier n'en est
      *  pas une (app, iPhone ou site, toute version). */
     fun read(text: String): Pending? {
-        if (text.length > MAX_BYTES) return null
-        val root = parseJson(text) ?: return null
-        if (root.str("format") != FORMAT) return null
+        if (text.length > MAX_BYTES) {
+            Logger.warn("BACKUP", "Pas une sauvegarde", "trop gros (${text.length} caractères)")
+            return null
+        }
+        val root = parseJson(text)
+        if (root == null) {
+            Logger.warn("BACKUP", "Pas une sauvegarde", "JSON illisible")
+            return null
+        }
+        if (root.str("format") != FORMAT) {
+            Logger.warn("BACKUP", "Pas une sauvegarde", "format ${root.str("format") ?: "absent"}")
+            return null
+        }
+        Logger.info("BACKUP", "Sauvegarde lue", "${root.str("platform") ?: "?"} · ${root.str("exportedAt") ?: "?"}")
         return Pending(root)
     }
 
@@ -318,7 +344,10 @@ object Backup {
         val s = root.obj("settings")
         // Épinglées : dans les réglages sous le nom du site, mais ce sont des chaînes.
         s?.arr("pinned")?.strings()?.let { summary.pinned = Pins.merge(it) }
-        if (scope == Scope.CHANNELS_ONLY) return summary
+        if (scope == Scope.CHANNELS_ONLY) {
+            noteImport(summary, scope)
+            return summary
+        }
 
         // Réglages d'abord : une sauvegarde qui rallume « Reprendre les VODs »
         // voyait sinon ses positions écartées (reprise encore coupée ici).
@@ -328,7 +357,14 @@ object Backup {
             summary.settingsIgnored = ignored
         }
         summary.continueWatching = importContinue(root.arr("continueWatching"))
+        noteImport(summary, scope)
         return summary
+    }
+
+    private fun noteImport(s: Summary, scope: Scope) {
+        Logger.info("BACKUP", if (scope == Scope.ALL) "Sauvegarde importée (tout)" else "Sauvegarde importée (chaînes seulement)",
+            "suivies ${s.follows} (+${s.followsSkipped} laissées) · catégories ${s.categories} · épinglées ${s.pinned} · " +
+                "masquées ${s.hidden} · réglages ${s.settings} (${s.settingsIgnored} ignorés) · reprises ${s.continueWatching}")
     }
 
     /** Réglages repris, chaque valeur validée ; ceux de l'iPhone (ios_…)

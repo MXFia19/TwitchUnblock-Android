@@ -61,6 +61,7 @@ import coil.compose.AsyncImage
 import com.mxfia19.twitchunblock.chat.BotCommands
 import com.mxfia19.twitchunblock.chat.ChatClient
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.NoAccount
 
 // Menu ⋯ du chat : les actions qu'on cherche pendant un direct sans les
@@ -95,6 +96,7 @@ fun ChatMenuButton(client: ChatClient, chatOnly: Boolean, onChatOnly: () -> Unit
             }
             MenuEntry(AppState.t("menu_reload_emotes"), AppState.t("menu_reload_emotes_sub")) {
                 menu = false
+                Logger.info("CHAT", "Emotes et badges rechargés à la main", "#${client.channel}")
                 client.reloadAssets()
                 done(AppState.t("menu_reload_emotes"))
             }
@@ -113,6 +115,7 @@ fun ChatMenuButton(client: ChatClient, chatOnly: Boolean, onChatOnly: () -> Unit
             }
             MenuEntry(AppState.t("menu_chatters"), AppState.t("menu_chatters_sub")) {
                 menu = false
+                Logger.trace("CHAT", "Liste des présents ouverte", "#${client.channel}")
                 chatters = true
             }
             MenuEntry(AppState.t("bot_commands"), AppState.t("bot_commands_sub")) {

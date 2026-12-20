@@ -4,6 +4,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.FormBody
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -34,11 +35,9 @@ object NetTrace : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val url = request.url
-        if (!Logger.detailed || url.host in IMAGE_HOSTS || MEDIA.containsMatchIn(url.encodedPath)) return chain.proceed(request)
+        if (!Logger.detailed || isMedia(url)) return chain.proceed(request)
         val started = android.os.SystemClock.elapsedRealtime()
-        val path = url.pathSegments.joinToString("/") { if (it.length > 40) "…" else it }
-        var target = "${url.host}/$path".take(120)
-        operation(request)?.let { target += " ($it)" }
+        val target = target(request)
         try {
             val response = chain.proceed(request)
             val ms = android.os.SystemClock.elapsedRealtime() - started
@@ -57,6 +56,20 @@ object NetTrace : Interceptor {
         }
     }
 
+    /** Segment vidéo ou image : jamais noté requête par requête. */
+    fun isMedia(url: HttpUrl): Boolean = url.host in IMAGE_HOSTS || MEDIA.containsMatchIn(url.encodedPath)
+
+    /** « hôte/chemin (Opération) » d'une requête : sans paramètres, morceaux
+     *  de plus de 40 caractères masqués, hôte en adresse IP masqué. */
+    fun target(request: Request): String {
+        val url = request.url
+        val path = url.pathSegments.joinToString("/") { if (it.length > 40) "…" else it }
+        val host = if (NetFail.isIp(url.host)) "(adresse IP)" else url.host
+        var target = "$host/$path".take(120)
+        operation(request)?.let { target += " ($it)" }
+        return target
+    }
+
     /** Nom de l'opération d'une requête GQL (« PlaybackAccessToken »). */
     private fun operation(request: Request): String? {
         if (request.url.host != "gql.twitch.tv") return null
@@ -69,6 +82,54 @@ object NetTrace : Interceptor {
         } catch (e: Exception) {
             null
         }
+    }
+}
+
+/** Requêtes de l'app (Http.send, Http.headBytes) en échec — pas de réponse,
+ *  réponse coupée, ou code 400 et plus —, notées une fois en avertissement :
+ *  méthode, hôte et chemin sans paramètres, cause, durée. Laissées au seul
+ *  NetTrace (journal détaillé) : 404/410 (attendus : emotes d'une chaîne
+ *  sans jeu tiers, fichier absent), le refus d'un HEAD (sonde d'existence)
+ *  et la même panne répétée en moins de
+ *  30 s (playlist relue pendant une coupure) ; segments et images jamais
+ *  notés. Adresses IP retirées des messages d'erreur. */
+object NetFail {
+    private const val REPEAT_MS = 30_000L
+    private val last = HashMap<String, Long>()
+    private val IPV4 = Regex("(?<![0-9.])(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?![0-9.])")
+    private val IPV6 = Regex("(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])")
+
+    fun isIp(host: String): Boolean = IPV4.matches(host) || (host.contains(':') && IPV6.matches(host.trim('[', ']')))
+
+    /** Adresses IP d'un texte remplacées par « … ». */
+    fun noIp(text: String): String = IPV6.replace(IPV4.replace(text, "…"), "…")
+
+    /** Texte d'une erreur pour le journal : classe et message, sans adresse IP, 200 caractères au plus. */
+    fun describe(e: Throwable): String = noIp("${e.javaClass.simpleName}: ${e.message}").take(200)
+
+    /** Adresse lisible au journal : sans paramètres ni fragment, jetons et IP retirés. */
+    fun safeUrl(url: String): String = noIp(Logger.scrub(url.substringBefore('?').substringBefore('#'))).take(120)
+
+    fun note(request: Request, cause: String, started: Long, viaProxy: Boolean, code: Int = 0) {
+        val url = request.url
+        // HEAD avec réponse : sonde d'existence (storyboard d'une VOD, passages coupés), refus attendu.
+        if (code == 404 || code == 410 || NetTrace.isMedia(url) || (code > 0 && request.method == "HEAD")) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val ms = now - started
+        val key = "${request.method} ${url.host}${url.encodedPath} $cause"
+        val repeated = synchronized(last) {
+            val before = last[key]
+            if (before != null && now - before < REPEAT_MS) {
+                true
+            } else {
+                if (last.size > 200) last.clear()
+                last[key] = now
+                false
+            }
+        }
+        if (repeated) return
+        Logger.warn("NET", "Requête en échec",
+            "${request.method} ${NetTrace.target(request)} · $cause · $ms ms" + (if (viaProxy) " · par Mon proxy" else ""))
     }
 }
 
@@ -88,11 +149,14 @@ object Http {
     suspend fun send(request: Request, timeout: Long = 15, via: OkHttpClient? = null): HttpResult? {
         val base = via ?: client
         val c = if (timeout > 0) base.newBuilder().callTimeout(timeout, TimeUnit.SECONDS).build() else base
+        val started = android.os.SystemClock.elapsedRealtime()
         return suspendCancellableCoroutine { cont ->
             val call = c.newCall(request)
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
+                    // Annulée par l'app (écran quitté) : rien à noter.
+                    if (cont.isActive) NetFail.note(request, NetFail.describe(e), started, via != null)
                     if (cont.isActive) cont.resume(null)
                 }
 
@@ -100,7 +164,11 @@ object Http {
                     val result = try {
                         response.use { HttpResult(it.code, it.body?.string() ?: "", it.header("X-TU-Quota"), it.header("Retry-After")) }
                     } catch (e: IOException) {
+                        if (cont.isActive) NetFail.note(request, "réponse coupée · ${NetFail.describe(e)}", started, via != null)
                         null
+                    }
+                    if (result != null && result.code >= 400 && cont.isActive) {
+                        NetFail.note(request, "HTTP ${result.code}", started, via != null, result.code)
                     }
                     if (cont.isActive) cont.resume(result)
                 }
@@ -111,6 +179,7 @@ object Http {
     private fun builder(url: String, headers: Map<String, String>): Request.Builder? = try {
         Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }
     } catch (e: IllegalArgumentException) {
+        Logger.warn("NET", "Adresse invalide", NetFail.safeUrl(url))
         null   // adresse invalide
     }
 
@@ -132,15 +201,21 @@ object Http {
                           timeout: Long = 8): ByteArray? {
         val b = builder(url, headers) ?: return null
         val c = client.newBuilder().callTimeout(timeout, TimeUnit.SECONDS).build()
+        val request = b.build()
+        val started = android.os.SystemClock.elapsedRealtime()
         return suspendCancellableCoroutine { cont ->
-            val call = c.newCall(b.build())
+            val call = c.newCall(request)
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) NetFail.note(request, NetFail.describe(e), started, false)
                     if (cont.isActive) cont.resume(null)
                 }
 
                 override fun onResponse(call: Call, response: Response) {
+                    if (response.code >= 400 && cont.isActive) {
+                        NetFail.note(request, "HTTP ${response.code}", started, false, response.code)
+                    }
                     val bytes = try {
                         response.use { r ->
                             val source = r.body?.source()
@@ -151,6 +226,7 @@ object Http {
                             }
                         }
                     } catch (e: IOException) {
+                        if (cont.isActive) NetFail.note(request, "réponse coupée · ${NetFail.describe(e)}", started, false)
                         null
                     }
                     if (cont.isActive) cont.resume(bytes)
@@ -179,6 +255,7 @@ object Http {
         val req = try {
             b.method(method, json?.toRequestBody(JSON)).build()
         } catch (e: IllegalArgumentException) {
+            Logger.warn("NET", "Requête impossible", "$method · ${NetFail.describe(e)}")
             return null
         }
         return send(req, timeout)

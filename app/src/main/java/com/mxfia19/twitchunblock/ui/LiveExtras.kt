@@ -61,6 +61,7 @@ import coil.compose.AsyncImage
 import com.mxfia19.twitchunblock.chat.ChatOptions
 import com.mxfia19.twitchunblock.chat.ChatToken
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Features
 import com.mxfia19.twitchunblock.core.Format
 import com.mxfia19.twitchunblock.events.LiveEvents
@@ -145,7 +146,10 @@ fun LiveExtras(
     // Bandeaux fermés gardés par LiveEvents : ils ne reviennent pas à la
     // rotation ni après le panneau des récompenses.
     val closed = events.closed
-    val close = { key: String -> events.closed = events.closed + key }
+    val close = { key: String ->
+        Logger.trace("UI", "Bandeau du direct fermé", key)
+        events.closed = events.closed + key
+    }
     val now = rememberNow()
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     // Fiche d'une emote ou d'un badge du message épinglé.

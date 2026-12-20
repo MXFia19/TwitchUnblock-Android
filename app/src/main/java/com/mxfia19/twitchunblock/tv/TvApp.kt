@@ -58,6 +58,7 @@ import com.mxfia19.twitchunblock.core.CloudSync
 import com.mxfia19.twitchunblock.core.ContinueWatching
 import com.mxfia19.twitchunblock.core.Hidden
 import com.mxfia19.twitchunblock.core.History
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Vod
 import com.mxfia19.twitchunblock.player.PlayRequest
 import com.mxfia19.twitchunblock.ui.CategoryCard
@@ -94,9 +95,20 @@ class TvNav {
     fun push(s: TvScreen) {
         if (s is TvScreen.Player || s is TvScreen.MultiLive) stack.removeAll { it is TvScreen.Player || it is TvScreen.MultiLive }
         stack.add(s)
+        Logger.trace("TV", "Écran ouvert", "${describe(s)} · pile ${stack.size}")
     }
     fun pop() {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
+        Logger.trace("TV", "Retour", "${describe(stack.last())} · pile ${stack.size}")
+    }
+
+    /** Écran en clair pour le journal (chaîne, catégorie, lecture). */
+    private fun describe(s: TvScreen): String = when (s) {
+        TvScreen.Tabs -> "onglets"
+        is TvScreen.Channel -> "chaîne ${s.login}" + if (s.autoplay) " (lecture auto)" else ""
+        is TvScreen.CategoryPage -> "catégorie ${s.category.name}"
+        is TvScreen.Player -> "lecteur · " + com.mxfia19.twitchunblock.player.PlaybackSession.describe(s.request)
+        is TvScreen.MultiLive -> "multi-live" + (s.first?.let { " · $it" } ?: "")
     }
 
     /** « Voir la chaîne » dans le lecteur : il se ferme et la page de la
@@ -105,6 +117,7 @@ class TvNav {
     fun channelFromPlayer(login: String) {
         if (stack.last() is TvScreen.Player) stack.removeAt(stack.lastIndex)
         val top = stack.last()
+        Logger.trace("TV", "Chaîne ouverte depuis le lecteur", login)
         if (top is TvScreen.Channel && top.login.equals(login, ignoreCase = true)) return
         stack.add(TvScreen.Channel(login))
     }
@@ -131,7 +144,9 @@ private fun Modifier.reopen(back: TvReturn, key: String): Modifier {
     if (back.key != key) return this
     LaunchedEffect(Unit) {
         withFrameNanos { }   // carte placée
-        if (runCatching { back.focus.requestFocus() }.isSuccess) back.key = null
+        if (runCatching { back.focus.requestFocus() }
+                .onFailure { Logger.trace("TV", "Focus non rendu à la carte ouverte", "$key · ${it.javaClass.simpleName}") }
+                .isSuccess) back.key = null
     }
     return focusRequester(back.focus)
 }
@@ -179,6 +194,7 @@ fun TvApp(nav: TvNav) {
                 TvTabBar(tab, back) {
                     // Suivies choisie de nouveau : la liste est relue (comme l'Apple TV).
                     if (it == tab && it == 2) following.load(force = true)
+                    if (it != tab) Logger.trace("TV", "Onglet", listOf("accueil", "recherche", "suivies", "compte").getOrElse(it) { "$it" })
                     tab = it
                 }
                 tabsState.SaveableStateProvider(tab) {
@@ -233,6 +249,7 @@ private fun TvTabBar(tab: Int, back: TvReturn, onTab: (Int) -> Unit) {
             back.key = null
         }
         runCatching { first.requestFocus() }
+            .onFailure { Logger.trace("TV", "Focus non posé sur la barre des onglets", it.javaClass.simpleName) }
     }
     val labels = listOf("tab_home", "tv_search", "tv_following", "tv_account")
     Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -466,6 +483,8 @@ private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav, page: TvChan
             model.videos.firstOrNull()?.let { PlayRequest.Vod(it.id, it.title, login) }
         }
         nav.autoplayed(login)
+        Logger.trace("TV", "Lecture auto de la chaîne", "$login · " +
+                     when (request) { is PlayRequest.Live -> "direct"; null -> "rien à lire"; else -> "dernière vidéo" })
         if (request != null) nav.push(TvScreen.Player(request))
     }
     val live = model.info?.error == null && model.info != null

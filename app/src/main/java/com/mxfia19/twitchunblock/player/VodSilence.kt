@@ -1,6 +1,7 @@
 package com.mxfia19.twitchunblock.player
 
 import com.mxfia19.twitchunblock.core.Http
+import com.mxfia19.twitchunblock.core.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import okhttp3.Request
@@ -71,8 +72,20 @@ object VodSilence {
                 }
             }
         }
-        val baseUri = try { URI(base) } catch (e: Exception) { null }
-        val urls = picked.mapNotNull { i -> try { baseUri?.resolve(segs[i])?.toString() } catch (e: Exception) { null } }
+        val baseUri = try {
+            URI(base)
+        } catch (e: Exception) {
+            Logger.trace("VOD", "Son de la VOD : adresse de la playlist illisible", e.javaClass.simpleName)
+            null
+        }
+        val urls = picked.mapNotNull { i ->
+            try {
+                baseUri?.resolve(segs[i])?.toString()
+            } catch (e: Exception) {
+                Logger.trace("VOD", "Son de la VOD : segment à l'adresse illisible", e.javaClass.simpleName)
+                null
+            }
+        }
         return Picked(urls, lines.any { it.startsWith("#EXT-X-MAP") })
     }
 
@@ -244,6 +257,7 @@ object VodSilence {
         val request = try {
             Request.Builder().url(url).header("Range", "bytes=0-${n - 1}").build()
         } catch (e: IllegalArgumentException) {
+            Logger.trace("VOD", "Son de la VOD : adresse du segment refusée", e.javaClass.simpleName)
             return@runInterruptible null
         }
         val client = Http.client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
@@ -261,6 +275,7 @@ object VodSilence {
                 out.toByteArray()
             }
         } catch (e: IOException) {
+            Logger.trace("VOD", "Son de la VOD : segment non lu", "${request.url.host} · ${e.javaClass.simpleName}")
             null
         }
     }

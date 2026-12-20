@@ -1,6 +1,7 @@
 package com.mxfia19.twitchunblock.chat
 
 import com.mxfia19.twitchunblock.core.Http
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.arr
 import com.mxfia19.twitchunblock.core.bool
 import com.mxfia19.twitchunblock.core.obj
@@ -92,6 +93,7 @@ object BotCommands {
         val ch = Http.encode(channel.lowercase())
         val sets = listOf(async { nightbot(ch) }, async { streamElements(ch) }, async { fossabot(ch) }, async { moobot(ch) })
             .mapNotNull { it.await() }
+        Logger.trace("CHAT", "Commandes des bots", "$channel · " + sets.joinToString { "${it.bot} ${it.commands.size}" }.ifEmpty { "aucune" })
         // Un nom en double ferait planter la liste (clés) : le premier reste.
         sets.map { s -> BotSet(s.bot, s.icon, s.commands.distinctBy { it.name }.sortedBy { it.name.lowercase() }) }
     }

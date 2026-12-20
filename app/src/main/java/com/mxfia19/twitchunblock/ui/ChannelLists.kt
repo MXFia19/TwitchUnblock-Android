@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.NavApi
 import com.mxfia19.twitchunblock.core.Playlist
 import com.mxfia19.twitchunblock.core.Vod
@@ -70,7 +71,12 @@ class ChannelListsModel(val login: String, private val scope: CoroutineScope) {
         highlightsFailed = false
         scope.launch {
             val list = NavApi.highlights(login)
-            if (list != null) highlights = list else highlightsFailed = highlights == null
+            if (list != null) {
+                highlights = list
+            } else {
+                highlightsFailed = highlights == null
+                Logger.warn("CHANNEL", "Temps forts non chargés", login + if (highlightsFailed) "" else " · ancienne liste gardée")
+            }
             highlightsBusy = false
         }
     }
@@ -81,7 +87,12 @@ class ChannelListsModel(val login: String, private val scope: CoroutineScope) {
         playlistsFailed = false
         scope.launch {
             val list = NavApi.collections(login)
-            if (list != null) playlists = list else playlistsFailed = playlists == null
+            if (list != null) {
+                playlists = list
+            } else {
+                playlistsFailed = playlists == null
+                Logger.warn("CHANNEL", "Playlists non chargées", login + if (playlistsFailed) "" else " · ancienne liste gardée")
+            }
             playlistsBusy = false
         }
     }

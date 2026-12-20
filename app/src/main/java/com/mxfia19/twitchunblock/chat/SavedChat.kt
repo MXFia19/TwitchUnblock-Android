@@ -1,5 +1,7 @@
 package com.mxfia19.twitchunblock.chat
 
+import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.NetFail
 import com.mxfia19.twitchunblock.core.arr
 import com.mxfia19.twitchunblock.core.dbl
 import com.mxfia19.twitchunblock.core.objects
@@ -59,7 +61,7 @@ object SavedChat {
         }
 
         fun abort() {
-            try { out.close() } catch (e: Exception) { }
+            try { out.close() } catch (e: Exception) { Logger.trace("DOWNLOAD", "Fichier du chat non fermé", NetFail.describe(e)) }
             part.delete()
         }
     }
@@ -88,12 +90,17 @@ object SavedChat {
     /** Fichier d'avant (un seul objet JSON, de taille raisonnable puisqu'il
      *  a été écrit d'un bloc) : réécrit au format par lignes. */
     private fun upgrade(file: File): Boolean {
-        val saved = parseJson(file.readText()) ?: return false
+        val saved = parseJson(file.readText())
+        if (saved == null) {
+            Logger.warn("VODCHAT", "Chat gardé illisible", file.name)
+            return false
+        }
         val writer = Writer(file)
         try {
             for (c in saved.arr("comments")?.objects().orEmpty()) writer.add(c)
             writer.finish(saved.str("channelId"))
         } catch (e: Exception) {
+            Logger.warn("VODCHAT", "Ancien chat gardé non réécrit", "${file.name} · ${NetFail.describe(e)}")
             writer.abort()
             return false
         }
@@ -105,6 +112,7 @@ object SavedChat {
         if (!file.exists()) null
         else header(file)?.first ?: if (upgrade(file)) header(file)?.first else null
     } catch (e: Exception) {
+        Logger.warn("VODCHAT", "Chat gardé illisible", "${file.name} · ${NetFail.describe(e)}")
         null
     }
 
@@ -157,6 +165,7 @@ object SavedChat {
             Index(file, channelId, offsets.copyOf(n), positions.copyOf(n), base)
         }
     } catch (e: Exception) {
+        Logger.warn("VODCHAT", "Chat gardé non ouvert", "${file.name} · ${NetFail.describe(e)}")
         null
     }
 
@@ -191,6 +200,7 @@ object SavedChat {
             Pair(nodes, end < offsets.size)
         }
     } catch (e: Exception) {
+        Logger.warn("VODCHAT", "Chat gardé : fenêtre illisible", "${index.file.name} · $from s · ${NetFail.describe(e)}")
         null
     }
 }

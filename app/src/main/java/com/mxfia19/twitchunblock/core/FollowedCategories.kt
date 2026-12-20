@@ -94,7 +94,10 @@ object FollowedCategories {
      * le texte à afficher, null quand le cœur suffit.
      */
     suspend fun toggleHeart(c: Category): String? {
-        if (!validId(c.id)) return null
+        if (!validId(c.id)) {
+            Logger.warn("CATEGORIES", "Identifiant de catégorie invalide", c.name)
+            return null
+        }
         val local = isFollowedLocally(c.id)
         val onTwitch = isFollowedOnTwitch(c.id)
         if (!WebSession.active) {
@@ -119,6 +122,7 @@ object FollowedCategories {
             c.viewers?.let { viewers[c.id] = it }
             return null
         }
+        Logger.info("CATEGORIES", "Suivi sur Twitch refusé : catégorie suivie sur l'appareil", c.name)
         toggle(c)
         return AppState.t("s7_cat_follow_local")
     }
@@ -176,6 +180,7 @@ object FollowedCategories {
             viewers.putAll(counts)
             viewersAt = now
         }
+        Logger.trace("CATEGORIES", "Audience des catégories suivies", "${counts.size}/${ids.size}")
     }
 
     /** Catégories suivies sur Twitch : demande la session web (Helix n'a pas
@@ -186,7 +191,9 @@ object FollowedCategories {
         val r = WebGql.raw(q, null, token)
         val nodes = r.data?.obj("currentUser")?.obj("followedGames")?.arr("nodes")
         if (nodes == null) {
-            Logger.warn("CATEGORIES", "Catégories suivies sur Twitch indisponibles", if (r.code == 0) "réseau" else "HTTP ${r.code}")
+            val errors = WebGql.errors(r.json)
+            Logger.warn("CATEGORIES", "Catégories suivies sur Twitch indisponibles",
+                (if (r.code == 0) "réseau" else "HTTP ${r.code}") + (if (errors.isNotEmpty()) " · ${errors.take(200)}" else ""))
             return null
         }
         return nodes.objects().mapNotNull { n ->
@@ -198,7 +205,10 @@ object FollowedCategories {
     /** Catégories suivies par un compte, sans session : publiques, lues par
      *  son pseudo (GQL `user(login:)`). null si indisponible. */
     private suspend fun loadPublic(login: String): List<Category>? {
-        if (login.length > 25 || !login.all { it in 'a'..'z' || it in '0'..'9' || it == '_' }) return null
+        if (login.length > 25 || !login.all { it in 'a'..'z' || it in '0'..'9' || it == '_' }) {
+            Logger.warn("CATEGORIES", "Pseudo du compte inattendu, catégories publiques non lues")
+            return null
+        }
         val q = "query { user(login: \"$login\") { followedGames(first: 100, type: ALL) { nodes { id displayName " +
             "boxArtURL(width: 285, height: 380) viewersCount } } } }"
         val nodes = Gql.request(q)?.obj("user")?.obj("followedGames")?.arr("nodes")

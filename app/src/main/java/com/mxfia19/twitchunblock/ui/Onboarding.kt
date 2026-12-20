@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.BrowsePrefs
 import com.mxfia19.twitchunblock.core.Lang
 import com.mxfia19.twitchunblock.core.boolPref
@@ -77,17 +78,21 @@ object Onboarding {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             info.firstInstallTime == info.lastUpdateTime
         } catch (e: Exception) {
+            Logger.warn("APP", "Date d'installation illisible", "${e.javaClass.simpleName}: ${e.message}")
             false
         }
         if (fresh) open = true else done.set(true)
+        if (fresh) Logger.info("APP", "Visite guidée : premier lancement")
     }
 
     /** « Revoir le tutoriel ». */
     fun replay() {
+        Logger.info("APP", "Visite guidée relancée")
         open = true
     }
 
     fun finish() {
+        Logger.info("APP", "Visite guidée terminée")
         open = false
         done.set(true)
     }

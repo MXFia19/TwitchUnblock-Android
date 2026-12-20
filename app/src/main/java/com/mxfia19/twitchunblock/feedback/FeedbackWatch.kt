@@ -1,6 +1,8 @@
 package com.mxfia19.twitchunblock.feedback
 
 import android.content.Context
+import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.NetFail
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -50,6 +52,7 @@ object FeedbackWatch {
     fun update(context: Context, needed: Boolean) {
         if (scheduled == needed) return
         scheduled = needed
+        Logger.debug("FEEDBACK", "Relecture en arrière-plan des signalements", if (needed) "activée (30 min)" else "désactivée")
         try {
             val wm = WorkManager.getInstance(context)
             if (needed) {
@@ -62,6 +65,7 @@ object FeedbackWatch {
             }
         } catch (e: IllegalStateException) {
             // WorkManager pas encore prêt : redemandé au prochain enregistrement.
+            Logger.warn("FEEDBACK", "Relecture en arrière-plan non programmée", NetFail.describe(e))
             scheduled = null
         }
     }
@@ -70,6 +74,7 @@ object FeedbackWatch {
 /** Relecture des signalements en arrière-plan. */
 class FeedbackCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
+        Logger.debug("FEEDBACK", "Relecture des signalements en arrière-plan")
         Feedback.refresh(minInterval = 60_000L)
         Result.success()
     }

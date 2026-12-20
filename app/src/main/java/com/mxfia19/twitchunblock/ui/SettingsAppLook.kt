@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.Accounts
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.NoAccount
 import com.mxfia19.twitchunblock.core.SettingsSync
 import com.mxfia19.twitchunblock.core.TextScale
@@ -197,6 +198,7 @@ fun SavedAccountsRows(nav: Navigator) {
                     TextButton(enabled = busy == null, onClick = {
                         busy = id
                         message = null
+                        Logger.trace("AUTH", "Changement de compte demandé", "@$login")
                         scope.launch {
                             val result = Accounts.switchTo(id)
                             busy = null

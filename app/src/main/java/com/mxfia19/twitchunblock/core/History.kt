@@ -79,11 +79,14 @@ object History {
 
     fun remove(term: String) {
         items.removeAll { it.key == term.lowercase() }
+        Logger.info("APP", "Retiré de l'historique", term.lowercase())
         changed()
     }
 
     fun clear(type: String) {
+        val before = items.size
         items.removeAll { it.type == type }
+        Logger.info("APP", "Historique vidé", "$type · ${before - items.size} retiré(s)")
         changed()
     }
 

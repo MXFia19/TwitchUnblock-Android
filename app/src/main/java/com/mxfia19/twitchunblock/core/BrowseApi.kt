@@ -49,7 +49,11 @@ object BrowseApi {
             "broadcaster { id login displayName } } } pageInfo { hasNextPage } } }"
         val page = Gql.listPage(q, Gql.vars("langs" to langs(lang), "tags" to tags.ifEmpty { null }), after) ?: return null
         if (page.second) return Page(emptyList(), refused = true)
-        val streams = page.first?.obj("streams") ?: return null
+        val streams = page.first?.obj("streams")
+        if (streams == null) {
+            Logger.warn("BROWSE", "Top des lives : réponse sans liste", if (after == null) "1re page" else "page suivante")
+            return null
+        }
         return Page(streamsFrom(streams.arr("edges")), Gql.nextCursor(streams))
     }
 
@@ -58,7 +62,11 @@ object BrowseApi {
             "boxArtURL(width: 285, height: 380) viewersCount } } pageInfo { hasNextPage } } }"
         val page = Gql.listPage(q, Gql.vars(), after) ?: return null
         if (page.second) return Page(emptyList(), refused = true)
-        val games = page.first?.obj("games") ?: return null
+        val games = page.first?.obj("games")
+        if (games == null) {
+            Logger.warn("BROWSE", "Top des catégories : réponse sans liste", if (after == null) "1re page" else "page suivante")
+            return null
+        }
         val list = games.arr("edges")?.objects()?.mapNotNull { e -> e.obj("node")?.let { categoryFrom(it) } } ?: emptyList()
         return Page(list, Gql.nextCursor(games))
     }
@@ -81,7 +89,11 @@ object BrowseApi {
         val page = Gql.listPage(q, Gql.vars("id" to gameId, "langs" to langs(lang), "tags" to tags.ifEmpty { null }), after)
             ?: return null
         if (page.second) return Page(emptyList(), refused = true)
-        val streams = page.first?.obj("game")?.obj("streams") ?: return null
+        val streams = page.first?.obj("game")?.obj("streams")
+        if (streams == null) {
+            Logger.warn("BROWSE", "Lives de la catégorie : réponse sans liste", gameId)
+            return null
+        }
         return Page(streamsFrom(streams.arr("edges")), Gql.nextCursor(streams))
     }
 
@@ -107,7 +119,11 @@ object BrowseApi {
         val q = "query(\$l: String!) { user(login: \$l) { id profileImageURL(width: 150) lastBroadcast { startedAt } " +
             "stream { title game { name } previewImageURL(width: 320, height: 180) viewersCount createdAt } } }"
         val d = Gql.request(q, Gql.vars("l" to login)) ?: return LiveInfo(login, error = "network")
-        val user = d.obj("user") ?: return LiveInfo(login, error = "not_found")
+        val user = d.obj("user")
+        if (user == null) {
+            Logger.debug("BROWSE", "Chaîne introuvable", login)
+            return LiveInfo(login, error = "not_found")
+        }
         val s = user.obj("stream")
         val lastStart = user.obj("lastBroadcast")?.str("startedAt")
         if (s == null) {
@@ -125,7 +141,10 @@ object BrowseApi {
     suspend fun channelVideos(login: String, after: String?, gameId: String? = null): VideosPage {
         // Identifiant d'un jeu : des chiffres seulement (écrit tel quel dans la requête).
         val game = gameId?.takeIf { it.isNotEmpty() && it.length <= 20 && it.all { c -> c.isDigit() } }
-        if (gameId != null && game == null) return VideosPage(emptyList(), null, null, null, false)
+        if (gameId != null && game == null) {
+            Logger.warn("VIDEOS", "Identifiant de jeu invalide, liste vide", gameId.take(30))
+            return VideosPage(emptyList(), null, null, null, false)
+        }
         val filter = if (game != null) ", options: { gameIDs: [\"$game\"] }" else ""
         // Chapitres (`moments`, comme le site et l'iPhone) : les jeux joués en
         // cours de stream, pour le filtre sur place et la liste des jeux
@@ -142,7 +161,10 @@ object BrowseApi {
         var refused = after != null
         var page: Pair<JSONObject?, Boolean> = if (after == null) {
             val full = Gql.raw(query(true), Gql.vars("l" to login.lowercase()), timeout = 15)
-                ?: return VideosPage(emptyList(), null, "network", after, false)
+            if (full == null) {
+                Logger.warn("VIDEOS", "VODs de la chaîne sans réponse lisible", login)
+                return VideosPage(emptyList(), null, "network", after, false)
+            }
             if (full.has("errors")) {
                 refused = true
                 Logger.warn("GQL", "Requête refusée", Gql.errorSummary(full))
@@ -161,7 +183,11 @@ object BrowseApi {
             }
         }
         if (page.second) return VideosPage(emptyList(), null, null, null, true)
-        val user = page.first?.obj("user") ?: return VideosPage(emptyList(), null, "not_found", null, false)
+        val user = page.first?.obj("user")
+        if (user == null) {
+            Logger.debug("VIDEOS", "Chaîne introuvable pour ses VODs", login)
+            return VideosPage(emptyList(), null, "not_found", null, false)
+        }
         val videos = user.obj("videos")
         val list = videos?.arr("edges")?.objects()?.mapNotNull { e ->
             val n = e.obj("node") ?: return@mapNotNull null
@@ -207,10 +233,19 @@ object BrowseApi {
             "videoOffsetSeconds playbackAccessToken(params: { platform: \"web\", playerType: \"site\", " +
             "playerBackend: \"mediaplayer\" }) { signature value } videoQualities { quality frameRate sourceURL } " +
             "assets { type videoQualities { quality frameRate sourceURL } } } }"
-        val c = Gql.request(q, Gql.vars("s" to slug))?.obj("clip") ?: return null
-        val tok = c.obj("playbackAccessToken") ?: return null
-        val sig = tok.str("signature") ?: return null
-        val value = tok.str("value") ?: return null
+        val d = Gql.request(q, Gql.vars("s" to slug)) ?: return null
+        val c = d.obj("clip")
+        if (c == null) {
+            Logger.warn("CLIP", "Clip introuvable", slug)
+            return null
+        }
+        val tok = c.obj("playbackAccessToken")
+        val sig = tok?.str("signature")
+        val value = tok?.str("value")
+        if (sig == null || value == null) {
+            Logger.warn("CLIP", "Clip sans jeton de lecture", slug)
+            return null
+        }
         // Depuis décembre 2026, `videoQualities` ne donne plus qu'une adresse
         // commune à toutes les qualités, sans « .mp4 » (…/landscape). Les
         // fichiers par qualité (…/h264/1080/index.mp4) sont dans `assets` :
@@ -228,7 +263,11 @@ object BrowseApi {
             val label = "${qd.str("quality") ?: "?"}p" + if (fps >= 50) Math.round(fps).toString() else ""
             links[label] = src + (if (src.contains("?")) "&" else "?") + "sig=$sig&token=${Http.encode(value)}"
         }
-        if (links.isEmpty()) return null
+        if (links.isEmpty()) {
+            Logger.warn("CLIP", "Clip sans fichier lisible", "$slug · ${qualities.size} qualité(s), ${assets.size} asset(s)")
+            return null
+        }
+        Logger.trace("CLIP", "Clip lu", "$slug · ${links.keys.joinToString(", ")}")
         val b = c.obj("broadcaster")
         return ClipPlayback(links, c.str("title") ?: "Clip", b?.str("login"), b?.str("displayName"),
                             c.obj("video")?.str("id"), c.dbl("videoOffsetSeconds"))
@@ -307,7 +346,10 @@ object BrowseApi {
                 complete = false
                 break
             }
-            if (r.code == 401) throw AuthExpiredException()
+            if (r.code == 401) {
+                Logger.warn("HELIX", "Directs suivis : jeton refusé (401)")
+                throw AuthExpiredException()
+            }
             if (r.code != 200) {
                 if (page == 0) return null
                 complete = false
@@ -315,6 +357,7 @@ object BrowseApi {
             }
             val json = parseJson(r.body)
             if (json == null) {
+                Logger.warn("HELIX", "Directs suivis : réponse illisible", "page ${page + 1}")
                 complete = false
                 break
             }
@@ -354,7 +397,11 @@ object BrowseApi {
                 Logger.warn("HELIX", "Chaînes suivies refusées", "HTTP ${r.code}")
                 return null
             }
-            val json = parseJson(r.body) ?: return null
+            val json = parseJson(r.body)
+            if (json == null) {
+                Logger.warn("HELIX", "Chaînes suivies : réponse illisible", "${out.size} déjà lues")
+                return null
+            }
             json.arr("data")?.objects()?.forEach { f -> f.str("broadcaster_login")?.let { out += it } }
             cursor = json.obj("pagination")?.str("cursor")
         } while (!cursor.isNullOrEmpty() && out.size < 1000)

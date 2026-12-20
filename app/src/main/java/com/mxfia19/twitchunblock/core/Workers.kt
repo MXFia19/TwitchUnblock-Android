@@ -16,6 +16,9 @@ object Workers {
 
     private fun isDown(base: String) = (downUntil[base] ?: 0L) > System.currentTimeMillis()
 
+    /** Worker tel que noté au journal : jamais l'adresse du Worker personnel. */
+    private fun shown(base: String): String = if (base == AppState.customWorker) "(Worker personnel)" else base
+
     private fun nextUtcMidnight(): Long {
         val c = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
         c.set(Calendar.HOUR_OF_DAY, 0)
@@ -35,6 +38,7 @@ object Workers {
         if (count <= 1) return
         val quota = body.contains("1027")
         downUntil[base] = if (quota) nextUtcMidnight() else System.currentTimeMillis() + 30 * 60_000L
+        Logger.info("WORKER", "Worker mis de côté", "${shown(base)} · " + (if (quota) "jusqu'à minuit UTC" else "30 min"))
     }
 
     /** JSON d'une route ; une erreur du Worker lui-même (404…) n'est pas une
@@ -46,24 +50,32 @@ object Workers {
         for (base in bases) {
             val r = Http.get(base + path, timeout = 20)
             if (r == null) {
-                Logger.warn("WORKER", "Worker injoignable", base)
+                Logger.warn("WORKER", "Worker injoignable", shown(base))
                 unreachable += base
                 continue
             }
             if (r.code == 429 || r.code in 502..504) {
                 markFailure(base, r.body, bases.size)
-                Logger.warn("WORKER", if (r.body.contains("1027")) "Quota du jour atteint (1027)" else "Worker indisponible (${r.code})", base)
+                Logger.warn("WORKER", if (r.body.contains("1027")) "Quota du jour atteint (1027)" else "Worker indisponible (${r.code})", shown(base))
                 continue
             }
-            for (b in unreachable) downUntil[b] = System.currentTimeMillis() + 30 * 60_000L
-            if (base != bases.first()) Logger.info("WORKER", "Réponse d'un autre Worker", base)
+            for (b in unreachable) {
+                downUntil[b] = System.currentTimeMillis() + 30 * 60_000L
+                Logger.info("WORKER", "Worker mis de côté", "${shown(b)} · injoignable · 30 min")
+            }
+            if (base != bases.first()) Logger.info("WORKER", "Réponse d'un autre Worker", shown(base))
             if (r.code != 200) {
+                // 404 : pas noté par NetFail (attendu), mais c'est la réponse.
+                if (r.code == 404) Logger.info("WORKER", "Refus du Worker", "HTTP 404 · ${path.substringBefore('?')}")
                 refused?.invoke(r.body)
                 return null
             }
             // Jeton de séance du proxy (« tu ») des réponses qui en portent un.
-            return parseJson(r.body)?.also { ProxyToken.note(it, base) }
+            val json = parseJson(r.body)
+            if (json == null) Logger.warn("WORKER", "Réponse du Worker illisible", "${path.substringBefore('?')} · ${r.body.length} caractères")
+            return json?.also { ProxyToken.note(it, base) }
         }
+        Logger.warn("WORKER", "Aucun Worker n'a répondu", path.substringBefore('?'))
         return null
     }
 
@@ -82,8 +94,11 @@ object Workers {
                 markFailure(base, r.body, bases.size)
                 continue
             }
-            return if (r.code == 200 && r.body.startsWith("#EXTM3U")) base else null
+            val ok = r.code == 200 && r.body.startsWith("#EXTM3U")
+            if (!ok) Logger.warn("WORKER", "Proxy du Worker : playlist refusée", "HTTP ${r.code} · ${shown(base)}")
+            return if (ok) base else null
         }
+        Logger.trace("WORKER", "Aucun proxy de Worker pour cette playlist")
         return null
     }
 }

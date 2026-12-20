@@ -124,7 +124,13 @@ class CategoryModel(val category: Category, private val scope: CoroutineScope) {
             if (g != gen) return@launch
             if (page == null) {
                 failed = streams.isEmpty()
+                Logger.warn("CATEGORIES", "Directs de la catégorie non chargés", "${category.name} (${category.id}) · langue ${lang.ifEmpty { "toutes" }}" +
+                    (if (failed) "" else " · ancienne liste gardée"))
             } else {
+                if (page.items.isEmpty()) {
+                    Logger.info("CATEGORIES", "Aucun direct dans la catégorie", "${category.name} (${category.id}) · langue ${lang.ifEmpty { "toutes" }}" +
+                        (if (t.isEmpty()) "" else " · tags ${t.joinToString(", ")}"))
+                }
                 streams.clear()
                 streams.addAll(page.items.distinctBy { it.login })
                 next = page.next?.let { ListCursor.Gql(it) }
@@ -236,9 +242,12 @@ fun CategoryScreen(category: Category, nav: Navigator) {
             IconButton(onClick = {
                 if (!following) {
                     following = true
+                    val was = local || onTwitch
                     scope.launch {
                         val note = FollowedCategories.toggleHeart(category)
                         following = false
+                        Logger.info("CATEGORIES", if (was) "Cœur de la catégorie : retirée" else "Cœur de la catégorie : suivie",
+                                    "${category.name} (${category.id})" + if (note != null) " · avis affiché" else "")
                         note?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
                     }
                 }
@@ -254,7 +263,7 @@ fun CategoryScreen(category: Category, nav: Navigator) {
             LanguageChip()
             SmallChip("🏷 " + (if (model.tags.isEmpty()) AppState.t("cat_tag") else model.tags.joinToString(", ")),
                       model.tags.isNotEmpty()) { tagBar = !tagBar }
-            for ((key, label) in sorts) SmallChip(AppState.t(label), sort == key) { sort = key }
+            for ((key, label) in sorts) SmallChip(AppState.t(label), sort == key) { sort = key; Logger.trace("CATEGORIES", "Tri", key) }
         }
         if (tagBar || model.tags.isNotEmpty()) TagBar(model.tags, model.streams) { model.chooseTags(it) }
         RefreshBox(loading = model.loading, onRefresh = { model.reload() }) {

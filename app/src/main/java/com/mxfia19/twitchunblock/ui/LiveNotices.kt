@@ -155,7 +155,7 @@ fun DropsCard(c: DropsNotice, onDismiss: () -> Unit) {
                 }
                 c.detailsUrl?.let { url ->
                     Text(AppState.t("drops_notice_details"), color = TU.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                         modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { runCatching { uri.openUri(url) } }
+                         modifier = Modifier.clip(RoundedCornerShape(4.dp)).clickable { runCatching { uri.openUri(url) }.onFailure { e -> Logger.warn("DROPS", "Détails de la campagne non ouverts", "${e.javaClass.simpleName}: ${e.message}") } }
                              .padding(vertical = 2.dp))
                 }
             }

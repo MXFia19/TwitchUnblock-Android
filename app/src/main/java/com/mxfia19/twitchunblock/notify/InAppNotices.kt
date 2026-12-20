@@ -77,10 +77,15 @@ object InAppNotices : Application.ActivityLifecycleCallbacks {
      *  notification (le même avis ne s'empile pas). */
     fun deliver(notice: InAppNotice, tag: String) {
         if (foreground && hosts > 0 && !com.mxfia19.twitchunblock.ui.PipState.active) {
+            Logger.trace("NOTIF", "Avis en bandeau", notice.kind.name)
             show(notice)
             return
         }
-        if (post(App.instance, notice, tag)) return
+        if (post(App.instance, notice, tag)) {
+            Logger.info("NOTIF", "Avis envoyé en notification", notice.kind.name)
+            return
+        }
+        Logger.info("NOTIF", "Avis gardé pour le retour dans l'app", notice.kind.name)
         keepForLater(notice)
     }
 
@@ -131,7 +136,10 @@ object InAppNotices : Application.ActivityLifecycleCallbacks {
 
     /** false : pas permise (autorisation, réglages, canal coupé) ou refusée. */
     private fun post(context: Context, notice: InAppNotice, tag: String): Boolean {
-        if (!LiveNotifier.canNotify(context) || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        if (!LiveNotifier.canNotify(context) || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            Logger.info("NOTIF", "Notification non permise", if (!LiveNotifier.canNotify(context)) "permission refusée" else "notifications coupées dans Android")
+            return false
+        }
         val channel = channelOf(notice.kind)
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return false
@@ -140,7 +148,10 @@ object InAppNotices : Application.ActivityLifecycleCallbacks {
                 nm.createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_DEFAULT))
             }
             // Canal coupé dans les réglages d'Android : rien ne s'afficherait.
-            if (nm.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+            if (nm.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) {
+                Logger.info("NOTIF", "Notification non permise", "canal « $channel » coupé dans Android")
+                return false
+            }
         }
         val open = Intent(context, com.mxfia19.twitchunblock.ui.MainActivity::class.java)
             .putExtra(EXTRA_OPEN, if (notice.kind == InAppNotice.Kind.FEEDBACK) "feedback" else "drops")
@@ -159,7 +170,7 @@ object InAppNotices : Application.ActivityLifecycleCallbacks {
             NotificationManagerCompat.from(context).notify(tag.hashCode(), n)
             true
         } catch (e: SecurityException) {
-            Logger.warn("NOTIF", "Notification refusée par Android")
+            Logger.warn("NOTIF", "Notification refusée par Android", "${notice.kind.name} · ${e.message}")
             false
         }
     }
@@ -178,6 +189,7 @@ object InAppNotices : Application.ActivityLifecycleCallbacks {
     private fun showPending() {
         val raw = AppState.prefs.getString(PENDING, null) ?: return
         AppState.prefs.edit().remove(PENDING).apply()
+        Logger.trace("NOTIF", "Avis gardés montrés au retour", "${parseJsonArray(raw)?.length() ?: 0}")
         val now = System.currentTimeMillis()
         for (o in parseJsonArray(raw)?.objects().orEmpty()) {
             val kind = InAppNotice.Kind.entries.firstOrNull { it.name == o.str("kind") } ?: continue

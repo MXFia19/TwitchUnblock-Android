@@ -204,5 +204,6 @@ object ChatRules {
         val extra = saved.length() - LIMIT
         if (extra > 0) saved.keys().asSequence().take(extra).toList().forEach { saved.remove(it) }
         AppState.prefs.edit().putString(KEY, saved.toString()).apply()
+        Logger.info("CHAT", "Règles du chat acceptées", "#$ch · ${rules.size} règle(s)")
     }
 }

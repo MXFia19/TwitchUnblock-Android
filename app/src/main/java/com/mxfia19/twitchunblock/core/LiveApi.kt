@@ -29,12 +29,17 @@ object LiveApi {
         val params = if (live) "platform: \"site\", playerBackend: \"mediaplayer\", playerType: \"embed\""
             else "platform: \"web\", playerBackend: \"mediaplayer\", playerType: \"site\""
         val q = "query { $field: \"${Gql.str(id)}\", params: {$params}) { value signature } }"
-        val data = Gql.raw(q, deviceId = !live, via = via)?.obj("data")
+        val json = Gql.raw(q, deviceId = !live, via = via)
+        val data = json?.obj("data")
         val tok = data?.obj(if (live) "streamPlaybackAccessToken" else "videoPlaybackAccessToken")
         val value = tok?.str("value")
         val sig = tok?.str("signature")
         if (value == null || sig == null) {
-            Logger.warn("TOKEN", "Jeton vide", id)
+            Logger.warn("TOKEN", "Jeton vide", when {
+                json == null -> "$id · pas de réponse lisible"
+                json.has("errors") -> "$id · ${Gql.errorSummary(json)}"
+                else -> id
+            })
             return null
         }
         return Pair(value, sig)
@@ -50,10 +55,14 @@ object LiveApi {
         if (login.isEmpty() || !login.all { it.isLetterOrDigit() || it == '_' }) return Master()
         val q = "query { streamPlaybackAccessToken(channelName: \"${Gql.str(login)}\", " +
             "params: {platform: \"android\", playerBackend: \"mediaplayer\", playerType: \"autoplay\"}) { value signature } }"
-        val tok = Gql.raw(q, deviceId = false)?.obj("data")?.obj("streamPlaybackAccessToken")
+        val json = Gql.raw(q, deviceId = false)
+        val tok = json?.obj("data")?.obj("streamPlaybackAccessToken")
         val value = tok?.str("value")
         val sig = tok?.str("signature")
-        if (value == null || sig == null) return Master()
+        if (value == null || sig == null) {
+            Logger.trace("PUB", "Flux autoplay : pas de jeton", json?.takeIf { it.has("errors") }?.let { Gql.errorSummary(it) })
+            return Master()
+        }
         val url = "https://usher.ttvnw.net/api/channel/hls/$login.m3u8" +
             "?allow_source=true&allow_audio_only=true&allow_spectre=true" +
             "&fast_bread=$lowLatency&low_latency=$lowLatency&player_backend=mediaplayer" +
@@ -62,7 +71,10 @@ object LiveApi {
         val r = Http.get(url, timeout = 5)
         if (r == null || r.code != 200) return Master()
         val m = parseMaster(r.body, url)
-        if (m.variants.values.none { it.height > 0 }) return Master()
+        if (m.variants.values.none { it.height > 0 }) {
+            Logger.trace("PUB", "Flux autoplay sans qualité vidéo", "${m.links.size} qualités")
+            return Master()
+        }
         Logger.info("PUB", "Flux autoplay de Twitch", "${m.links.size} qualités")
         return m
     }
@@ -76,7 +88,11 @@ object LiveApi {
     suspend fun alternate(login: String, current: String?, lowLatency: Boolean): Pair<Master, String>? {
         if (login.isEmpty() || !login.all { it.isLetterOrDigit() || it == '_' }) return null
         if (current == "twitch") {
-            val id = LiveSources.order().firstOrNull { o -> LiveSourceList.relay(o)?.let { !relayDown(it) } == true } ?: return null
+            val id = LiveSources.order().firstOrNull { o -> LiveSourceList.relay(o)?.let { !relayDown(it) } == true }
+            if (id == null) {
+                Logger.trace("PUB", "Autre source : aucun relais disponible")
+                return null
+            }
             val relay = LiveSourceList.relay(id) ?: return null
             val m = viaRelay(id, relay, login)
             return if (m.isEmpty) null else Pair(m, id)
@@ -288,6 +304,7 @@ object LiveApi {
         val r = Http.get("$relay/api/get-live?name=$login", timeout = 8)
         if (r == null) {
             relayDownUntil[relay] = System.currentTimeMillis() + 30 * 60_000L
+            Logger.info("LIVE", "Relais écarté 30 min", relay)
             // Liste des sources relue : il a pu être remplacé.
             background.launch { LiveSourceList.refresh(force = true) }
             noteRelayBlocked(id, relay)
@@ -301,7 +318,10 @@ object LiveApi {
         // pour les adresses que l'app fabrique (ProxyToken).
         ProxyToken.note(json, relay)
         val links = linksOf(json?.obj("links"))
-        if (links.isEmpty()) return Master()
+        if (links.isEmpty()) {
+            Logger.warn("LIVE", "Relais sans qualité", if (json == null) "réponse illisible" else (json.str("error") ?: "source suivante…"))
+            return Master()
+        }
         val variants = workerVariants(json?.obj("variants"))
         relayDownUntil.remove(relay)
         Logger.success("LIVE", "Relais OK", "${links.size} qualités")
@@ -348,6 +368,7 @@ object LiveApi {
         if (r == null || r.code != 200) return Master()
         val m = parseMaster(r.body, url)
         if (!m.isEmpty && via == null) Logger.success("LIVE", "Twitch officiel : ${m.links.size} qualités")
+        if (m.isEmpty && via == null) Logger.warn("LIVE", "Twitch officiel : liste maîtresse vide ou illisible", "${r.body.length} caractères")
         return m
     }
 
@@ -360,7 +381,10 @@ object LiveApi {
             if (StreamApi.workerGeoBlocked(body)) geo?.note("worker")
         } ?: return Pair(Master(), null)
         val links = linksOf(json.obj("links"))
-        if (links.isEmpty()) return Pair(Master(), json)
+        if (links.isEmpty()) {
+            Logger.warn("LIVE", "Worker sans qualité", json.str("error"))
+            return Pair(Master(), json)
+        }
         val variants = workerVariants(json.obj("variants"))
         Logger.success("LIVE", "Worker : ${links.size} qualités")
         return Pair(Master(links, variants, synthesizeMaster(links, variants)), json)

@@ -28,6 +28,8 @@ private fun resolve(base: String?, ref: String): String {
     return try {
         URI(base).resolve(ref).toString()
     } catch (e: Exception) {
+        // Sans l'adresse : elle porte le jeton de la playlist.
+        Logger.trace("M3U8", "Adresse relative non résolue", e.javaClass.simpleName)
         ref
     }
 }

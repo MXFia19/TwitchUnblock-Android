@@ -12,11 +12,13 @@ import com.mxfia19.twitchunblock.core.Format
 import com.mxfia19.twitchunblock.core.Gql
 import com.mxfia19.twitchunblock.core.Http
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.NetFail
 import com.mxfia19.twitchunblock.core.arr
 import com.mxfia19.twitchunblock.core.bool
 import com.mxfia19.twitchunblock.core.int
 import com.mxfia19.twitchunblock.core.obj
 import com.mxfia19.twitchunblock.core.parseJson
+import com.mxfia19.twitchunblock.core.str
 import com.mxfia19.twitchunblock.core.strings
 import com.mxfia19.twitchunblock.ui.hiddenByFilters
 import kotlinx.coroutines.CoroutineScope
@@ -120,6 +122,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         if (readOnlyKey()?.let { it in readOnlyKeys } == true) {
             readOnly = true
             anonymous = true
+            Logger.info("CHAT", "Salon déjà refusé au compte pendant cette séance", "#$channel · lecture seule")
         }
         // Emotes et badges en parallèle, sans retarder l'historique ni l'IRC :
         // les messages arrivés avant eux sont refaits à chaque chargement fini.
@@ -142,6 +145,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
     }
 
     fun stop() {
+        Logger.trace("CHAT", "Chat fermé", "#$channel")
         stopped = true
         bttvChannel?.let { BttvLive.leave(it) }
         bttvChannel = null
@@ -244,6 +248,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         if (now - lastRejoin < 15_000) {
             if (rejoinJob?.isActive == true) return
             val wait = 15_000 - (now - lastRejoin)
+            Logger.trace("CHAT", "Reconnexion avec le compte différée", "#$channel · $reason · ${wait / 1000} s")
             rejoinJob = scope.launch {
                 delay(wait)
                 if (!stopped && !readOnly) rejoinWithAccount(reason)
@@ -299,6 +304,8 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         val token = if (anonymous) null else AppState.token
         val login = AppState.user?.login
         usedToken = token
+        Logger.trace("CHAT", "Connexion à l'IRC", "#$channel · " + (if (token != null && login != null) "compte" else "anonyme") +
+            " · essai ${attempts + 1}")
         val request = Request.Builder().url("wss://irc-ws.chat.twitch.tv:443").build()
         socket = Http.client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -332,7 +339,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                scope.launch { if (gen == generation) dropped("${t.javaClass.simpleName}: ${t.message}") }
+                scope.launch { if (gen == generation) dropped(NetFail.describe(t)) }
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
@@ -383,6 +390,8 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
             if (!renewed) {
                 anonymous = true
                 Logger.warn("CHAT", "Jeton refusé", "#$channel en anonyme")
+            } else {
+                Logger.info("CHAT", "Jeton renouvelé", "#$channel · reconnexion")
             }
             reconnectNow()
         }
@@ -417,9 +426,11 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
                     line.tags["badges"]?.let { b -> myBadges = b.split(',').filter { it.contains('/') } }
                     // Modérateur de ce chat (badges du salon : USERSTATE seulement).
                     if (line.command == "USERSTATE") {
+                        val wasModerator = isModerator
                         isModerator = usedToken != null && !readOnly && myBadges.any {
                             it.startsWith("moderator/") || it.startsWith("lead_moderator/") || it.startsWith("broadcaster/")
                         }
+                        if (isModerator != wasModerator) Logger.info("CHAT", "Modération du chat", "#$channel · " + (if (isModerator) "oui" else "non"))
                     }
                     line.tags["display-name"]?.takeIf { it.isNotEmpty() }?.let { myName = it }
                     // Jeux d'emotes du compte : « Mes emotes », emotes d'abonné
@@ -453,7 +464,10 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
                     val me = AppState.user?.login?.lowercase()
                     if (who != null && who == me && usedToken != null && !readOnly) rejoinWithAccount("PART")
                 }
-                "RECONNECT" -> reconnectNow()
+                "RECONNECT" -> {
+                    Logger.info("CHAT", "Reconnexion demandée par Twitch", "#$channel")
+                    reconnectNow()
+                }
             }
         }
     }
@@ -492,6 +506,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
                 .replace("{t}", msg)))
             return
         }
+        Logger.trace("CHAT", "NOTICE de Twitch", "#$channel · " + id.ifEmpty { "sans msg-id" })
         add(system(msg))
     }
 
@@ -504,6 +519,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
             pending.clear()
             messages.clear()
             add(system(AppState.t("chat_cleared")))
+            Logger.info("CHAT", "Chat vidé par la modération", "#$channel")
             return
         }
         markDeleted { it.login == target }
@@ -529,6 +545,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         tags["emote-only"]?.let { m = m.copy(emoteOnly = it == "1") }
         tags["slow"]?.toIntOrNull()?.let { m = m.copy(slowSeconds = maxOf(0, it)) }
         tags["r9k"]?.let { m = m.copy(uniqueChat = it == "1") }
+        if (m != modes) Logger.trace("CHAT", "Modes du salon", "#$channel · $m")
         modes = m
     }
 
@@ -538,7 +555,12 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         val q = "query { user(login: \"${Gql.str(channel)}\") { chatSettings { rules followersOnlyDurationMinutes " +
             "isSubscribersOnlyModeEnabled isEmoteOnlyModeEnabled slowModeDurationSeconds requireVerifiedAccount " +
             "isUniqueChatModeEnabled } } }"
-        val cs = Gql.raw(q)?.obj("data")?.obj("user")?.obj("chatSettings") ?: return
+        val json = Gql.raw(q) ?: return
+        val cs = json.obj("data")?.obj("user")?.obj("chatSettings")
+        if (cs == null) {
+            Logger.warn("CHAT", "Règles et modes du chat indisponibles", "#$channel · ${Gql.errorSummary(json)}")
+            return
+        }
         if (stopped) return
         rules = cs.arr("rules")?.strings().orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
         modes = modes.copy(
@@ -772,7 +794,10 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         // ajouterait une commande IRC.
         val parent = replyTo?.id?.takeIf { id -> id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '-' } }
         val line = if (parent != null) "@reply-parent-msg-id=$parent PRIVMSG #$channel :$text" else "PRIVMSG #$channel :$text"
-        if (!ws.send(line)) return false
+        if (!ws.send(line)) {
+            Logger.warn("CHAT", "Envoi refusé par la connexion", "#$channel · fermée ou saturée")
+            return false
+        }
         // Twitch ne renvoie pas nos messages : écho local (les commandes
         // « / » autres que /me n'en ont pas). Noté dans l'ordre d'envoi, pour
         // retirer le bon s'il est refusé (removeRecentEcho).
@@ -817,7 +842,16 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
      *  bannies retirés, ou barrés si on garde les messages supprimés. */
     private suspend fun loadHistory() {
         val r = Http.get("https://recent-messages.robotty.de/api/v2/recent-messages/$channel?limit=50", timeout = 10) ?: return
-        val lines = parseJson(r.body)?.arr("messages")?.strings() ?: return
+        val history = parseJson(r.body)
+        val lines = history?.arr("messages")?.strings()
+        if (lines == null) {
+            // Code 400 et plus : déjà noté par NetFail.
+            if (r.ok) Logger.warn("CHAT", "Historique illisible", "#$channel")
+            return
+        }
+        history?.str("error")?.takeIf { it.isNotEmpty() && lines.isEmpty() }?.let {
+            Logger.warn("CHAT", "Historique refusé", "#$channel · ${it.take(120)}")
+        }
         val keep = Features.chatKeepDeleted.value
         val old = ArrayList<ChatMessage>()
         fun moderate(match: (ChatMessage) -> Boolean) {
@@ -855,6 +889,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
                 }
             }
         }
+        Logger.trace("CHAT", "Historique reçu", "#$channel · ${lines.size} lignes · ${old.size} gardées")
         if (old.isEmpty()) return
         val known = messages.map { it.id }.toHashSet()
         val fresh = old.filter { it.id !in known }.distinctBy { it.id }.toMutableList()
@@ -938,7 +973,12 @@ object ChatText {
                 val a = m.groupValues[1].toIntOrNull() ?: continue
                 val b = m.groupValues[2].toIntOrNull() ?: continue
                 val url = m.groupValues[3]
-                val host = try { java.net.URI(url).host?.lowercase() } catch (e: Exception) { null } ?: continue
+                val host = try {
+                    java.net.URI(url).host?.lowercase()
+                } catch (e: Exception) {
+                    Logger.trace("CHAT", "Adresse de GIF illisible", NetFail.describe(e))
+                    null
+                } ?: continue
                 if (host != "giphy.com" && !host.endsWith(".giphy.com")) continue
                 if (a in 0..b && b < cps.size) gifs[a] = Pair(b, url)
             }

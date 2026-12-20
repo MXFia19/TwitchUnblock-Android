@@ -77,6 +77,7 @@ object MultiSleep : SleepTarget {
     override fun start(minutes: Int) {
         job?.cancel()
         val target = model ?: return
+        Logger.info("PLAYER", "Minuterie du multi-live réglée", "$minutes min")
         at = System.currentTimeMillis() + minutes * 60_000L
         job = scope.launch {
             delay(minutes * 60_000L)
@@ -89,6 +90,7 @@ object MultiSleep : SleepTarget {
     override fun cancel() {
         job?.cancel()
         job = null
+        if (at != null) Logger.info("PLAYER", "Minuterie du multi-live annulée")
         at = null
     }
 }

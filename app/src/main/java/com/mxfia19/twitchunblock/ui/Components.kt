@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Category
 import com.mxfia19.twitchunblock.core.ChannelBrief
 import com.mxfia19.twitchunblock.core.Clip
@@ -151,11 +152,13 @@ fun HideableStreamCard(stream: TwitchStream, withCategory: Boolean = true, onCli
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(AppState.t("hide_channel")) }, onClick = {
                 menu = false
+                Logger.info("MASQUÉS", "Chaîne masquée", stream.login)
                 Hidden.hideChannel(stream.login, stream.name)
             })
             if (withCategory && stream.gameId.isNotEmpty() && stream.game.isNotEmpty()) {
                 DropdownMenuItem(text = { Text(AppState.t("hide_category").replace("{c}", stream.game)) }, onClick = {
                     menu = false
+                    Logger.info("MASQUÉS", "Catégorie masquée", "${stream.game} (${stream.gameId})")
                     Hidden.hideCategory(stream.gameId, stream.game, "")
                 })
             }
@@ -178,6 +181,7 @@ fun HideableCategoryCard(category: Category, onClick: () -> Unit) {
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(AppState.t("hide_this_category")) }, onClick = {
                 menu = false
+                Logger.info("MASQUÉS", "Catégorie masquée", "${category.name} (${category.id})")
                 Hidden.hideCategory(category.id, category.name, category.art())
             })
         }

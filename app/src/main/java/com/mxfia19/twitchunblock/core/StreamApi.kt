@@ -80,7 +80,10 @@ object StreamApi {
         val r = Http.get(url, timeout = 6) ?: return null
         if (r.code != 200) return null
         val m = parsePortraitMaster(r.body, url)
-        if (m.variants.values.none { it.height > 0 }) return null
+        if (m.variants.values.none { it.height > 0 }) {
+            Logger.trace("LIVE", "Pas d'image verticale (Dual Format)", login)
+            return null
+        }
         Logger.success("LIVE", "Image verticale disponible (Dual Format)", "${m.links.size} qualités")
         return m
     }

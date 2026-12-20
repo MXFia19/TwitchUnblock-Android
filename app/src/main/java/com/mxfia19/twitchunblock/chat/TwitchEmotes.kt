@@ -102,7 +102,11 @@ object TwitchEmotes {
             val q = "query(\$id: ID!) { user(id: \$id) { subscriptionProducts { tier emotes { id token setID } } } " +
                 "channel(id: \$id) { localEmoteSets { emotes { id token setID } } } }"
             val json = Gql.raw(q, Gql.vars("id" to channelId), timeout = 15) ?: return
-            val d = json.obj("data") ?: return
+            val d = json.obj("data")
+            if (d == null) {
+                Logger.warn("EMOTES", "Emotes Twitch de la chaîne refusées", "$channelId · ${Gql.errorSummary(json)}")
+                return
+            }
             val out = ArrayList<ChannelEmote>()
             val ids = HashSet<String>()
             fun add(list: List<JSONObject>, follower: Boolean) {
@@ -120,7 +124,10 @@ object TwitchEmotes {
                 .sortedBy { it.str("tier")?.toIntOrNull() ?: Int.MAX_VALUE }
             for (p in products) add(p.arr("emotes")?.objects().orEmpty(), false)
             // Erreur partielle sans rien d'utilisable : l'essai suivant redemandera.
-            if (out.isEmpty() && json.has("errors")) return
+            if (out.isEmpty() && json.has("errors")) {
+                Logger.warn("EMOTES", "Emotes Twitch de la chaîne refusées", "$channelId · ${Gql.errorSummary(json)}")
+                return
+            }
             channel[channelId] = out
             version++
             Logger.success("EMOTES", "Emotes Twitch de la chaîne chargées", "${out.size}")
@@ -174,8 +181,13 @@ object TwitchEmotes {
         val vars = JSONObject()
         ids.forEachIndexed { i, id -> vars.put("s$i", id) }
         val json = Gql.raw("query($params) { $fields }", vars, timeout = 15) ?: return null
-        val d = json.obj("data") ?: return null
+        val d = json.obj("data")
+        if (d == null) {
+            Logger.warn("EMOTES", "Jeux d'emotes du compte refusés", "${ids.size} jeux · ${Gql.errorSummary(json)}")
+            return null
+        }
         val partial = json.has("errors")
+        if (partial) Logger.trace("EMOTES", "Jeux d'emotes du compte : réponse partielle", Gql.errorSummary(json))
         val out = HashMap<String, UserSet>()
         ids.forEachIndexed { i, id ->
             val set = d.obj("s$i")

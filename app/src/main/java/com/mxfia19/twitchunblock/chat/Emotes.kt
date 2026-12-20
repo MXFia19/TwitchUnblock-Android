@@ -99,6 +99,10 @@ object Emotes {
                 globalLoaded = true
                 version++
                 Logger.success("EMOTES", "Emotes globales chargées", "${merged.size}")
+                Logger.trace("EMOTES", "Emotes globales par source",
+                    "7TV ${stv.await().size} · BTTV ${bttv.await().size} · FFZ ${ffz.await().size}")
+            } else {
+                Logger.warn("EMOTES", "Emotes globales indisponibles", "7TV, BTTV et FFZ vides ou injoignables")
             }
         }
     }
@@ -130,6 +134,8 @@ object Emotes {
             channelsUntil[channelId] = System.currentTimeMillis() + if (answered == sources.size) CHANNEL_TTL else RETRY_TTL
             version++
             Logger.success("EMOTES", "Emotes de la chaîne chargées", "$channelId · ${merged.size}")
+            Logger.trace("EMOTES", "Emotes de la chaîne par source",
+                "$channelId · 7TV ${sources[2]?.size ?: "—"} · BTTV ${sources[1]?.size ?: "—"} · FFZ ${sources[0]?.size ?: "—"}")
         }
     }
 

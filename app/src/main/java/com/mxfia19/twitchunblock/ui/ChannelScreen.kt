@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.BrowseApi
 import com.mxfia19.twitchunblock.core.Clip
 import com.mxfia19.twitchunblock.core.Format
@@ -135,13 +136,19 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
         scope.launch {
             val list = VodApi.recoverList(login)
             recoverFailed = list == null
+            if (list == null) Logger.warn("CHANNEL", "Diffusions passées non chargées", login)
             recovered = list
             recoverLoading = false
         }
     }
 
     fun load() {
-        if (info == null) scope.launch { info = BrowseApi.channelInfo(login) }
+        if (info == null) scope.launch {
+            val fresh = BrowseApi.channelInfo(login)
+            info = fresh
+            val e = fresh.error
+            if (e != null && e != "offline") Logger.warn("CHANNEL", "Fiche de la chaîne non chargée", "$login · $e")
+        }
         // Modèle gardé (retour sur la page) : pas de page de vidéos en plus.
         if (videos.isEmpty()) moreVideos()
     }
@@ -151,6 +158,7 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
     fun refresh() {
         if (refreshing) return
         if (videosLoading) { refreshWanted = true; return }
+        Logger.trace("CHANNEL", "Actualisation demandée", login)
         refreshing = true
         videosLoading = true
         scope.launch {
@@ -163,6 +171,8 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
                 videosNext = page.next
                 videosError = null
                 videosRefused = false
+            } else {
+                Logger.warn("CHANNEL", "VODs de la chaîne non relues", "$login · " + (page.error ?: "refusées par Twitch"))
             }
             videosLoading = false
             refreshing = false
@@ -192,6 +202,11 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
         videosNext = page.next
         videosError = page.error
         videosRefused = page.refused
+        if (page.error != null) {
+            Logger.warn("CHANNEL", "VODs de la chaîne non chargées", "$login · ${page.error} · ${videos.size} déjà là")
+        } else if (page.refused) {
+            Logger.info("CHANNEL", "Suite des VODs refusée par Twitch", "$login · ${videos.size} déjà là")
+        }
         return page.error == null && !page.refused
     }
 
@@ -278,6 +293,7 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
     /** Choisit un jeu (null : tous les jeux). */
     fun selectGame(id: String?) {
         if (id == gameFilter) return
+        Logger.trace("CHANNEL", "Filtre par jeu", "$login · ${id ?: "tous"}")
         gameJob?.cancel()
         gameFilter = id
         gameVideos.clear()
@@ -325,6 +341,11 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
         gameNext = page.next
         gameError = page.error
         gameRefused = page.refused
+        if (page.error != null) {
+            Logger.warn("CHANNEL", "VODs du jeu non chargées", "$login · jeu $id · ${page.error}")
+        } else if (page.refused) {
+            Logger.info("CHANNEL", "Suite des VODs du jeu refusée par Twitch", "$login · jeu $id")
+        }
         return page.error == null && !page.refused
     }
 
@@ -338,6 +359,7 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
         }
         if (p == clipsLoadedFor && clipsNext == null && clips.isNotEmpty()) return
         val fresh = p != clipsLoadedFor
+        if (p != period) Logger.trace("CHANNEL", "Période des clips", "$login · $p")
         period = p
         clipsLoading = true
         clipsFailed = false
@@ -357,6 +379,7 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
                     clipsLoadedFor = p
                 } else {
                     clipsFailed = true
+                    Logger.warn("CHANNEL", "Clips de la chaîne non chargés", "$login · $p")
                 }
             } else {
                 val c = clipsNext
@@ -406,6 +429,7 @@ fun ChannelScreen(login: String, nav: Navigator) {
     val tabs = BrowsePrefs.visibleChannelTabs.filter { it != "schedule" || extras.hasSchedule }
     val tab = if (picked in tabs) picked else tabs.first()
     LaunchedEffect(tab) {
+        Logger.trace("CHANNEL", "Onglet de la chaîne", "$login · $tab")
         // Clips déjà là (retour sur la page) : pas de page en plus.
         when (tab) {
             "clips" -> if (model.clips.isEmpty()) model.loadClips()
@@ -482,6 +506,7 @@ fun ChannelScreen(login: String, nav: Navigator) {
                                      onClick = {
                                          menu = false
                                          if (hidden) Hidden.unhideChannel(login) else Hidden.hideChannel(login, login)
+                                         Logger.info("MASQUÉS", if (hidden) "Chaîne démasquée" else "Chaîne masquée", login)
                                      })
                 }
             }
@@ -517,7 +542,10 @@ fun ChannelScreen(login: String, nav: Navigator) {
             // Suivie sur l'appareil seulement, refus de Twitch, chaîne masquée des listes.
             item(span = FullSpan) {
                 ChannelStatusLines(localFollow = !usesTwitch && AppState.isFollowedLocally(login), followError = followError,
-                                   hidden = Hidden.hidesChannel(login)) { Hidden.unhideChannel(login) }
+                                   hidden = Hidden.hidesChannel(login)) {
+                    Hidden.unhideChannel(login)
+                    Logger.info("MASQUÉS", "Chaîne démasquée", login)
+                }
             }
             // Commandes des bots (Nightbot, StreamElements…) : aussi hors ligne.
             // Hors ligne, le chat de la chaîne s'ouvre à côté : Twitch le garde
@@ -525,11 +553,13 @@ fun ChannelScreen(login: String, nav: Navigator) {
             item(span = FullSpan) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (info?.error == "offline") {
-                        TextButton(onClick = { offlineChat = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                        TextButton(onClick = { offlineChat = true; Logger.trace("CHAT", "Chat hors ligne ouvert", login) },
+                                   contentPadding = PaddingValues(horizontal = 0.dp)) {
                             Text("💬 " + AppState.t("sec_chat"), color = TU.primary, fontSize = 14.sp)
                         }
                     }
-                    TextButton(onClick = { bots = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    TextButton(onClick = { bots = true; Logger.trace("CHANNEL", "Commandes des bots ouvertes", login) },
+                               contentPadding = PaddingValues(horizontal = 0.dp)) {
                         Text("🤖 " + AppState.t("bot_commands"), color = TU.primary, fontSize = 14.sp)
                     }
                 }

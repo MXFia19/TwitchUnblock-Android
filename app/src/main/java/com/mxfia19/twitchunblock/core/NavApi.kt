@@ -127,7 +127,10 @@ object NavApi {
             val id = n.str("id") ?: return@mapNotNull null
             Category(id, n.str("displayName") ?: "", sharpBoxArt(n.str("boxArtURL") ?: ""), n.int("viewersCount"))
         }
-        if (list == null && AppState.token != null) list = helixSearchCategories(query)
+        if (list == null && AppState.token != null) {
+            Logger.info("HELIX", "Recherche de catégories par le compte", "GQL sans réponse")
+            list = helixSearchCategories(query)
+        }
         val ranked = rankCategories(list?.distinctBy { it.id } ?: return null, query)
         val missing = ranked.filter { it.viewers == null }.map { it.id }
         if (missing.isEmpty()) return ranked
@@ -138,7 +141,9 @@ object NavApi {
     private suspend fun helixSearchCategories(query: String): List<Category>? {
         val r = Auth.helix("https://api.twitch.tv/helix/search/categories?first=50&query=" + Http.encode(query)) ?: return null
         if (r.code != 200) return null
-        return parseJson(r.body)?.arr("data")?.objects()?.mapNotNull { helixCategory(it) }
+        val data = parseJson(r.body)?.arr("data")
+        if (data == null) Logger.warn("HELIX", "Recherche de catégories illisible", "${r.body.length} caractères")
+        return data?.objects()?.mapNotNull { helixCategory(it) }
     }
 
     // ── Page d'une chaîne ──
@@ -181,7 +186,11 @@ object NavApi {
             Logger.warn("HELIX", "Page suivante refusée", "HTTP ${r.code}")
             return null
         }
-        val json = parseJson(r.body) ?: return null
+        val json = parseJson(r.body)
+        if (json == null) {
+            Logger.warn("HELIX", "Page illisible", "${r.body.length} caractères")
+            return null
+        }
         val arr = json.arr("data")?.objects().orEmpty()
         return Pair(arr, json.obj("pagination")?.str("cursor")?.takeIf { it.isNotEmpty() && arr.isNotEmpty() })
     }

@@ -113,6 +113,7 @@ object MediaFiles {
      *  restait dans le dossier, illisible). */
     fun discard(context: Context, target: Uri) {
         runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, target) }
+            .onFailure { e -> Logger.warn("FILES", "Fichier partiel non retiré", "${e.javaClass.simpleName}: ${e.message}") }
     }
 
     fun toast(context: Context, text: String) {

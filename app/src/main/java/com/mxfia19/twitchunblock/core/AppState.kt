@@ -88,6 +88,7 @@ object AppState {
         // Jetons chiffrés (Keystore) ; ceux des versions d'avant le sont ici.
         Secrets.migrate(sp, "token", "refresh_token", "web_token")
         token = Secrets.read(sp, "token")
+        if (token == null && sp.contains("token")) Logger.warn("AUTH", "Jeton du compte illisible au lancement", "compte à reconnecter")
         // Jeton illisible (clé perdue) : compte absent, à reconnecter.
         user = if (token == null) null else parseJson(sp.getString("user", null))?.let {
             TwitchUser(it.str("id") ?: "", it.str("login") ?: "", it.str("name") ?: "", it.str("avatar") ?: "")
@@ -100,17 +101,49 @@ object AppState {
     fun tn(key: String, n: Int, abbreviated: Boolean = false): String = I18n.tn(key, n, lang, abbreviated)
 
     // ── Réglages ──
-    fun updateLang(l: Lang) { lang = l; sp.edit().putString("lang", l.code).apply() }
-    fun updateQualityPref(p: String) { qualityPref = p; sp.edit().putString("quality_pref", p).apply() }
-    fun updateCellularQuality(p: String) { cellularQuality = p; sp.edit().putString("quality_cellular", p).apply() }
-    fun updateLiveSource(s: String) { liveSource = s; sp.edit().putString("live_source", s).apply() }
-    fun updateLowLatency(on: Boolean) { lowLatency = on; sp.edit().putBoolean("low_latency", on).apply() }
-    fun updateShowChat(on: Boolean) { showChat = on; sp.edit().putBoolean("show_chat", on).apply() }
-    fun updateBackgroundPlay(on: Boolean) { backgroundPlay = on; sp.edit().putBoolean("background_play", on).apply() }
-    fun updateAutoPip(on: Boolean) { autoPip = on; sp.edit().putBoolean("auto_pip", on).apply() }
-    fun updateDiscoverAutoplay(on: Boolean) { discoverAutoplay = on; sp.edit().putBoolean("discover_autoplay", on).apply() }
-    fun updateChannelLivePreview(on: Boolean) { channelLivePreview = on; sp.edit().putBoolean("channel_live_preview", on).apply() }
+    // Chaque changement noté au journal (PrefLog, comme les autres réglages).
+    fun updateLang(l: Lang) {
+        if (l != lang) PrefLog.changed("lang", l.code)
+        lang = l; sp.edit().putString("lang", l.code).apply()
+    }
+    fun updateQualityPref(p: String) {
+        if (p != qualityPref) PrefLog.changed("quality_pref", p)
+        qualityPref = p; sp.edit().putString("quality_pref", p).apply()
+    }
+    fun updateCellularQuality(p: String) {
+        if (p != cellularQuality) PrefLog.changed("quality_cellular", p)
+        cellularQuality = p; sp.edit().putString("quality_cellular", p).apply()
+    }
+    fun updateLiveSource(s: String) {
+        if (s != liveSource) PrefLog.changed("live_source", s)
+        liveSource = s; sp.edit().putString("live_source", s).apply()
+    }
+    fun updateLowLatency(on: Boolean) {
+        if (on != lowLatency) PrefLog.changed("low_latency", on.toString())
+        lowLatency = on; sp.edit().putBoolean("low_latency", on).apply()
+    }
+    fun updateShowChat(on: Boolean) {
+        if (on != showChat) PrefLog.changed("show_chat", on.toString())
+        showChat = on; sp.edit().putBoolean("show_chat", on).apply()
+    }
+    fun updateBackgroundPlay(on: Boolean) {
+        if (on != backgroundPlay) PrefLog.changed("background_play", on.toString())
+        backgroundPlay = on; sp.edit().putBoolean("background_play", on).apply()
+    }
+    fun updateAutoPip(on: Boolean) {
+        if (on != autoPip) PrefLog.changed("auto_pip", on.toString())
+        autoPip = on; sp.edit().putBoolean("auto_pip", on).apply()
+    }
+    fun updateDiscoverAutoplay(on: Boolean) {
+        if (on != discoverAutoplay) PrefLog.changed("discover_autoplay", on.toString())
+        discoverAutoplay = on; sp.edit().putBoolean("discover_autoplay", on).apply()
+    }
+    fun updateChannelLivePreview(on: Boolean) {
+        if (on != channelLivePreview) PrefLog.changed("channel_live_preview", on.toString())
+        channelLivePreview = on; sp.edit().putBoolean("channel_live_preview", on).apply()
+    }
     fun updateCustomWorker(url: String?) {
+        if (url != customWorker) PrefLog.changed("custom_worker", PrefLog.text("custom_worker", url ?: ""))
         customWorker = url
         sp.edit().putString("custom_worker", url).apply()
     }
@@ -138,6 +171,7 @@ object AppState {
         // compte, pas celui-ci (déjà fait par Accounts à la connexion).
         if (u != null) Accounts.adoptDetached(u.id)
         val previous = user?.id
+        if (u?.id != previous) Logger.info("AUTH", "Compte en place", u?.let { "@${it.login}" } ?: "aucun")
         user = u
         val json = u?.let {
             JSONObject().put("id", it.id).put("login", it.login).put("name", it.displayName).put("avatar", it.avatar).toString()
@@ -169,6 +203,8 @@ object AppState {
 
     fun toggleLocalFollow(login: String) {
         val l = login.lowercase()
+        // Détaillé : un import de sauvegarde en ajoute jusqu'à 300 d'un coup (résumé noté par Backup).
+        Logger.trace("FOLLOW", if (localFollows.contains(l)) "Plus suivie sur l'appareil" else "Suivie sur l'appareil", l)
         if (localFollows.contains(l)) localFollows.remove(l) else localFollows.add(0, l)
         sp.edit().putString("local_follows", JSONArray(localFollows.toList()).toString()).apply()
     }

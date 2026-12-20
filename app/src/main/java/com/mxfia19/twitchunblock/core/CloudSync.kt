@@ -74,6 +74,7 @@ object CloudSync {
         if (!enabled) return
         val ids = pendingResets(user).toMutableList()
         if (vodId !in ids) ids.add(vodId)
+        Logger.trace("SYNC", "Reprise à effacer sur le compte", vodId)
         savePendingResets(user, ids.takeLast(50))
         scheduleSoon()
     }
@@ -101,6 +102,7 @@ object CloudSync {
         val user = AppState.user ?: return null
         val token = AppState.token ?: return null
         pending?.cancel()
+        Logger.info("SYNC", "Dernier envoi de l'historique avant déconnexion", "${History.items.size} élément(s)")
         val snapshot = Snapshot(History.items.toList(), AppState.vodPositions().mapValues { it.value / 1000.0 },
                                 loadBase(user.id, CustomWorker.base))
         return scope.launch { mutex.withLock { exchange(user, token, true, snapshot) } }
@@ -120,7 +122,10 @@ object CloudSync {
             if (live) failed = true
             return false
         }
-        if (live && AppState.user?.id != user.id) return false
+        if (live && AppState.user?.id != user.id) {
+            Logger.info("SYNC", "Compte changé pendant la relecture, échange abandonné")
+            return false
+        }
         val remoteHistory = json.arr("history")?.objects().orEmpty().mapNotNull { HistoryItem.from(it) }
         val remoteProgress = HashMap<String, Double>()
         json.obj("progress")?.let { p ->
@@ -158,6 +163,8 @@ object CloudSync {
             if (r != null) localProgress[id] = r else localProgress.remove(id)
         }
         val progress = mergeProgress(localProgress, remoteProgress.filterKeys { it !in pending }, base?.progress)
+        Logger.trace("SYNC", "Relecture de l'historique", "serveur ${remoteHistory.size} élément(s), ${remoteProgress.size} reprise(s) · " +
+            "fusion ${merged.size} · effacements en attente ${pending.size} · " + (if (base == null) "sans base" else "avec base"))
 
         val revision = History.revision
         if (live) {
@@ -182,6 +189,7 @@ object CloudSync {
             sent.any { it.value > (remoteProgress[it.key] ?: 0.0) } ||
             pending.isNotEmpty()
         if (!push || !changed) {
+            Logger.trace("SYNC", if (changed) "Envoi non demandé" else "Rien à envoyer, le serveur a tout")
             if (live) {
                 lastSync = System.currentTimeMillis()
                 failed = false
@@ -221,6 +229,7 @@ object CloudSync {
                 if (g > (gens[id] ?: 0)) gens[id] = g
             }
             savePendingResets(user.id, pendingResets(user.id).filter { it !in resets })
+            Logger.info("SYNC", "Reprises effacées sur le compte", "${resets.size}")
         }
         Logger.success("SYNC", "Historique envoyé", "${merged.size} éléments")
         if (!live) {
@@ -278,7 +287,10 @@ object CloudSync {
     private fun loadBase(userId: String, api: String): Base? {
         val o = parseJson(AppState.prefs.getString("sync_base", null)) ?: return null
         if (o.str("user") != userId) return null
-        if ((o.str("worker") ?: Config.API_URL) != api) return null
+        if ((o.str("worker") ?: Config.API_URL) != api) {
+            Logger.trace("SYNC", "Base de la synchro d'un autre Worker, ignorée", "réunion simple")
+            return null
+        }
         fun map(name: String): Map<String, Double> {
             val m = HashMap<String, Double>()
             val obj = o.obj(name) ?: return m

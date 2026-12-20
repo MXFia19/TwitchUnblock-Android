@@ -60,6 +60,8 @@ object Badges {
         if (channels.containsKey(channelId)) return
         val d = Gql.request("query(\$id: ID!) { user(id: \$id) { broadcastBadges { setID version title description imageURL(size: DOUBLE) } } }",
                             Gql.vars("id" to channelId)) ?: return
-        channels[channelId] = parse(d.obj("user")?.arr("broadcastBadges")?.objects().orEmpty())
+        val map = parse(d.obj("user")?.arr("broadcastBadges")?.objects().orEmpty())
+        channels[channelId] = map
+        Logger.trace("BADGES", "Badges de la chaîne chargés", "$channelId · ${map.size}")
     }
 }

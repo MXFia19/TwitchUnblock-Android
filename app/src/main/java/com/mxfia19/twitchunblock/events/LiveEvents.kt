@@ -137,6 +137,7 @@ class LiveEvents(private val scope: CoroutineScope) {
         follow.load(this.login)
         tokenRefused = false
         cachedViewer = null
+        Logger.debug("EVENTS", "Événements du direct suivis", this.login + if (token == null) " · sans session web" else "")
         jobs.add(scope.launch {
             while (isActive) {
                 fetchStreak()
@@ -160,6 +161,7 @@ class LiveEvents(private val scope: CoroutineScope) {
     }
 
     fun stop() {
+        if (jobs.isNotEmpty()) Logger.debug("EVENTS", "Événements du direct arrêtés", login)
         jobs.forEach { it.cancel() }
         jobs.clear()
         drops.stop()
@@ -187,6 +189,7 @@ class LiveEvents(private val scope: CoroutineScope) {
         val tok = token
         val viewer = viewerId()
         if (tok == null || viewer == null) {
+            Logger.info("EVENTS", "Vote impossible", if (tok == null) "pas de session web" else "compte inconnu")
             voteError = "NO_SESSION"
             return
         }
@@ -217,6 +220,7 @@ class LiveEvents(private val scope: CoroutineScope) {
             } else {
                 voteError = if (WebGql.errors(res).lowercase().contains("unauthenticated")) "NO_SESSION" else "REFUSED"
                 if (refusal != null) Logger.warn("EVENTS", "Vote refusé par Twitch", refusal)
+                else Logger.warn("EVENTS", "Vote non enregistré", WebGql.errors(res).ifEmpty { "pas de réponse" })
             }
         } finally {
             voting = false
@@ -228,7 +232,9 @@ class LiveEvents(private val scope: CoroutineScope) {
     private suspend fun viewerId(): String? {
         cachedViewer?.let { return it }
         val tok = token ?: return null
-        val id = WebGql.raw("{ currentUser { id } }", token = tok).data?.obj("currentUser")?.str("id")
+        val r = WebGql.raw("{ currentUser { id } }", token = tok)
+        val id = r.data?.obj("currentUser")?.str("id")
+        if (id == null) Logger.warn("EVENTS", "Identifiant du compte illisible", WebGql.errors(r.json).ifEmpty { "pas de réponse" })
         cachedViewer = id
         return id
     }
@@ -240,6 +246,7 @@ class LiveEvents(private val scope: CoroutineScope) {
         if (betting || p.locked || p.winnerId != null || p.id.isEmpty() || points <= 0) return false
         val tok = token
         if (tok == null) {
+            Logger.info("EVENTS", "Pari impossible", "pas de session web")
             betError = "NO_SESSION"
             return false
         }
@@ -256,6 +263,7 @@ class LiveEvents(private val scope: CoroutineScope) {
             val made = res?.obj("data")?.obj("makePrediction")
             if (made == null) {
                 betError = if (WebGql.errors(res).lowercase().contains("unauthenticated")) "NO_SESSION" else "NETWORK"
+                Logger.warn("EVENTS", "Pari non enregistré", WebGql.errors(res).ifEmpty { "pas de réponse" })
                 return false
             }
             made.obj("error")?.str("code")?.let { code ->
@@ -284,16 +292,38 @@ class LiveEvents(private val scope: CoroutineScope) {
             // d'authentification) : une coupure réseau l'écartait jusqu'au
             // prochain direct. Sinon, cette lecture se refait sans elle.
             val errors = r.json?.optJSONArray("errors")?.toString()?.lowercase() ?: ""
-            if (r.code == 401 || r.code == 403 || "unauthenticated" in errors || "unauthorized" in errors) tokenRefused = true
+            if (r.code == 401 || r.code == 403 || "unauthenticated" in errors || "unauthorized" in errors) {
+                tokenRefused = true
+                Logger.info("EVENTS", "Session web refusée pour les événements", "$op · HTTP ${r.code} · lectures sans session jusqu'au prochain direct")
+            }
         }
-        return WebGql.query(op, variables, hash, null).data
+        val r = WebGql.query(op, variables, hash, null)
+        if (r.data == null) noteErrors(op, r.json)
+        return r.data
+    }
+
+    /** Dernières erreurs GQL notées par lecture : relues toutes les 15 s,
+     *  notées une fois par message. Fil principal. */
+    private val lastErrors = HashMap<String, String>()
+
+    private fun noteErrors(op: String, json: JSONObject?) {
+        val errors = WebGql.errors(json)
+        if (errors.isEmpty() || lastErrors[op] == errors) return
+        lastErrors[op] = errors
+        Logger.warn("EVENTS", "Lecture refusée", "$op · $errors")
     }
 
     // ── Série de visionnage ──
     private suspend fun fetchStreak() {
         val tok = token ?: return
-        val arr = WebGql.query("BatchGetWatchStreaks", JSONObject(), STREAK, tok).data?.arr("batchGetWatchStreaks") ?: return
-        watchStreak = arr.objects().firstOrNull { it.obj("channel")?.str("id") == channelId }?.int("value") ?: 0
+        val r = WebGql.query("BatchGetWatchStreaks", JSONObject(), STREAK, tok)
+        val arr = r.data?.arr("batchGetWatchStreaks") ?: run {
+            noteErrors("BatchGetWatchStreaks", r.json)
+            return
+        }
+        val value = arr.objects().firstOrNull { it.obj("channel")?.str("id") == channelId }?.int("value") ?: 0
+        if (value != watchStreak) Logger.debug("EVENTS", "Série de visionnage", "$login · $value")
+        watchStreak = value
     }
 
     // ── Sondage ──
@@ -301,6 +331,7 @@ class LiveEvents(private val scope: CoroutineScope) {
         val chan = publicQuery("ChannelPollContext_GetViewablePoll", JSONObject().put("login", login), POLL)?.obj("channel") ?: return
         val p = chan.obj("viewablePoll")
         if (p == null) {
+            poll?.let { Logger.debug("EVENTS", "Sondage retiré", it.title) }
             poll = null
             votedChoiceIds = emptySet()
             return
@@ -325,6 +356,8 @@ class LiveEvents(private val scope: CoroutineScope) {
             // ne revote pas (ils n'étaient qu'en mémoire du lecteur).
             votedChoiceIds = fresh?.let { votedByPoll[it.id] } ?: emptySet()
             fresh?.let { Logger.success("EVENTS", "Sondage", it.title) }
+        } else if (fresh != null && poll?.isActive == true && !fresh.isActive) {
+            Logger.info("EVENTS", "Sondage terminé", fresh.title)
         }
         poll = fresh
     }
@@ -343,7 +376,9 @@ class LiveEvents(private val scope: CoroutineScope) {
                 // Le gain d'un pari gagnant, ou la mise rendue d'une prédiction
                 // annulée, n'est pas compté dans les points gagnés en regardant
                 // (Suivi des points), comme expectPayout (iOS).
+                if (winner == null) Logger.debug("EVENTS", "Résultat de la prédiction inconnu", prev.title)
                 if (winner == "") {
+                    Logger.info("EVENTS", "Prédiction annulée", prev.title)
                     if (prev.myPoints > 0) PointsTracker.expectPayout(prev.myPoints, login)
                 } else if (winner != null && prev.myOutcomeId == winner && prev.myPoints > 0) {
                     prev.outcomes.firstOrNull { it.id == winner }?.let { prev.ratio(it.points) }?.let { r ->
@@ -396,6 +431,7 @@ class LiveEvents(private val scope: CoroutineScope) {
             next = next.copy(myOutcomeId = local.first, myPoints = local.second)
         }
         if (next.title != prediction?.title) Logger.success("EVENTS", "Prédiction", next.title)
+        else if (next.locked && prediction?.locked == false) Logger.info("EVENTS", "Prédiction verrouillée", next.title)
         prediction = next
     }
 
@@ -404,7 +440,12 @@ class LiveEvents(private val scope: CoroutineScope) {
         if (eventId.isEmpty()) return null
         val ev = "id self { prediction { points outcome { id } } }"
         val q = "query(\$l: String!) { channel(name: \$l) { activePredictionEvents { $ev } lockedPredictionEvents { $ev } } }"
-        val chan = WebGql.raw(q, JSONObject().put("l", login), tok).data?.obj("channel") ?: return null
+        val r = WebGql.raw(q, JSONObject().put("l", login), tok)
+        val chan = r.data?.obj("channel")
+        if (chan == null) {
+            noteErrors("myPrediction", r.json)
+            return null
+        }
         val events = chan.arr("activePredictionEvents")?.objects().orEmpty() + chan.arr("lockedPredictionEvents")?.objects().orEmpty()
         val e = events.firstOrNull { it.str("id") == eventId } ?: return null
         val pred = e.obj("self")?.obj("prediction") ?: return null
@@ -417,8 +458,12 @@ class LiveEvents(private val scope: CoroutineScope) {
      *  (mises rendues) ; null si Twitch ne la donne pas. */
     private suspend fun resolvedWinner(eventId: String): String? {
         val q = "query(\$l: String!) { channel(name: \$l) { resolvedPredictionEvents(first: 3) { edges { node { id status winningOutcome { id } } } } } }"
-        val edges = WebGql.raw(q, JSONObject().put("l", login)).data?.obj("channel")?.obj("resolvedPredictionEvents")?.arr("edges")
-            ?: return null
+        val r = WebGql.raw(q, JSONObject().put("l", login))
+        val edges = r.data?.obj("channel")?.obj("resolvedPredictionEvents")?.arr("edges")
+        if (edges == null) {
+            noteErrors("resolvedPredictionEvents", r.json)
+            return null
+        }
         val node = edges.objects().mapNotNull { it.obj("node") }.firstOrNull { it.str("id") == eventId } ?: return null
         if (node.str("status") == "CANCELED") return ""
         return node.obj("winningOutcome")?.str("id")
@@ -426,7 +471,12 @@ class LiveEvents(private val scope: CoroutineScope) {
 
     // ── Hype train ──
     private suspend fun fetchHype(gen: Int) {
-        val ht = WebGql.raw(HYPE_QUERY, JSONObject().put("l", login)).data?.obj("user")?.obj("channel")?.obj("hypeTrain") ?: return
+        val r = WebGql.raw(HYPE_QUERY, JSONObject().put("l", login))
+        val ht = r.data?.obj("user")?.obj("channel")?.obj("hypeTrain")
+        if (ht == null) {
+            noteErrors("hypeTrain", r.json)
+            return
+        }
         if (gen != hypeGen) return
         val now = System.currentTimeMillis()
         apply(read(ht, now), now)
@@ -487,6 +537,7 @@ class LiveEvents(private val scope: CoroutineScope) {
         if (!read.approaching) {
             if (prev != null && !prev.approaching && prev.id == read.id) {
                 if (read.level > prev.level) {
+                    Logger.info("EVENTS", "Hype train : niveau suivant", "niveau ${read.level}")
                     setFlash(read.copy(flash = "level", flashLevel = prev.level), 4_000)
                 } else {
                     // Message en cours gardé jusqu'à sa fin.
@@ -498,6 +549,7 @@ class LiveEvents(private val scope: CoroutineScope) {
             }
             return
         }
+        if (prev == null || !prev.approaching) Logger.debug("EVENTS", "Hype train en approche", "${read.left} restants")
         hype = read
     }
 

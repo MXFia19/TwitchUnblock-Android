@@ -98,6 +98,8 @@ object Drops {
     var notice by mutableStateOf<Pair<String, Boolean>?>(null)
 
     private var sessionFor: String? = null
+    /** Dernières erreurs notées par fetchSession (pas une ligne par relecture). */
+    private var lastSessionError: String? = null
 
     /** Autre session web : rien de l'ancienne ne reste affiché. */
     private fun ensureSession(token: String) {
@@ -143,6 +145,14 @@ object Drops {
             loaded = true
             campaigns = data.obj("currentUser")?.obj("inventory")?.arr("dropCampaignsInProgress")?.objects().orEmpty()
                 .mapNotNull { campaign(it) }.sortedBy { it.endAt ?: Long.MAX_VALUE }
+            if (Logger.detailed) {
+                val ready = campaigns.sumOf { c -> c.drops.count { it.canClaim } }
+                val progress = campaigns.take(3).joinToString(" · ") { c ->
+                    val d = c.drops.firstOrNull { !it.isClaimed }
+                    "${c.gameName} " + (d?.let { "${it.currentMinutes}/${it.requiredMinutes} min" } ?: "fini")
+                }
+                Logger.trace("DROPS", "Inventaire lu", "${campaigns.size} campagnes · $ready prêts" + if (progress.isEmpty()) "" else " · $progress")
+            }
             val channel = DropsHeartbeat.channelId
             session = if (channel != null) fetchSession(token, channel) else null
 
@@ -194,6 +204,7 @@ object Drops {
             available = list.objects().mapNotNull { campaign(it) }
                 .filter { (it.endAt ?: Long.MAX_VALUE) > now }
                 .sortedWith(compareBy<DropCampaign> { it.isUpcoming }.thenBy { it.gameName.lowercase() })
+            Logger.debug("DROPS", "Campagnes ouvertes lues", "${available.size}")
         } finally {
             availableLoading = false
         }
@@ -202,7 +213,17 @@ object Drops {
     private suspend fun fetchSession(token: String, channelId: String): DropSession? {
         val q = "query(\$c: ID!) { currentUser { dropCurrentSession(channelID: \$c) { " +
             "channel { displayName } currentMinutesWatched requiredMinutesWatched dropID } } }"
-        val s = WebGql.raw(q, JSONObject().put("c", channelId), token).data?.obj("currentUser")?.obj("dropCurrentSession") ?: return null
+        val r = WebGql.raw(q, JSONObject().put("c", channelId), token)
+        val s = r.data?.obj("currentUser")?.obj("dropCurrentSession")
+        if (s == null) {
+            // Erreurs GQL dans un 200 : notées une fois par message (relu toutes les 5 min).
+            val errors = WebGql.errors(r.json)
+            if (errors.isNotEmpty() && errors != lastSessionError) {
+                lastSessionError = errors
+                Logger.warn("DROPS", "Progression du drop en cours refusée", errors)
+            }
+            return null
+        }
         if (s.str("dropID") == null) return null
         return DropSession(s.obj("channel")?.str("displayName"), s.int("currentMinutesWatched") ?: 0, s.int("requiredMinutesWatched") ?: 0)
     }
@@ -244,6 +265,7 @@ object Drops {
             else com.mxfia19.twitchunblock.notify.InAppNotice.Kind.DROP_READY,
             AppState.t(if (claimed) "drops_notif_claimed" else "drops_notif_ready"), drop.name)
         com.mxfia19.twitchunblock.notify.InAppNotices.deliver(notice, mark)
+        Logger.debug("DROPS", if (claimed) "Avis : drop réclamé" else "Avis : drop prêt", drop.name)
         seen += mark
         AppState.prefs.edit().putString("drops_notified", JSONArray(seen.takeLast(300)).toString()).apply()
     }
@@ -303,15 +325,26 @@ object DropsHeartbeat {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var job: Job? = null
     private val seen = ArrayList<String>()
+    /** Dernière erreur notée par dropsChannelId (nouvel essai toutes les 45 s). */
+    private var lastError: String? = null
 
     /** Aussi à chaque changement de session web (PlaybackSession) : repart
      *  avec la nouvelle, ou reste arrêté sans session valable. */
     fun start(channel: String, pollSegments: Boolean) {
         stop()
-        val token = WebSession.token ?: return
+        val token = WebSession.token ?: run {
+            Logger.trace("DROPS", "Progression des drops non suivie", "pas de session web")
+            return
+        }
         // Session refusée par Twitch (401) : ses requêtes le seraient chaque minute.
-        if (WebSession.expired) return
-        if (!Features.dropsProgress.value) return
+        if (WebSession.expired) {
+            Logger.trace("DROPS", "Progression des drops non suivie", "session web expirée")
+            return
+        }
+        if (!Features.dropsProgress.value) {
+            Logger.trace("DROPS", "Progression des drops non suivie", "réglage coupé")
+            return
+        }
         val l = channel.lowercase()
         login = l
         status = "checking"
@@ -319,6 +352,7 @@ object DropsHeartbeat {
     }
 
     fun stop() {
+        if (job != null) Logger.debug("DROPS", "Suivi des drops arrêté", login ?: "")
         job?.cancel()
         job = null
         channelId = null
@@ -336,6 +370,7 @@ object DropsHeartbeat {
         var refusals = 0
         while (scope.isActive) {
             if (WebSession.token != token || WebSession.expired) {
+                Logger.info("DROPS", "Suivi des drops arrêté", if (WebSession.expired) "session web expirée" else "session web changée")
                 stop()
                 return
             }
@@ -344,9 +379,13 @@ object DropsHeartbeat {
                 when (val found = dropsChannelId(login)) {
                     null -> {
                         // Pas de réponse : nouvel essai dans 45 s.
+                        Logger.trace("DROPS", "Drops de la chaîne inconnus", "$login · nouvel essai dans 45 s")
                         lastCheck = System.currentTimeMillis() - 600_000 + 45_000
                     }
-                    "" -> status = "none"
+                    "" -> {
+                        if (status != "none") Logger.debug("DROPS", "Pas de drops sur cette chaîne", login)
+                        status = "none"
+                    }
                     else -> {
                         channelId = found
                         status = "active"
@@ -358,14 +397,19 @@ object DropsHeartbeat {
                 if (pollSegments && variant == null) {
                     variant = lowestVariant(login, token)
                     if (variant == null && offlineHits > 0) offlineHits++ else failures = if (variant == null) failures + 1 else 0
-                    status = if (failures > 2 || refusals > 2) "failing" else "active"
+                    val next = if (failures > 2 || refusals > 2) "failing" else "active"
+                    if (next != status) {
+                        if (next == "failing") Logger.warn("DROPS", "Progression des drops en échec", "$login · échecs $failures · refus $refusals")
+                        else if (status == "failing") Logger.info("DROPS", "Progression des drops rétablie", login)
+                    }
+                    status = next
                 }
                 val v = variant
                 if (v != null) {
                     when (poll(v)) {
                         0 -> { offlineHits = 0; refusals = 0 }
-                        1 -> { variant = null; refusals++ }
-                        2 -> { variant = null; offlineHits++ }
+                        1 -> { variant = null; refusals++; Logger.trace("DROPS", "Segments refusés (jeton périmé)", "$login · refus $refusals") }
+                        2 -> { variant = null; offlineHits++; Logger.trace("DROPS", "Playlist du direct absente (404)", "$login · $offlineHits/3") }
                         // Sans réponse : rien de conclu, compteurs gardés.
                         else -> {}
                     }
@@ -402,7 +446,11 @@ object DropsHeartbeat {
             val uri = lines[i + 1].trim()
             if (uri.isEmpty() || uri.startsWith("#") || uri in seen) continue
             seen += uri
-            fresh += try { java.net.URI(variant).resolve(uri).toString() } catch (e: Exception) { continue }
+            fresh += try { java.net.URI(variant).resolve(uri).toString() } catch (e: Exception) {
+                // Message de l'exception non noté : il contient l'adresse et son jeton.
+                Logger.trace("DROPS", "Adresse de segment illisible", e.javaClass.simpleName)
+                continue
+            }
         }
         while (seen.size > 256) seen.removeAt(0)
         for (url in fresh) {
@@ -416,7 +464,15 @@ object DropsHeartbeat {
     private suspend fun dropsChannelId(login: String): String? {
         val q = "query(\$l: String!) { user(login: \$l) { id channel { viewerDropCampaigns { id } } } }"
         val json = WebGql.raw(q, JSONObject().put("l", login)).json ?: return null
-        val data = json.obj("data") ?: return null
+        val data = json.obj("data")
+        if (data == null) {
+            val errors = WebGql.errors(json).ifEmpty { "réponse sans data" }
+            if (errors != lastError) {
+                lastError = errors
+                Logger.warn("DROPS", "Drops de la chaîne illisibles", "$login · $errors")
+            }
+            return null
+        }
         val user = data.obj("user") ?: return ""
         val id = user.str("id") ?: return ""
         val list = user.obj("channel")?.arr("viewerDropCampaigns")
@@ -441,6 +497,13 @@ object DropsHeartbeat {
         for (i in lines.indices) {
             if (lines[i].startsWith("#EXT-X-STREAM-INF") && i + 1 < lines.size) last = lines[i + 1].trim()
         }
-        return last?.let { try { java.net.URI(url).resolve(it).toString() } catch (e: Exception) { null } }
+        if (last == null) Logger.warn("DROPS", "Liste maîtresse sans qualité", login)
+        // Message de l'exception non noté : il contient l'adresse et son jeton.
+        return last?.let {
+            try { java.net.URI(url).resolve(it).toString() } catch (e: Exception) {
+                Logger.warn("DROPS", "Adresse de la qualité illisible", "$login · ${e.javaClass.simpleName}")
+                null
+            }
+        }
     }
 }

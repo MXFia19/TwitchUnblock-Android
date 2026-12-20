@@ -172,16 +172,26 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
     fun add(input: String): Boolean {
         val text = input.trim()
         if (Links.isVod(text)) {
-            val id = Links.vodId(text) ?: return false
+            val id = Links.vodId(text) ?: run {
+                Logger.info("MULTI", "Ajout refusé : lien de VOD illisible")
+                return false
+            }
             return addEntry(MultiEntry("", "", vodId = id, startMs = Links.vodStart(text)?.let { it * 1000L } ?: -1L))
         }
         val login = Links.login(text)
-        if (!Links.isValidLogin(login)) return false
+        if (!Links.isValidLogin(login)) {
+            Logger.info("MULTI", "Ajout refusé : pseudo invalide", "${text.length} caractères")
+            return false
+        }
         return addEntry(MultiEntry(login, login))
     }
 
     fun addEntry(entry: MultiEntry): Boolean {
-        if (full || tiles.any { it.key == entry.key }) return false
+        if (full || tiles.any { it.key == entry.key }) {
+            Logger.info("MULTI", "Ajout refusé", entry.key + if (full) " · mosaïque pleine" else " · déjà présente")
+            return false
+        }
+        Logger.info("MULTI", "Vidéo ajoutée", "${entry.key} · ${tiles.size + 1}/$MAX")
         val session = PlaybackSession(context, scope, main = false, audioFocus = false).apply { forceAuto = true }
         val tile = Tile(entry.login, session, entry)
         tiles += tile
@@ -202,6 +212,7 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
         if (index !in tiles.indices) return
         val wasMain = index == audio
         val gone = tiles.removeAt(index)
+        Logger.info("MULTI", "Vidéo retirée", "${gone.key} · reste ${tiles.size}")
         sound.forget(gone.key, gone.session.player)
         gone.session.release()
         // Tuile retirée avant celle qui a le son : le son reste sur la même chaîne.
@@ -217,6 +228,7 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
         // Son seul : il ne vaut que pour la fenêtre active, l'ancienne retrouve son image.
         if (index != audio) tiles.getOrNull(audio)?.session?.switchAudioOnly(false)
         audio = index
+        Logger.trace("MULTI", "Son donné à une seule vidéo", tiles[index].key)
         // Toucher une tuile : elle seule a le son, comme avant.
         sound.only(tiles[index].key)
         layout()
@@ -242,6 +254,7 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
         val a = tiles[i]
         tiles[i] = tiles[j]
         tiles[j] = a
+        Logger.trace("MULTI", "Vidéos échangées", "${tiles[j].key} ⇄ ${tiles[i].key}")
         audio = when (audio) {
             i -> j
             j -> i
@@ -312,6 +325,7 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
     fun toggleSound(index: Int) {
         val t = tiles.getOrNull(index) ?: return
         sound.toggle(t.key)
+        Logger.trace("MULTI", "Haut-parleur d'une vidéo", "${t.key} · " + if (t.key in sound.on) "son actif" else "muet")
         applyVolumes()
     }
 
@@ -334,6 +348,7 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
 
     /** Minuterie, ou toute pause voulue : rien ne repart seul au retour. */
     fun pauseAll() {
+        Logger.trace("MULTI", "Tout en pause", "${tiles.size} vidéo(s)")
         resumeKeys = null
         tiles.forEach { it.session.player.pause() }
     }
@@ -349,12 +364,18 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
     fun resumeAll() {
         val keys = resumeKeys ?: return
         resumeKeys = null
+        Logger.trace("MULTI", "Reprise au retour", "${keys.size}/${tiles.size} vidéo(s)")
         tiles.forEach { if (it.key in keys) it.session.player.play() }
     }
 
     suspend fun loadSuggestions() {
         val account = if (AppState.user != null) {
-            try { BrowseApi.followedStreams() } catch (e: AuthExpiredException) { null }
+            try {
+                BrowseApi.followedStreams()
+            } catch (e: AuthExpiredException) {
+                Logger.warn("MULTI", "Session Twitch refusée : suggestions sans le compte", "${e.javaClass.simpleName}: ${e.message}")
+                null
+            }
         } else null
         val local = BrowseApi.liveByLogins(AppState.localFollows.toList(), partial = true) ?: emptyList()
         suggestions = ((account ?: emptyList()) + local).distinctBy { it.login }.sortedByDescending { it.viewers }
@@ -362,10 +383,12 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
 
     fun release() {
         released = true
+        Logger.info("MULTI", "Multi-live fermé", "${tiles.size} vidéo(s)")
         try {
             connectivity?.unregisterNetworkCallback(network)
         } catch (e: Exception) {
             // Jamais enregistré (suivi du réseau indisponible).
+            Logger.trace("MULTI", "Suivi du réseau non retiré", "${e.javaClass.simpleName}: ${e.message}")
         }
         adWatch.cancel()
         tiles.forEach { it.session.release() }
@@ -546,6 +569,7 @@ fun MultiLiveScreen(model: MultiLiveModel, initial: String?, nav: Navigator) {
     DisposableEffect(landscape) {
         val window = activity?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        Logger.trace("MULTI", if (landscape) "Paysage : plein écran" else "Portrait", "${model.tiles.size} vidéo(s)")
         if (landscape) {
             controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller?.hide(WindowInsetsCompat.Type.systemBars())
@@ -568,7 +592,10 @@ fun MultiLiveScreen(model: MultiLiveModel, initial: String?, nav: Navigator) {
         onDispose { chat?.stop() }
     }
     val vodChat = if (chatTile != null && chatTile.isVod) rememberVodChat(chatTile.session, AppState.showChat) else null
-    val pickChat: (String) -> Unit = { k -> chatPick = if (k == audioTile?.key) null else k }
+    val pickChat: (String) -> Unit = { k ->
+        chatPick = if (k == audioTile?.key) null else k
+        Logger.trace("MULTI", "Onglet du chat", k)
+    }
     // Ouvrir une vidéo dans le lecteur : une VOD reprend là où en était sa
     // tuile ; tuile pas encore partie (rien de chargé), au départ demandé
     // (lien avec ?t=, sinon la position gardée) au lieu de 0.

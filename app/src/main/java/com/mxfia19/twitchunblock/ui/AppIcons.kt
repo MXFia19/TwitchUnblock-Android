@@ -50,6 +50,7 @@ object AppIcons {
             val state = try {
                 pm.getComponentEnabledSetting(icon.component(context))
             } catch (e: Exception) {
+                Logger.warn("ICON", "État de l'icône illisible", "${icon.id} — ${e.javaClass.simpleName}: ${e.message}")
                 continue
             }
             if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED && icon != AppIcon.DEFAULT) return icon

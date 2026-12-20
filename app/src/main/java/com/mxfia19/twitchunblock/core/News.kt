@@ -56,13 +56,19 @@ object News {
         // Seulement sur une réponse lisible : une panne (réseau, 5xx) effaçait
         // l'annonce et le sondage de l'accueil.
         val root = if (r?.code == 200) parseJson(r.body) else null
-        if (root == null) return
+        if (root == null) {
+            if (r?.code == 200) Logger.warn("HOME", "Annonce illisible", "${r.body.length} caractères")
+            return
+        }
         val a = root.obj("announcement")
+        val before = announcement?.id
         announcement = a?.let {
             val id = it.str("id") ?: return@let null
             if (AppState.prefs.getString(DISMISSED, null) == id) return@let null
             Announcement(id, it.str("title") ?: "", it.str("message") ?: "", it.str("link"), it.long("until") ?: 0L, it.str("action"))
         }
+        val shown = announcement?.id
+        if (shown != before) Logger.info("HOME", if (shown != null) "Annonce affichée" else "Annonce retirée", shown ?: before)
         reaction = announcement?.let { AppState.prefs.getString(REACTED + it.id, null) }
         loadPoll()
     }
@@ -72,8 +78,14 @@ object News {
         val r = Http.postJson("${CustomWorker.base}/api/poll", JSONObject().put("device", AppState.installId).toString(), timeout = 10)
         QuotaPause.note(r)
         val root = if (r?.code == 200) parseJson(r.body) else null
-        if (root == null) return
+        if (root == null) {
+            if (r?.code == 200) Logger.warn("POLL", "Sondage illisible", "${r.body.length} caractères")
+            return
+        }
+        val before = poll?.id
         poll = parsePoll(root)
+        val shown = poll?.id
+        if (shown != before) Logger.info("POLL", if (shown != null) "Sondage affiché" else "Sondage retiré", shown ?: before)
     }
 
     private fun parsePoll(j: JSONObject?): Poll? {
@@ -112,6 +124,8 @@ object News {
             if (r?.code == 200) {
                 AppState.prefs.edit().putString(REACTED + a.id, emoji).apply()
                 saved = true
+            } else {
+                Logger.warn("HOME", "Réaction à l'annonce refusée", "HTTP ${r?.code ?: "réseau"}")
             }
         } finally {
             // Refusée, ou annulée (accueil quitté pendant l'envoi) : la

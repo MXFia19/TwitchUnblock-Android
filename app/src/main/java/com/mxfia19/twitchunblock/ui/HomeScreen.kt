@@ -117,6 +117,7 @@ class HomeModel(private val scope: CoroutineScope) {
     }
 
     fun load(force: Boolean = false) {
+        if (force) Logger.trace("HOME", "Actualisation demandée")
         // Langue du top changée dans les réglages : retour à « ma langue » (comme l'iPhone).
         if (Features.topLang != langPref) {
             langPref = Features.topLang
@@ -138,6 +139,9 @@ class HomeModel(private val scope: CoroutineScope) {
                 followed = emptyList()
             }
             followedFailed = fresh == null
+            if (fresh == null) {
+                Logger.warn("HOME", "Directs suivis non chargés", if (followed.isEmpty()) "liste vide" else "ancienne liste gardée")
+            }
             fetchTop(who)
             loading = false
         }
@@ -158,6 +162,8 @@ class HomeModel(private val scope: CoroutineScope) {
             loadedFor = who
         } else if (top.isEmpty()) {
             failed = true
+            Logger.warn("HOME", "Top non chargé", "langue ${topLang() ?: "toutes"}" +
+                (if (tags.isEmpty()) "" else " · tags ${tags.joinToString(", ")}"))
         }
     }
 
@@ -165,6 +171,7 @@ class HomeModel(private val scope: CoroutineScope) {
     fun chooseWorld(on: Boolean) {
         if (on == world) return
         world = on
+        Logger.trace("HOME", "Top", if (on) "monde entier" else "ma langue")
         top.clear()
         setNext(null)
         locked = false
@@ -338,6 +345,7 @@ fun HomeScreen(model: HomeModel, nav: Navigator) {
                                 // Retirer : la position de reprise est oubliée (la VOD reste dans Mes VODs),
                                 // ici et sur le compte (WEB-2).
                                 ContinueItem(e, Modifier.width(220.dp), onRemove = {
+                                    Logger.info("HOME", "Continuer à regarder : VOD retirée", e.id)
                                     AppState.saveVodPosition(e.id, 0, 0)
                                     CloudSync.queueReset(e.id)
                                     removed = removed + e.id

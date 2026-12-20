@@ -2,6 +2,7 @@ package com.mxfia19.twitchunblock.chat
 
 import com.mxfia19.twitchunblock.core.Http
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.NetFail
 import com.mxfia19.twitchunblock.core.arr
 import com.mxfia19.twitchunblock.core.bool
 import com.mxfia19.twitchunblock.core.obj
@@ -68,6 +69,7 @@ object BttvLive {
                 main.launch {
                     if (gen != generation) return@launch
                     retry = 2_000L
+                    Logger.trace("EMOTES", "BTTV en direct connecté", "${channels.size} chaîne(s)")
                     for (id in channels.keys) send("join_channel", id)
                 }
             }
@@ -77,21 +79,25 @@ object BttvLive {
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                main.launch { if (gen == generation) dropped() }
+                main.launch { if (gen == generation) dropped(NetFail.describe(t)) }
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                main.launch { if (gen == generation) dropped() }
+                main.launch { if (gen == generation) dropped("fermé ($code)") }
             }
         })
     }
 
     /** Coupure : nouvel essai après 2, 4… 60 s, tant qu'un chat est ouvert. */
-    private fun dropped() {
+    private fun dropped(why: String) {
         socket = null
         if (channels.isEmpty()) return
         val wait = retry
         retry = minOf(60_000L, retry * 2)
+        // Première coupure (après une connexion, ou au premier essai) :
+        // avertissement ; les essais suivants au journal détaillé.
+        if (wait == 2_000L) Logger.warn("EMOTES", "BTTV en direct coupé", "$why · nouvel essai dans ${wait / 1000} s")
+        else Logger.trace("EMOTES", "BTTV en direct coupé", "$why · nouvel essai dans ${wait / 1000} s")
         reconnect?.cancel()
         reconnect = main.launch {
             delay(wait)
@@ -105,7 +111,11 @@ object BttvLive {
     }
 
     private fun handle(text: String) {
-        val obj = parseJson(text) ?: return
+        val obj = parseJson(text)
+        if (obj == null) {
+            Logger.trace("EMOTES", "Message de BTTV illisible", "${text.length} caractères")
+            return
+        }
         val d = obj.obj("data") ?: return
         // « twitch:<id de la chaîne> »
         val channelId = d.str("channel")?.substringAfterLast(':').orEmpty()
@@ -129,7 +139,10 @@ object BttvLive {
             }
             "emote_delete" -> {
                 val id = d.str("emoteId") ?: return
-                if (channelId.isNotEmpty()) Emotes.removeChannelBttv(channelId, id)
+                if (channelId.isNotEmpty()) {
+                    Emotes.removeChannelBttv(channelId, id)
+                    Logger.info("EMOTES", "Emote BTTV de la chaîne retirée", id)
+                }
             }
         }
     }

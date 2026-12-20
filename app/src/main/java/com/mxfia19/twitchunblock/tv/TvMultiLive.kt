@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.ui.MultiGrid
 import com.mxfia19.twitchunblock.ui.MultiLiveModel
 import com.mxfia19.twitchunblock.ui.PauseInBackground
@@ -53,11 +54,20 @@ fun TvMultiLive(first: String?, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     val listFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
+        Logger.info("TV", "Multi-live ouvert sur la TV", first ?: "sans chaîne")
         first?.let { model.add(it) }
         model.loadSuggestions()
     }
-    LaunchedEffect(adding, model.tiles.size) { runCatching { if (adding) listFocus.requestFocus() else focus.requestFocus() } }
-    DisposableEffect(Unit) { onDispose { model.release() } }
+    LaunchedEffect(adding, model.tiles.size) {
+        runCatching { if (adding) listFocus.requestFocus() else focus.requestFocus() }
+            .onFailure { Logger.trace("TV", "Focus non posé dans le multi-live", it.javaClass.simpleName) }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            Logger.trace("TV", "Multi-live de la TV fermé", "${model.tiles.size} vidéo(s)")
+            model.release()
+        }
+    }
     PauseInBackground(model)
     BackHandler(enabled = adding) { adding = false }
     BackHandler(enabled = !adding) { onClose() }
@@ -110,6 +120,7 @@ fun TvMultiLive(first: String?, onClose: () -> Unit) {
                                 .background(if (focused) Color.White else Color.Transparent)
                                 .border(1.dp, TU.line, RoundedCornerShape(10.dp))
                                 .clickable(interactionSource = source, indication = null) {
+                                    Logger.trace("TV", "Chaîne ajoutée au multi-live", s.login)
                                     model.add(s.login)
                                     adding = false
                                 }

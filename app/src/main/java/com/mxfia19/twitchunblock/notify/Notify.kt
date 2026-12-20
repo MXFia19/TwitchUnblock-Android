@@ -84,13 +84,18 @@ object LiveNotifier {
         if (on && !enabled) AppState.prefs.edit().remove(KNOWN).apply()
         enabled = on
         AppState.prefs.edit().putBoolean(ENABLED, on).apply()
+        Logger.info("NOTIF", if (on) "Notifications de live activées" else "Notifications de live coupées",
+                    if (canNotify(context)) "permission accordée" else "permission refusée")
         if (on || Ntfy.enabled) schedule(context) else cancelIfUnused(context)
     }
 
     /** Ni notifications Android ni ntfy : plus de vérification périodique
      *  (WorkManager relançait l'app toutes les 15 min pour rien). */
     fun cancelIfUnused(context: Context) {
-        if (!enabled && !Ntfy.enabled) WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        if (!enabled && !Ntfy.enabled) {
+            Logger.trace("NOTIF", "Vérification des lives annulée")
+            WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        }
     }
 
     fun schedule(context: Context) {
@@ -98,6 +103,7 @@ object LiveNotifier {
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        Logger.trace("NOTIF", "Vérification des lives programmée", "toutes les 15 min")
     }
 
     fun canNotify(context: Context): Boolean =
@@ -144,7 +150,10 @@ object LiveNotifier {
                 localRead = true
             }
         }
-        if (!reached) return false
+        if (!reached) {
+            Logger.warn("NOTIF", "Lives suivis non relus", if (AppState.user != null) "compte et appareil sans réponse" else "appareil sans réponse")
+            return false
+        }
         val before = parseJsonArray(AppState.prefs.getString(KNOWN, null))?.strings()?.toSet()
         val now = streams.map { it.login.lowercase() }.toSet()
         // Autre compte (changement, connexion, déconnexion) : les directs
@@ -161,10 +170,19 @@ object LiveNotifier {
             val fresh = streams.filter {
                 it.login.lowercase() !in before && NotifChannels.notifies(it.login)
             }
+            Logger.trace("NOTIF", "Lives suivis relus", "${streams.size} en direct · ${fresh.size} nouveau(x)" +
+                if (accountPartial) " · liste du compte incomplète" else "")
             if (fresh.isNotEmpty()) {
                 ensureChannel(context)
                 coroutineScope { for (s in fresh) launch { post(context, s) } }
             }
+        } else if (notify && sameUser && before != null) {
+            // Permission refusée : les nouveaux directs ne sont pas notifiés.
+            val missed = streams.count { it.login.lowercase() !in before && NotifChannels.notifies(it.login) }
+            if (missed > 0) Logger.info("NOTIF", "Notification de live non envoyée : permission refusée", "$missed direct(s)")
+        } else if (notify) {
+            Logger.trace("NOTIF", "Lives suivis relus sans notifier",
+                         (if (before == null) "première vérification" else "autre compte") + " · ${streams.size} en direct")
         }
         // Seule la partie relue (compte ou appareil) est remplacée : sinon,
         // le compte injoignable une fois, tous ses directs déjà en cours
@@ -218,8 +236,9 @@ object LiveNotifier {
         }
         try {
             NotificationManagerCompat.from(context).notify(notificationId(login), builder.build())
+            Logger.info("NOTIF", "Notification de live envoyée", "@$login" + if (picture == null) " · sans vignette" else "")
         } catch (e: SecurityException) {
-            Logger.warn("NOTIF", "Notification refusée par Android")
+            Logger.warn("NOTIF", "Notification refusée par Android", "@$login · ${e.message}")
         }
     }
 
@@ -239,6 +258,7 @@ object LiveNotifier {
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             }
         } catch (e: Exception) {
+            Logger.trace("NOTIF", "Vignette du live en échec", "@$login · ${e.javaClass.simpleName}")
             null
         }
         if (bitmap == null) Logger.debug("NOTIF", "Vignette du live indisponible", "@$login")
@@ -247,7 +267,10 @@ object LiveNotifier {
 
     /** Notification immédiate, pour vérifier autorisation et affichage. */
     fun test(context: Context): Boolean {
-        if (!canNotify(context)) return false
+        if (!canNotify(context)) {
+            Logger.info("NOTIF", "Notification de test non envoyée : permission refusée")
+            return false
+        }
         ensureChannel(context)
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_media_play)
@@ -257,8 +280,10 @@ object LiveNotifier {
             .build()
         return try {
             NotificationManagerCompat.from(context).notify(1, n)
+            Logger.info("NOTIF", "Notification de test envoyée")
             true
         } catch (e: SecurityException) {
+            Logger.warn("NOTIF", "Notification de test refusée par Android", e.message)
             false
         }
     }
@@ -267,8 +292,12 @@ object LiveNotifier {
 /** Vérification périodique : lives suivis (et ntfy d'une version d'avant retiré). */
 class LiveCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
-        LiveNotifier.check(applicationContext, notify = true)
+        val began = android.os.SystemClock.elapsedRealtime()
+        Logger.trace("NOTIF", "Tâche de fond « lives suivis » : début", "essai ${runAttemptCount + 1}")
+        val read = LiveNotifier.check(applicationContext, notify = true)
         Ntfy.retire()
+        Logger.trace("NOTIF", "Tâche de fond « lives suivis » : fin",
+                     "succès · ${if (read) "lives relus" else "rien relu"} · ${android.os.SystemClock.elapsedRealtime() - began} ms")
         Result.success()
     }
 }
@@ -277,7 +306,9 @@ class LiveCheckWorker(context: Context, params: WorkerParameters) : CoroutineWor
  *  d'une version d'avant, qui retire ntfy (Ntfy.retire). */
 class NtfySyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
+        Logger.trace("NTFY", "Tâche de fond « ancien envoi ntfy » : début", "essai ${runAttemptCount + 1}")
         Ntfy.retire()
+        Logger.trace("NTFY", "Tâche de fond « ancien envoi ntfy » : fin", "succès")
         Result.success()
     }
 }
@@ -285,7 +316,12 @@ class NtfySyncWorker(context: Context, params: WorkerParameters) : CoroutineWork
 /** ntfy retiré : désabonnement renvoyé (délai croissant) jusqu'à la réponse du Worker. */
 class NtfyUnsubscribeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
-        if (Ntfy.unsubscribe()) Result.success() else Result.retry()
+        val began = android.os.SystemClock.elapsedRealtime()
+        Logger.trace("NTFY", "Tâche de fond « désabonnement ntfy » : début", "essai ${runAttemptCount + 1}")
+        val done = Ntfy.unsubscribe()
+        Logger.trace("NTFY", "Tâche de fond « désabonnement ntfy » : fin",
+                     (if (done) "succès" else "réessai") + " · ${android.os.SystemClock.elapsedRealtime() - began} ms")
+        if (done) Result.success() else Result.retry()
     }
 }
 
@@ -455,7 +491,10 @@ object Ntfy {
             return true
         }
         val code = Http.postJson("${Config.API_URL}/api/push/unsubscribe", JSONObject().put("ntfy", topic).toString(), timeout = 20)?.code
-            ?: return false
+            ?: run {
+                Logger.warn("NTFY", "Désabonnement sans réponse du Worker", "nouvel essai plus tard")
+                return false
+            }
         // 200, ou un refus qui ne changera pas (route absente, sujet inconnu).
         if (code == 200 || (code in 400..499 && code != 429)) {
             p.edit().remove(UNSUB_PENDING).remove(TOPIC).apply()

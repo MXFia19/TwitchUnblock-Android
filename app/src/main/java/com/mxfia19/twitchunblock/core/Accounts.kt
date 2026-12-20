@@ -76,6 +76,7 @@ object Accounts {
     suspend fun adoptLogin(access: String, refresh: String?) {
         val user = fetchUser(access)
         if (user == null) {
+            Logger.warn("AUTH", "Compte du nouveau jeton inconnu", "jeton gardé, profil relu ensuite")
             Auth.exclusive { storeTokens(access, refresh) }
             Auth.loadUser()
             return
@@ -106,16 +107,25 @@ object Accounts {
      *  consommé sans être gardé perdrait le compte. */
     private suspend fun switchToInner(id: String): SwitchResult {
         if (AppState.token != null && AppState.user?.id == id) return SwitchResult.DONE
-        val entry = saved.firstOrNull { it.user.id == id } ?: return SwitchResult.EXPIRED
+        val entry = saved.firstOrNull { it.user.id == id }
+        if (entry == null) {
+            Logger.warn("AUTH", "Compte gardé introuvable", id)
+            return SwitchResult.EXPIRED
+        }
         val sp = AppState.prefs
         var access = Secrets.read(sp, key(id, "token")) ?: run {
+            Logger.warn("AUTH", "Compte gardé sans jeton lisible, oublié", "@${entry.user.login}")
             forget(id, revokeToken = false)
             return SwitchResult.EXPIRED
         }
         var refresh = Secrets.read(sp, key(id, "refresh"))
         val v = Http.get("https://id.twitch.tv/oauth2/validate", mapOf("Authorization" to "OAuth $access"), timeout = 10)
-            ?: return SwitchResult.UNREACHABLE
+        if (v == null) {
+            Logger.warn("AUTH", "Changement de compte : Twitch injoignable", "@${entry.user.login}")
+            return SwitchResult.UNREACHABLE
+        }
         if (v.code == 401) {
+            Logger.info("AUTH", "Jeton du compte gardé expiré, renouvellement", "@${entry.user.login}")
             val r = refresh?.let {
                 Http.postForm("https://id.twitch.tv/oauth2/token", mapOf(
                     "client_id" to Config.HELIX_CLIENT_ID,
@@ -123,12 +133,18 @@ object Accounts {
                     "refresh_token" to it,
                 ))
             }
-            if (refresh != null && r == null) return SwitchResult.UNREACHABLE
+            if (refresh != null && r == null) {
+                Logger.warn("AUTH", "Changement de compte : renouvellement sans réponse", "@${entry.user.login}")
+                return SwitchResult.UNREACHABLE
+            }
             val j = parseJson(r?.body)
             val renewed = j?.str("access_token")
             if (renewed == null) {
                 // Refus explicite seulement : une panne de Twitch n'oublie rien.
-                if (r != null && r.code != 400 && r.code != 401) return SwitchResult.UNREACHABLE
+                if (r != null && r.code != 400 && r.code != 401) {
+                    Logger.warn("AUTH", "Changement de compte : renouvellement impossible", "HTTP ${r.code} · @${entry.user.login}")
+                    return SwitchResult.UNREACHABLE
+                }
                 Logger.warn("AUTH", "Compte gardé refusé par Twitch", "@${entry.user.login} — reconnexion nécessaire")
                 forget(id, revokeToken = false)
                 return SwitchResult.EXPIRED
@@ -139,15 +155,21 @@ object Accounts {
             val ed = Secrets.put(sp.edit(), key(id, "token"), access)
             refresh?.let { Secrets.put(ed, key(id, "refresh"), it) }
             ed.apply()
+            Logger.info("AUTH", "Jeton du compte gardé renouvelé", "@${entry.user.login}")
         } else if (v.code != 200) {
+            Logger.warn("AUTH", "Changement de compte : vérification du jeton impossible", "HTTP ${v.code} · @${entry.user.login}")
             return SwitchResult.UNREACHABLE
         } else if (parseJson(v.body)?.str("user_id")?.let { it != id } == true) {
             // Jeton d'un autre compte que celui affiché : jamais utilisé.
+            Logger.warn("AUTH", "Jeton d'un autre compte que celui gardé, oublié", "@${entry.user.login}")
             forget(id, revokeToken = false)
             return SwitchResult.EXPIRED
         }
         // Encore là après les requêtes (pas oublié entre-temps).
-        if (saved.none { it.user.id == id }) return SwitchResult.EXPIRED
+        if (saved.none { it.user.id == id }) {
+            Logger.info("AUTH", "Compte gardé oublié pendant le changement", "@${entry.user.login}")
+            return SwitchResult.EXPIRED
+        }
         val token = access
         Auth.exclusive {
             val parkedCurrent = parkCurrent()
@@ -220,6 +242,7 @@ object Accounts {
         saved.add(0, Saved(user, if (webIsHis) webLogin else null, System.currentTimeMillis()))
         while (saved.size > MAX) {
             val oldest = saved.removeAt(saved.lastIndex)
+            Logger.info("AUTH", "Plus de $MAX comptes gardés : le plus ancien oublié", "@${oldest.user.login}")
             Secrets.read(sp, key(oldest.user.id, "token"))?.let { revoke(it) }
             sp.edit().remove(key(oldest.user.id, "token")).remove(key(oldest.user.id, "refresh"))
                 .remove(key(oldest.user.id, "web")).remove(key(oldest.user.id, "stash")).apply()
@@ -247,6 +270,7 @@ object Accounts {
             val stash = left.optJSONObject(id) ?: return null
             left.remove(id)
             sp.edit().putString(LEFT_KEY, left.toString()).apply()
+            Logger.info("SYNC", "Historique gardé d'un compte parti repris", id)
             return Parked(null, null, null, stash)
         }
         val entry = saved.first { it.user.id == id }
@@ -267,6 +291,8 @@ object Accounts {
         if (stash != null) {
             val items = stashHistory(stash)
             val progress = stashProgress(stash)
+            Logger.info("SYNC", "Historique du compte rendu", "${items.size} élément(s), ${progress.size} reprise(s) · " +
+                (if (replaceHistory) "remplace celui d'ici" else "ajouté à celui d'ici"))
             if (replaceHistory) {
                 History.replace(items)
                 AppState.replaceVodPositions(progress)
@@ -279,7 +305,12 @@ object Accounts {
             if (base != null) AppState.prefs.edit().putString("sync_base", base).apply()
         }
         val web = parked.web
-        if (web != null && WebSession.token == null) WebSession.save(web, parked.webLogin)
+        if (web != null && WebSession.token == null) {
+            WebSession.save(web, parked.webLogin)
+            Logger.info("WEB", "Session web du compte rendue")
+        } else if (web != null) {
+            Logger.info("WEB", "Session web gardée du compte non rendue", "une autre est en place")
+        }
     }
 
     private fun stashHistory(stash: JSONObject): List<HistoryItem> =
@@ -322,6 +353,7 @@ object Accounts {
         val sp = AppState.prefs
         if (sp.contains(DETACHED_KEY)) return
         sp.edit().putString(DETACHED_KEY, stashJson().put("user", user.id).toString()).apply()
+        Logger.info("SYNC", "Historique gardé pour le compte qui se déconnecte", "${History.items.size} élément(s)")
     }
 
     /** Compte connu après une déconnexion (connexion, changement de compte,
@@ -394,8 +426,16 @@ object Accounts {
     private suspend fun fetchUser(token: String): TwitchUser? {
         val r = Http.get("https://api.twitch.tv/helix/users", Auth.helixHeaders(token)) ?: return null
         if (r.code != 200) return null
-        val u = parseJson(r.body)?.arr("data")?.objects()?.firstOrNull() ?: return null
-        val id = u.str("id")?.takeIf { validId(it) } ?: return null
+        val u = parseJson(r.body)?.arr("data")?.objects()?.firstOrNull()
+        if (u == null) {
+            Logger.warn("AUTH", "Profil du compte illisible", "${r.body.length} caractères")
+            return null
+        }
+        val id = u.str("id")?.takeIf { validId(it) }
+        if (id == null) {
+            Logger.warn("AUTH", "Identifiant du compte inattendu")
+            return null
+        }
         return TwitchUser(id, u.str("login") ?: "", u.str("display_name") ?: "", u.str("profile_image_url") ?: "")
     }
 

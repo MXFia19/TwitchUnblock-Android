@@ -91,6 +91,7 @@ object LiveWidget {
                         .put("viewers", s.viewers).put("startedAt", s.startedAt ?: "").put("thumb", s.thumb(320, 180)))
         }
         AppState.prefs.edit().putString(KEY, JSONObject().put("at", System.currentTimeMillis()).put("items", arr).toString()).apply()
+        Logger.trace("WIDGET", "Directs du widget gardés", "${arr.length()} en direct")
         render(context)
     }
 
@@ -136,10 +137,12 @@ object LiveWidget {
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        Logger.trace("WIDGET", "Relecture du widget programmée", "toutes les 15 min")
     }
 
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        Logger.trace("WIDGET", "Relecture du widget annulée")
     }
 
     private fun flags(mutable: Boolean): Int =
@@ -185,29 +188,40 @@ object LiveWidget {
 
 class LiveWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        Logger.trace("WIDGET", "Widget à redessiner", "${appWidgetIds.size} widget(s)")
         LiveWidget.render(context)
         LiveWidget.refresh(context)
     }
 
     override fun onEnabled(context: Context) {
+        Logger.info("WIDGET", "Premier widget posé")
         LiveWidget.schedule(context)
     }
 
     override fun onDisabled(context: Context) {
+        Logger.info("WIDGET", "Dernier widget retiré")
         LiveWidget.cancel(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == LiveWidget.ACTION_REFRESH) LiveWidget.refresh(context)
+        if (intent.action == LiveWidget.ACTION_REFRESH) {
+            Logger.trace("WIDGET", "Widget : relecture demandée (⟳)")
+            LiveWidget.refresh(context)
+        }
     }
 }
 
 /** Relecture des directs suivis pour le widget (périodique, ou ⟳). */
 class LiveWidgetWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.Main) {
+        val began = android.os.SystemClock.elapsedRealtime()
+        Logger.trace("WIDGET", "Tâche de fond « widget » : début", "essai ${runAttemptCount + 1}")
         val list = LiveWidget.fetch()
+        if (list == null) Logger.warn("WIDGET", "Directs suivis non relus", "widget gardé tel quel")
         if (list != null) LiveWidget.save(applicationContext, list) else LiveWidget.render(applicationContext)
+        Logger.trace("WIDGET", "Tâche de fond « widget » : fin",
+                     "succès · ${list?.size ?: "rien"} en direct · ${android.os.SystemClock.elapsedRealtime() - began} ms")
         Result.success()
     }
 }
@@ -237,6 +251,7 @@ class LiveWidgetFactory(private val context: Context) : RemoteViewsService.Remot
                 }
             }
         }
+        Logger.trace("WIDGET", "Lignes du widget relues", "${items.size} direct(s) · ${thumbs.size} miniature(s)")
     }
 
     override fun onDestroy() {
@@ -286,6 +301,7 @@ object AppShortcuts {
         try {
             if (!Features.showRecent.value) {
                 ShortcutManagerCompat.removeAllDynamicShortcuts(context)
+                Logger.trace("SHORTCUTS", "Raccourcis retirés", "streamers récents coupés")
                 return
             }
             val max = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context).takeIf { it > 0 }?.coerceAtMost(MAX) ?: MAX
@@ -308,9 +324,10 @@ object AppShortcuts {
                 }
                 b.build()
             }
-            ShortcutManagerCompat.setDynamicShortcuts(context, list)
+            val applied = ShortcutManagerCompat.setDynamicShortcuts(context, list)
+            Logger.trace("SHORTCUTS", "Raccourcis mis à jour", "${list.size} chaîne(s)" + if (applied) "" else " · refusé par Android")
         } catch (e: Exception) {
-            Logger.warn("SHORTCUTS", "Raccourcis non mis à jour", e.message)
+            Logger.warn("SHORTCUTS", "Raccourcis non mis à jour", "${e.javaClass.simpleName}: ${e.message}")
         }
     }
 }

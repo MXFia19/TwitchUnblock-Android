@@ -29,7 +29,9 @@ object Hidden {
         categories.clear()
         merge(parseJson(AppState.prefs.getString("hidden_content", null)))
         tags.clear()
-        runCatching { JSONArray(AppState.prefs.getString("hidden_tags", "[]")) }.getOrNull()?.let { a ->
+        runCatching { JSONArray(AppState.prefs.getString("hidden_tags", "[]")) }
+            .onFailure { Logger.warn("MASQUÉS", "Tags masqués illisibles, ignorés", it.javaClass.simpleName) }
+            .getOrNull()?.let { a ->
             tags.addAll(cleanTags((0 until a.length()).map { a.optString(it) }))
         }
     }
@@ -47,6 +49,7 @@ object Hidden {
     fun replaceTags(list: List<String>) {
         val clean = cleanTags(list)
         if (clean == tags.toList()) return
+        Logger.trace("MASQUÉS", "Tags masqués remplacés", "${tags.size} → ${clean.size}")
         tags.clear()
         tags.addAll(clean)
         AppState.prefs.edit().putString("hidden_tags", JSONArray(clean).toString()).apply()
@@ -71,7 +74,11 @@ object Hidden {
 
     fun hideChannel(login: String, name: String) {
         val l = login.lowercase()
-        if (!Links.isValidLogin(l)) return
+        if (!Links.isValidLogin(l)) {
+            Logger.warn("MASQUÉS", "Chaîne non masquée : pseudo invalide", l.take(30))
+            return
+        }
+        Logger.info("MASQUÉS", "Chaîne masquée", l)
         channels.removeAll { it.login == l }
         channels.add(0, Channel(l, name.ifEmpty { l }.take(100), System.currentTimeMillis()))
         while (channels.size > 500) channels.removeAt(channels.lastIndex)
@@ -79,7 +86,11 @@ object Hidden {
     }
 
     fun hideCategory(id: String, name: String, box: String) {
-        if (id.isEmpty() || id.length > 20 || !id.all { it.isDigit() }) return
+        if (id.isEmpty() || id.length > 20 || !id.all { it.isDigit() }) {
+            Logger.warn("MASQUÉS", "Catégorie non masquée : identifiant invalide", name.take(60))
+            return
+        }
+        Logger.info("MASQUÉS", "Catégorie masquée", name.take(60))
         categories.removeAll { it.id == id }
         // Masquée depuis un live (sans jaquette connue) : celle du CDN de
         // Twitch d'après son identifiant, au lieu d'une ligne sans image.
@@ -89,13 +100,14 @@ object Hidden {
         save()
     }
 
+    // Détaillé : la synchro et « tout démasquer » en retirent plusieurs d'un coup.
     fun unhideChannel(login: String) {
-        channels.removeAll { it.login == login.lowercase() }
+        if (channels.removeAll { it.login == login.lowercase() }) Logger.trace("MASQUÉS", "Chaîne démasquée", login.lowercase())
         save()
     }
 
     fun unhideCategory(id: String) {
-        categories.removeAll { it.id == id }
+        if (categories.removeAll { it.id == id }) Logger.trace("MASQUÉS", "Catégorie démasquée", id)
         save()
     }
 
@@ -132,10 +144,12 @@ object Hidden {
             if (old != null && old.at >= item.at) continue
             cats[id] = item
         }
+        val before = channels.size + categories.size
         channels.clear()
         channels.addAll(chans.values.sortedByDescending { it.at }.take(500))
         categories.clear()
         categories.addAll(cats.values.sortedByDescending { it.at }.take(200))
+        Logger.trace("MASQUÉS", "Masqués fusionnés", "$before → ${channels.size + categories.size}")
         save()
     }
 

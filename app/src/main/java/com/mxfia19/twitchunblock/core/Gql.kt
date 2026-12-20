@@ -42,7 +42,10 @@ object Gql {
         if (variables != null) body.put("variables", variables)
         val r = Http.postJson(URL, body.toString(), headers(Config.GQL_CLIENT_ID, deviceId), timeout, via)
             ?: return Pair(0, null)
-        return Pair(r.code, if (r.code == 200) parseJson(r.body) else null)
+        val json = if (r.code == 200) parseJson(r.body) else null
+        // Échec HTTP noté par NetFail ; ici, un 200 illisible (aussi pour raw).
+        if (r.code == 200 && json == null) Logger.warn("GQL", "Réponse illisible", "${label(query)} · ${r.body.length} caractères")
+        return Pair(r.code, json)
     }
 
     /** `data` d'une requête avec variables ; null sans réponse (réseau) ou
@@ -51,12 +54,16 @@ object Gql {
         val (code, json) = post(query, variables, 15, true, null)
         if (json == null) {
             if (code == 0) Logger.warn("GQL", "Requête sans réponse (réseau)", query.take(60))
-            else Logger.warn("GQL", "Requête refusée", "HTTP $code · ${query.take(60)}")
+            else if (code != 200) Logger.warn("GQL", "Requête refusée", "HTTP $code · ${query.take(60)}")
             return null
         }
-        if (json.has("errors")) Logger.warn("GQL", "Requête refusée", errorSummary(json))
+        if (json.has("errors")) Logger.warn("GQL", "Requête refusée", "${errorSummary(json)} · ${label(query)}")
         return json.obj("data")
     }
+
+    /** Requête écrite à la main, pour le journal : ce qui suit sa première
+     *  accolade (« user(login: …) { stream { … » plutôt que « query(… »). */
+    fun label(query: String): String = query.substringAfter('{').trim().take(60)
 
     /** Messages d'erreur d'une réponse (codes compris), pour le journal. */
     fun errorSummary(json: JSONObject?): String {
@@ -83,11 +90,16 @@ object Gql {
             return Pair(null, true)
         }
         if (r.code != 200) return null
-        val json = parseJson(r.body) ?: return null
+        val json = parseJson(r.body)
+        if (json == null) {
+            Logger.warn("GQL", "Page suivante illisible", label(query))
+            return null
+        }
         if (integrityRefused(json)) {
             Logger.warn("GQL", "Page suivante refusée (intégrité)")
             return Pair(null, true)
         }
+        if (json.has("errors")) Logger.warn("GQL", "Page suivante : erreurs", "${errorSummary(json)} · ${label(query)}")
         return Pair(json.obj("data"), false)
     }
 

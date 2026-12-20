@@ -76,6 +76,7 @@ object Moderation {
             }
             after = json?.obj("pagination")?.str("cursor") ?: ""
         } while (after.isNotEmpty() && users.size < limit)
+        Logger.trace("CHAT", "Présents du chat (modération)", "${users.size}/${maxOf(total, users.size)}")
         return Triple(users, maxOf(total, users.size), null)
     }
 

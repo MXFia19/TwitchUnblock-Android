@@ -425,6 +425,7 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
             if (am.getStreamVolume(AudioManager.STREAM_MUSIC) != index) am.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0)
         } catch (e: SecurityException) {
             // Mode Ne pas déranger : Android refuse de changer le son.
+            Logger.trace("PLAYER", "Volume refusé par Android", "${e.javaClass.simpleName}: ${e.message}")
         }
         PlayerUi.showLevel(true, am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / top)
     }
@@ -436,6 +437,7 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
         val system = try {
             android.provider.Settings.System.getInt(context.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f
         } catch (e: Exception) {
+            Logger.warn("PLAYER", "Luminosité du système illisible", "${e.javaClass.simpleName}: ${e.message}")
             0.5f
         }
         return system.coerceIn(0f, 1f)

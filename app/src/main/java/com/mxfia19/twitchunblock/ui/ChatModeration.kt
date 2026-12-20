@@ -251,6 +251,10 @@ fun ModerationRows(who: String, name: String, client: ChatClient, message: ChatM
             val target = message?.userId?.takeIf { it.isNotEmpty() }
                 ?: client.chatters().firstOrNull { it.login == who }?.userId?.takeIf { it.isNotEmpty() }
                 ?: Moderation.userId(who)
+            if (broadcaster == null || (kind != "delete" && target == null)) {
+                Logger.warn("CHAT", "Modération impossible : identifiant introuvable",
+                            "$kind · " + if (broadcaster == null) "chaîne ${client.channel}" else "personne visée $who")
+            }
             val result = if (broadcaster == null) {
                 Moderation.Result(0, "")
             } else if (kind == "delete") {

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mxfia19.twitchunblock.core.BrowseApi
 import com.mxfia19.twitchunblock.core.Clip
+import com.mxfia19.twitchunblock.core.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -27,6 +28,7 @@ class TvClips(private val login: String, private val scope: CoroutineScope) {
         scope.launch {
             val page = BrowseApi.clips(login, p, null)
             if (p != period) return@launch
+            if (page == null) Logger.warn("TV", "Clips de la chaîne non lus", "$login · $p")
             if (page == null) failed = true else clips = page.items
         }
     }

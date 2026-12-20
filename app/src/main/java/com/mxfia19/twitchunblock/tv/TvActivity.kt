@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import com.mxfia19.twitchunblock.core.Auth
 import com.mxfia19.twitchunblock.core.Links
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.player.PlayRequest
 import com.mxfia19.twitchunblock.ui.TUTheme
 import kotlinx.coroutines.launch
@@ -30,6 +31,7 @@ class TvActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Logger.info("TV", "Interface TV ouverte", if (savedInstanceState != null) "recréée par Android" else null)
         lifecycleScope.launch { Auth.restore() }
         handleLink(intent)
         setContent { TUTheme { TvApp(nav) } }
@@ -37,17 +39,25 @@ class TvActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        Logger.trace("TV", "Nouvelle intention reçue", intent.action ?: "sans action")
         handleLink(intent)
     }
 
     /** twitchunblock://live/<chaîne> (notification), passé par MainActivity. */
     private fun handleLink(intent: Intent?) {
         val login = Links.liveLink(intent?.data) ?: return
+        Logger.info("TV", "Lien d'un direct ouvert sur la TV", login)
         nav.push(TvScreen.Player(PlayRequest.Live(login)))
+    }
+
+    override fun onStop() {
+        Logger.trace("TV", "Interface TV en arrière-plan")
+        super.onStop()
     }
 
     override fun onStart() {
         super.onStart()
+        Logger.trace("TV", "Interface TV au premier plan")
         // Sources du direct : relais ajoutés ou coupés à distance.
         lifecycleScope.launch { com.mxfia19.twitchunblock.core.LiveSourceList.refresh() }
         lifecycleScope.launch {
@@ -67,6 +77,7 @@ class TvActivity : ComponentActivity() {
             val opens = code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_SETTINGS || code == KeyEvent.KEYCODE_INFO ||
                 (code == KeyEvent.KEYCODE_DPAD_UP && !TvKeys.controllerVisible)
             if (opens) {
+                Logger.trace("TV", "Menu du lecteur ouvert à la télécommande", KeyEvent.keyCodeToString(code))
                 menu()
                 return true
             }

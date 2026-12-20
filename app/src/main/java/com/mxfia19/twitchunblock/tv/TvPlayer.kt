@@ -47,6 +47,7 @@ import androidx.media3.ui.PlayerView
 import com.mxfia19.twitchunblock.chat.ChatClient
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Format
+import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Quality
 import com.mxfia19.twitchunblock.player.PlayRequest
 import com.mxfia19.twitchunblock.player.PlaybackSession
@@ -70,7 +71,10 @@ fun TvPlayer(request: PlayRequest, onMulti: (String) -> Unit = {}, onChannel: (S
     var hint by remember { mutableStateOf(true) }
     // Commandes du lecteur affichées : le chat posé en bas leur laisse la place.
     var controls by remember { mutableStateOf(false) }
-    LaunchedEffect(request) { session.open(request) }
+    LaunchedEffect(request) {
+        Logger.info("TV", "Lecture lancée sur la TV", PlaybackSession.describe(request))
+        session.open(request)
+    }
     // Encart titre/aide : 6 s une fois la vidéo prête. Compté dès l'ouverture,
     // il avait disparu quand le direct mettait plus de 6 s à démarrer.
     val ready = session.state is PlaybackSession.State.Ready
@@ -83,6 +87,7 @@ fun TvPlayer(request: PlayRequest, onMulti: (String) -> Unit = {}, onChannel: (S
     DisposableEffect(Unit) {
         TvKeys.onPlayerMenu = { menu = true }
         onDispose {
+            Logger.trace("TV", "Lecteur TV fermé", PlaybackSession.describe(request))
             TvKeys.onPlayerMenu = null
             TvKeys.menuOpen = false
             TvKeys.controllerVisible = false
@@ -100,8 +105,10 @@ fun TvPlayer(request: PlayRequest, onMulti: (String) -> Unit = {}, onChannel: (S
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 resume = session.player.playWhenReady
+                Logger.trace("TV", "Lecture en pause : app quittée", if (resume) "reprise au retour" else "déjà en pause")
                 session.player.pause()
             } else if (event == Lifecycle.Event.ON_START && resume) {
+                Logger.trace("TV", "Lecture reprise au retour dans l'app", if (session.isLive) "au bord du direct" else null)
                 resume = false
                 if (session.isLive) session.player.seekToDefaultPosition()
                 session.player.play()
@@ -231,7 +238,10 @@ private fun TvPlayerMenu(session: PlaybackSession, hasChat: Boolean, modifier: M
     var sleep by remember { mutableStateOf(false) }
     // Sous-menu Chat : affiché ou masqué, et sa place (TvChatMenu).
     var chatMenu by remember { mutableStateOf(false) }
-    LaunchedEffect(sleep, chatMenu) { runCatching { first.requestFocus() } }
+    LaunchedEffect(sleep, chatMenu) {
+        runCatching { first.requestFocus() }
+            .onFailure { Logger.trace("TV", "Focus non posé sur le menu du lecteur", it.javaClass.simpleName) }
+    }
     Column(
         modifier.padding(24.dp).width(320.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xF0181818)).padding(16.dp)
             .verticalScroll(rememberScrollState()),
@@ -292,7 +302,10 @@ private fun MainMenu(session: PlaybackSession, hasChat: Boolean, first: FocusReq
         }
         val login = session.channelLogin
         if (session.isLive && login != null) {
-            TvButton(AppState.t("multi_add"), modifier = Modifier.fillMaxWidth()) { onMulti(login) }
+            TvButton(AppState.t("multi_add"), modifier = Modifier.fillMaxWidth()) {
+                Logger.trace("TV", "Multi-live ouvert depuis le lecteur", login)
+                onMulti(login)
+            }
         }
         session.source?.let { Text(AppState.t("live_source") + " : " + sourceName(it), color = TU.muted, fontSize = 13.sp) }
 }

@@ -54,7 +54,12 @@ object ChannelExtras {
         val q = "query(\$l: String!) { user(login: \$l) { description followers { totalCount } " +
             "channel { socialMedias { id name title url } } " +
             "panels { id type ... on DefaultPanel { title imageURL linkURL description } } } }"
-        val u = Gql.request(q, Gql.vars("l" to login.lowercase()))?.obj("user") ?: return null
+        val d = Gql.request(q, Gql.vars("l" to login.lowercase())) ?: return null
+        val u = d.obj("user")
+        if (u == null) {
+            Logger.debug("BROWSE", "À propos : chaîne introuvable", login)
+            return null
+        }
         val socials = u.obj("channel")?.arr("socialMedias")?.objects().orEmpty().mapNotNull { s ->
             val url = webUrl(s.str("url")) ?: return@mapNotNull null
             val name = s.str("name") ?: ""
@@ -197,6 +202,8 @@ object ChannelExtras {
                     }
                 }
             } catch (e: Exception) {
+                // Client direct (pas Http.send) : l'échec n'est noté qu'ici.
+                Logger.warn("PLANNING", "Export iCalendar sans réponse", NetFail.describe(e))
                 null
             }
         } ?: return null
@@ -364,6 +371,8 @@ object ChannelExtras {
         return try {
             SimpleDateFormat(pattern, Locale.US).apply { timeZone = icalZone(tzid, v); isLenient = false }.parse(v)?.time
         } catch (e: Exception) {
+            // Une par date du fichier : au journal détaillé seulement.
+            Logger.trace("PLANNING", "Date iCalendar illisible", "${v.take(40)} · ${e.javaClass.simpleName}")
             null
         }
     }

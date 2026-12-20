@@ -76,6 +76,7 @@ object LogExport {
         try {
             context.contentResolver.openOutputStream(target)?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
         } catch (e: Exception) {
+            Logger.warn("SHARE", "Journal non enregistré", "${e.javaClass.simpleName}: ${e.message}")
             false
         }
     }
