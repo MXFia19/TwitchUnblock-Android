@@ -344,6 +344,12 @@ Le projet (Kotlin, Jetpack Compose, Media3) se construit avec la CI GitHub (`.gi
 JDK 17, Gradle 8.9, Android SDK 34. En local : Android Studio, ou `gradle :app:assembleRelease`. Les icônes
 du lanceur et la bannière TV sont créées par la CI depuis `assets/icon.png`.
 
+Après chaque build, un **essai de lancement** 🧪 (job `smoke`, `tools/ci/smoke.sh`) installe l'APK dans un émulateur
+Android 14 : ouvert, tué en arrière-plan comme une app balayée, rouvert, puis pareil avec tous les réglages changés
+(`tools/ci/smoke_prefs.py` : oui/non inversés, nombres au bout de leur plage, listes remplies). Un plantage ou une app
+absente fait échouer le job ; journaux, réglages écrits et captures d'écran dans son artefact `smoke-N`. Il ne bloque pas
+la publication. Le comptage d'usage y est coupé.
+
 Les textes viennent des dictionnaires de l'app iPhone et de l'Apple TV :
 
 ```bash

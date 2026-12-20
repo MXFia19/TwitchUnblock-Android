@@ -11,6 +11,11 @@ on:
       - 'README.md'
       - 'LICENSE'
   workflow_dispatch:
+    inputs:
+      apk_tag:
+        description: "Essai de lancement sur l'APK de cette version publiée (ex. test-131) au lieu de celui du build"
+        required: false
+        default: ''
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -141,3 +146,54 @@ jobs:
             gh release create "v$version" "$RUNNER_TEMP/$name" \
               --title "TwitchUnblock $version" --notes "$notes" --latest
           fi
+
+  # Essai de lancement de l'APK du build dans un émulateur (tools/ci/smoke.sh) :
+  # ouvert, tué en arrière-plan, rouvert, puis pareil avec tous les réglages
+  # changés. Ne bloque pas la publication : à regarder avant une sortie.
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        if: (inputs.apk_tag || '') == ''
+        with:
+          pattern: apk-*
+          path: apk
+          merge-multiple: true
+
+      # Lancement à la main avec apk_tag : l'APK d'une version publiée (pour
+      # vérifier que l'essai attrape un plantage connu).
+      - name: APK of a published release
+        if: (inputs.apk_tag || '') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.apk_tag }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk
+
+      # Accélération matérielle de l'émulateur (KVM) sur le runner Linux.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Launch test on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash tools/ci/smoke.sh
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ github.run_number }}
+          path: smoke-out/
+          if-no-files-found: ignore
