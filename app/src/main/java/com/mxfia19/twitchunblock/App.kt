@@ -21,6 +21,8 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Journal des plantages, avant tout ce qui peut planter (CrashLog).
+        com.mxfia19.twitchunblock.core.CrashLog.install(this)
         I18n.load(this)
         Downloads.init(this)
         AppState.init(this)

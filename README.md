@@ -496,6 +496,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Mises à jour** cherchées sur GitHub (au plus toutes les 6 h), **Plus tard** ; **Journal des modifications** et **Vérifier les mises à jour** : Paramètres → À propos et Paramètres → Confidentialité et mises à jour.
 - **Discord** et **Ko-fi** dans la barre du haut, avec une confirmation « Ouvrir … ? » ; **Me soutenir sur Ko-fi** dans Paramètres → À propos.
 - **Journal** de l'app (Paramètres → À propos → Journal, à exporter).
+- **Plantages gardés** 🧪 : si l'app plante (même un service en arrière-plan), la trace est gardée sur le téléphone et ajoutée au journal à l'ouverture suivante, avec ce qu'Android a noté (plantage, blocage, mémoire faible) ; elle part avec ton prochain signalement, comme les autres erreurs. Rien n'est envoyé sans signalement.
 - **Journal détaillé** : en tête de la page Journal ; note bien plus de choses, ses 400 dernières lignes partent avec ton signalement.
 
 #### Pour les experts
@@ -662,7 +663,7 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **Discord** (*Discord*) — ouvre le serveur Discord.
 - **Me soutenir sur Ko-fi** (*Support me on Ko-fi*) — ouvre ko-fi.com/mxfia19.
 - **Signaler un bug ou proposer une idée** (*Report a bug or suggest an idea*) — formulaire (Bug, Idée ou Autre ; message, contact, 3 photos, signé avec ton compte Twitch ou un pseudo) et **Mes signalements**, avec les réponses.
-- **Journal** (*Log*) — page · ce que l'app a fait, avec un menu d'export (copier, partager, fichier .txt) et **Effacer** (*Clear*).
+- **Journal** (*Log*) — page · ce que l'app a fait, avec un menu d'export (copier, partager, fichier .txt) et **Effacer** (*Clear*). Un plantage de la fois d'avant y apparaît en erreur « Plantage » 🧪.
 - **Journal détaillé** (*Detailed log*) — coupé par défaut · en tête de la page Journal : note bien plus de choses (lecteur, réseau, chat) pour comprendre un bug ; à activer avant de refaire le bug, ses 400 dernières lignes partent alors avec ton signalement, sans mot de passe ni jeton. Le filtre **Détail** les mêle au journal.
 - **Journal des modifications** (*Changelog*) — chaque version publiée avec ses nouveautés, marquée « Installée » ou « Disponible ».
 - **Revoir le tutoriel** (*Replay the tutorial*) — relance la visite guidée.
