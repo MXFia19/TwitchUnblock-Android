@@ -297,6 +297,9 @@ object LiveApi {
             return Master()
         }
         val json = runCatching { JSONObject(r.body) }.getOrNull()
+        // Jeton de séance du proxy : ses liens le portent déjà, il est gardé
+        // pour les adresses que l'app fabrique (ProxyToken).
+        ProxyToken.note(json, relay)
         val links = linksOf(json?.obj("links"))
         if (links.isEmpty()) return Master()
         val variants = workerVariants(json?.obj("variants"))

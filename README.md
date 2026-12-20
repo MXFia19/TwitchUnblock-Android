@@ -223,6 +223,9 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   jusqu'à l'heure dite au lieu de 10 min. Passé 95 %, le principal répond à la lecture comme au quota atteint
   (« 1027 ») : Workers.kt passe déjà au secours jusqu'à minuit UTC. Au passage, le comptage ne demande plus à
   chaque signal si le Worker compte Android (GET /api/ping) : une fois par adresse, comme l'Apple TV.
+- **Jeton de séance du proxy** (`core/ProxyToken.kt`, comme le site et l'iPhone) : le `tu` des réponses du Worker et
+  de nos relais (ou de `GET /api/token`, 4 s, une fois) est gardé 24 h et ajouté aux adresses `/api/proxy` que l'app
+  fabrique ; leurs liens et playlists le portent déjà. Sans jeton, rien ne change. 🧪
 - **Suggestions du 30 novembre 2026** (comme l'iPhone et le site) :
   - *Appui long sur l'image* (fb_mx2aancv) : 2× tant que le doigt reste posé (0,45 s sans bouger, pas sur un
     bouton), puis la vitesse d'avant ; la vitesse retenue des VODs ne change pas (PlayerSpeed.beginBoost). VOD,

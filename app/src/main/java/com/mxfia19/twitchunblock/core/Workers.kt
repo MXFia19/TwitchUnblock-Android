@@ -61,17 +61,22 @@ object Workers {
                 refused?.invoke(r.body)
                 return null
             }
-            return parseJson(r.body)
+            // Jeton de séance du proxy (« tu ») des réponses qui en portent un.
+            return parseJson(r.body)?.also { ProxyToken.note(it, base) }
         }
         return null
     }
 
-    fun proxiedPlaylist(url: String, base: String) = "$base/api/proxy?url=${Http.encode(url)}&isVod=false"
+    /** Playlist par le proxy d'un Worker, avec le jeton de séance s'il est
+     *  connu (ProxyToken : nos Workers seulement). */
+    fun proxiedPlaylist(url: String, base: String) =
+        ProxyToken.withToken("$base/api/proxy?url=${Http.encode(url)}&isVod=false")
 
     /** Worker qui sert vraiment cette playlist par son proxy ; null si aucun. */
     suspend fun workingProxyBase(url: String): String? {
         val bases = ordered()
         for (base in bases) {
+            ProxyToken.ensure(base)
             val r = Http.get(proxiedPlaylist(url, base), timeout = 15) ?: continue
             if (r.code == 429 || r.code in 502..504) {
                 markFailure(base, r.body, bases.size)
