@@ -3,7 +3,8 @@ package com.mxfia19.twitchunblock.ui
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -122,72 +122,96 @@ fun FlexControls(session: PlaybackSession, modifier: Modifier = Modifier) {
         }
     }
     val ready = session.state is PlaybackSession.State.Ready
+    val muted = rememberMuted(player)
     Box(modifier.fillMaxSize().background(Color.Black)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 if (shown) shown = false else poke()
             }) {
         AnimatedVisibility(shown, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
-                   horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FlexTextButton("−10", AppState.t("multi_back10"), enabled = ready) { poke(); flexSeek(session, -1) }
+            Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Grandes tuiles sur toute la hauteur libre : −10 s, lecture/pause (plus large), +10 s.
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlexTile(Modifier.weight(0.29f).fillMaxHeight(), AppState.t("multi_back10"), ready, { poke(); flexSeek(session, -1) }) {
+                        Text("−10", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    }
                     val playing = session.isPlaying
                     val label = if (ended) "multi_replay" else if (playing) "multi_pause" else "multi_play"
-                    Box(Modifier.size(84.dp).clip(CircleShape).background(TU.primary)
-                            .clickable(enabled = ready) { poke(); flexPlayPause(session, ended) }
-                            .semantics { contentDescription = AppState.t(label) },
-                        contentAlignment = Alignment.Center) {
+                    FlexTile(Modifier.weight(0.42f).fillMaxHeight(), AppState.t(label), ready, { poke(); flexPlayPause(session, ended) }) {
                         Icon(if (ended) Icons.Filled.Refresh else if (playing) MediaIcons.pause else Icons.Filled.PlayArrow,
-                             contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
+                             contentDescription = null, tint = Color.White, modifier = Modifier.size(52.dp))
                     }
-                    FlexTextButton("+10", AppState.t("multi_fwd10"), enabled = ready) { poke(); flexSeek(session, 1) }
+                    FlexTile(Modifier.weight(0.29f).fillMaxHeight(), AppState.t("multi_fwd10"), ready, { poke(); flexSeek(session, 1) }) {
+                        Text("+10", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                if (!session.isLive && duration > 0) {
-                    Slider(
-                        value = scrub ?: (position.toFloat() / duration).coerceIn(0f, 1f),
-                        onValueChange = { scrub = it; poke() },
-                        onValueChangeFinished = {
-                            scrub?.let {
-                                val target = (it * duration).toLong()
-                                Logger.trace("PLAYER", "Mode flex : barre de progression", Format.clock(target / 1000))
-                                player.seekTo(target)
+                // Carte de progression (VOD, clip) ou « Direct » ; à droite, le son.
+                Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(FlexTileBg)
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!session.isLive && duration > 0) {
+                            val at = scrub?.let { (it * duration).toLong() } ?: position
+                            Text(Format.clock(at / 1000), color = TU.text, fontSize = 13.sp)
+                            Slider(
+                                value = scrub ?: (position.toFloat() / duration).coerceIn(0f, 1f),
+                                onValueChange = { scrub = it; poke() },
+                                onValueChangeFinished = {
+                                    scrub?.let {
+                                        val target = (it * duration).toLong()
+                                        Logger.trace("PLAYER", "Mode flex : barre de progression", Format.clock(target / 1000))
+                                        player.seekTo(target)
+                                    }
+                                    scrub = null
+                                    poke()
+                                },
+                                enabled = ready,
+                                colors = SliderDefaults.colors(thumbColor = TU.primary, activeTrackColor = TU.primary, inactiveTrackColor = TU.line),
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(Format.clock(duration / 1000), color = TU.muted, fontSize = 13.sp)
+                        } else if (session.isLive && ready) {
+                            // Au bord : pastille rouge ; en retard ou en pause, un toucher y ramène.
+                            val behind = lateMs > 3_000 || !session.isPlaying
+                            Text("● " + AppState.t("back_to_live"), color = if (behind) TU.muted else TU.live, fontSize = 15.sp,
+                                 fontWeight = FontWeight.SemiBold,
+                                 modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                                     .clickable {
+                                         poke()
+                                         Logger.info("PLAYER", "Retour au direct", "mode flex · ${lateMs / 1000} s de retard")
+                                         LiveLatency.goLive(player)
+                                     }
+                                     .padding(horizontal = 6.dp, vertical = 6.dp))
+                            if (behind && lateMs > 3_000) {
+                                Text("−" + Format.clock(lateMs / 1000), color = TU.muted, fontSize = 13.sp)
                             }
-                            scrub = null
-                            poke()
-                        },
-                        enabled = ready,
-                        colors = SliderDefaults.colors(thumbColor = TU.primary, activeTrackColor = TU.primary, inactiveTrackColor = TU.line),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    val at = scrub?.let { (it * duration).toLong() } ?: position
-                    Text(Format.clock(at / 1000) + " / " + Format.clock(duration / 1000), color = TU.muted, fontSize = 13.sp)
-                } else if (session.isLive && ready) {
-                    // Au bord : pastille rouge ; en retard ou en pause, un toucher y ramène.
-                    val behind = lateMs > 3_000 || !session.isPlaying
-                    Text("● " + AppState.t("back_to_live"), color = if (behind) TU.muted else TU.live, fontSize = 15.sp,
-                         fontWeight = FontWeight.SemiBold,
-                         modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(TU.surface)
-                             .clickable {
-                                 poke()
-                                 Logger.info("PLAYER", "Retour au direct", "mode flex · ${lateMs / 1000} s de retard")
-                                 LiveLatency.goLive(player)
-                             }
-                             .padding(horizontal = 16.dp, vertical = 8.dp))
+                        }
+                    }
+                    FlexTile(Modifier.size(58.dp), AppState.t("pb_mute"), true, {
+                        poke()
+                        player.volume = if (muted) 1f else 0f
+                        Logger.trace("PLAYER", if (muted) "Son rendu (mode flex)" else "Son coupé (mode flex)")
+                        PlayerUi.flash(AppState.t(if (muted) "player_unmuted" else "player_muted"))
+                    }) {
+                        Icon(if (muted) BrowseIcons.volumeOff else BrowseIcons.volumeUp, contentDescription = null,
+                             tint = Color.White, modifier = Modifier.size(26.dp))
+                    }
                 }
             }
         }
     }
 }
 
+/** Gris des tuiles du mode flex, sur le noir du dessous du pli. */
+private val FlexTileBg = Color.White.copy(alpha = 0.11f)
+
+/** Tuile du mode flex : rectangle arrondi gris qui prend la place qu'on lui donne. */
 @Composable
-private fun FlexTextButton(text: String, description: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(68.dp).clip(CircleShape).background(TU.surface).clickable(enabled = enabled, onClick = onClick)
+private fun FlexTile(modifier: Modifier, description: String, enabled: Boolean, onClick: () -> Unit,
+                     content: @Composable () -> Unit) {
+    Box(modifier.clip(RoundedCornerShape(18.dp)).background(FlexTileBg).clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center) {
-        Text(text, color = if (enabled) TU.text else TU.muted, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-    }
+        contentAlignment = Alignment.Center) { content() }
 }
 
 /** Lecture ou pause ; une VOD finie repart du début. */

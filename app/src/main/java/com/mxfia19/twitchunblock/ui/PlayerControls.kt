@@ -105,7 +105,7 @@ private fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 /** Son coupé (volume à 0), suivi : la pause pub coupe aussi le son du direct. */
 @Composable
-private fun rememberMuted(player: Player): Boolean {
+internal fun rememberMuted(player: Player): Boolean {
     var muted by remember(player) { mutableStateOf(player.volume == 0f) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {

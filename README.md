@@ -359,8 +359,9 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   panne ou refus : une ligne au journal (`RECO`), jamais d'erreur à l'écran. Réglage `show_recommendations`.
 - **Mode flex revu, trois réglages pour masquer (22 décembre 2026)** 🧪 (comme l'iPhone et le site) :
   - *Mode flex* : barres du système masquées dans cette pose (l'effet de PlayerScreen sur les barres suit aussi
-    `rememberFlexFold`) ; FlexControls : boutons plus gros (68 et 84 dp), barre de progression ou « Direct » en
-    bas, effacés au bout de 3,5 s sans toucher, un toucher sur la zone noire les fait revenir.
+    `rememberFlexFold`) ; FlexControls en tuiles (FlexTile, gris 11 % sur noir) : −10 s, lecture/pause, +10 s
+    (poids 0,29 / 0,42 / 0,29) sur toute la hauteur libre, puis une carte de progression ou « Direct » et une tuile
+    du son ; effacées au bout de 3,5 s sans toucher, un toucher sur la zone noire les fait revenir.
   - *Séries de visionnage* : USERNOTICE `viewermilestone` masquées avec `chat_hide_watch_streaks`
     (« hideWatchStreaks », commun, `late`).
   - *Messages mis en évidence* : `pointsHighlight` (PRIVMSG `msg-id=highlighted-message`) prend un fond jaune comme
@@ -426,7 +427,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Son** : bouton pour couper le son, **Compresseur audio** (menu ⋮ ou Paramètres → Lecteur), **Remplir l'écran (paysage)** (Paramètres → Lecteur) ; bouton **Recharger** ; l'écran reste allumé pendant la lecture.
 - **Audio spatial (écouteurs)** : Automatique ou Désactivé, Paramètres → Lecteur (Android 12L ou plus).
 - **Fond flou en plein écran** 🧪 : en paysage, une copie floutée et assombrie de l'image remplace les bandes noires autour de la vidéo (Paramètres → Lecteur, coupé par défaut ; Android 12 ou plus). Coupé en économie d'énergie, avec « Remplir l'écran », en image dans l'image et dans le mini-lecteur ; pas sur Android TV.
-- **Mode flex (pliables)** 🧪 : téléphone à clapet entrouvert, ou pliable posé à moitié ouvert (pli horizontal), la vidéo se met au-dessus du pli ; dessous, le chat s'il est affiché, sinon de grosses commandes de lecture (−10 s, lecture/pause, +10 s au milieu ; barre de progression d'une VOD ou « Direct » pour un direct, en bas), qui s'effacent au bout de quelques secondes et reviennent d'un toucher sur la zone noire. L'heure et les barres du système sont masquées dans cette pose. Hors de cette pose, rien ne change.
+- **Mode flex (pliables)** 🧪 : téléphone à clapet entrouvert, ou pliable posé à moitié ouvert (pli horizontal), la vidéo se met au-dessus du pli ; dessous, le chat s'il est affiché, sinon de grandes tuiles comme le lecteur de YouTube sur les pliables (−10 s, lecture/pause plus large, +10 s sur toute la hauteur libre ; dessous, une carte avec la barre de progression d'une VOD ou « Direct » pour un direct, et une tuile pour couper le son), qui s'effacent au bout de quelques secondes et reviennent d'un toucher sur la zone noire ; le titre et le streamer restent juste au-dessus. L'heure et les barres du système sont masquées dans cette pose. Hors de cette pose, rien ne change.
 - **Minuteur de veille** : menu ⋮ du lecteur ; 15, 30 ou 45 min, 1 h, 2 h ou une durée au choix (1 à 720 min), prolongeable de 15 min.
 - **Fin du direct** : « Le live est terminé », avec **Regarder …** si la chaîne a lancé un raid, et **Voir les VODs**. Repérée aussi quand la playlist du direct est refusée plusieurs fois d'affilée (lecteur en pause, réduit ou app en arrière-plan compris, et aussi sur Android TV et le multi-live) : le lecteur s'arrête au lieu de la redemander sans fin ; si la chaîne est encore en ligne, le direct est rouvert une fois. 🧪
 
