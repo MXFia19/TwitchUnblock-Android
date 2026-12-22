@@ -7,19 +7,19 @@
 **Twitch lives, VODs and clips without a subscription, with the real chat.**<br>
 One app for phones, tablets and Android TV.
 
-<a href="https://github.com/MXFia19/TwitchUnblock-Android/releases"><img src="https://img.shields.io/badge/Download-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download the APK"></a>
+<a href="https://github.com/TwitchUnblock/TwitchUnblock-Android/releases"><img src="https://img.shields.io/badge/Download-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download the APK"></a>
 
 [![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](#-install)
 [![Android TV](https://img.shields.io/badge/Android%20TV-yes-3DDC84?logo=android&logoColor=white)](#-install)
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/cEsMRdxsVq)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 
-[iPhone & iPad app](https://github.com/MXFia19/TwitchUnblock) · [Website](https://twitchunblock-web.pages.dev) · [Discord](https://discord.gg/cEsMRdxsVq)
+[iPhone & iPad app](https://github.com/TwitchUnblock/TwitchUnblock) · [Website](https://twitchunblock-web.pages.dev) · [Discord](https://discord.gg/cEsMRdxsVq)
 
 </div>
 
 > [!NOTE]
-> **Work in progress.** The app is ported from the [iPhone app](https://github.com/MXFia19/TwitchUnblock)
+> **Work in progress.** The app is ported from the [iPhone app](https://github.com/TwitchUnblock/TwitchUnblock)
 > one batch of features at a time ([port status](#-details-in-french) below, in French).
 > Bug reports on Discord help a lot.
 
@@ -37,7 +37,7 @@ One app for phones, tablets and Android TV.
 
 ## 📲 Install
 
-1. Download the latest `TwitchUnblock-….apk` from [Releases](https://github.com/MXFia19/TwitchUnblock-Android/releases).
+1. Download the latest `TwitchUnblock-….apk` from [Releases](https://github.com/TwitchUnblock/TwitchUnblock-Android/releases).
 2. Open it, and allow installs from this source if Android asks.
 
 **Android TV, Google TV, Fire TV:** install the *Downloader* app, type in the address of the APK (its link in Releases), then install it.
