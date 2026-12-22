@@ -565,7 +565,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 #### Paramètres → Points, drops et prédictions
 - **Drops** (*Drops*) — page « Progression et récompenses » · campagnes en cours et ouvertes, **Obtenir**, **Lier** le compte de jeu ; ses trois interrupteurs sont détaillés juste en dessous. Demande la session web.
 - **Rétrospective Twitch** (*Twitch Recap*) — page « Ton année sur Twitch » · la rétrospective annuelle de Twitch (session web), la dernière année d'office et les précédentes en puces ; lien vers la rétrospective complète sur twitch.tv.
-- **Points de chaîne** (*Channel points*) — page « Temps regardé et points gagnés » · minutes et points gagnés en regardant, comptés sur cet appareil par chaîne (avec la session web). **Effacer** (*Clear*) remet tout à zéro, après confirmation.
+- **Points de chaîne** (*Channel Points*) — page « Temps regardé et points gagnés » · minutes et points gagnés en regardant, comptés sur cet appareil par chaîne (avec la session web). **Effacer** (*Clear*) remet tout à zéro, après confirmation.
 - **Obtenir les coffres auto** (*Auto-claim chests*) — activé par défaut · récupère les coffres de points dès qu'ils apparaissent (session web). Synchronisé avec le compte Twitch.
 - **Regarder sans pub avec mon abonnement** (*Watch ad-free with my sub*) — activé par défaut · abonné à la chaîne (ou Turbo), le direct passe par ton compte Twitch : plus de pauses pub, et Twitch voit ton compte regarder la chaîne. Demande la session web. Synchronisé avec le compte Twitch.
 
