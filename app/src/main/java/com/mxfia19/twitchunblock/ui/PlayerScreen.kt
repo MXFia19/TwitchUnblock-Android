@@ -17,6 +17,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -60,8 +62,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -95,6 +100,7 @@ import com.mxfia19.twitchunblock.points.ChannelPoints
 import com.mxfia19.twitchunblock.web.ClipCreator
 import com.mxfia19.twitchunblock.web.WebSession
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /** Image du lecteur (PlayerView de Media3 et ses commandes), avec les gestes
  *  du lecteur : double-tap ±10 s, zoom, remplir l'écran (PlayerGestures.kt). */
@@ -106,8 +112,14 @@ fun VideoSurface(session: PlaybackSession, modifier: Modifier = Modifier, onFull
     val chatInset = LocalChatOverlayInset.current
     // Remplir l'écran : en paysage seulement, et pas l'image verticale (9:16
     // étirée à la largeur, il n'en restait qu'un quart). Passages coupés de la VOD sur la barre.
-    val fill = PlayerPrefs.fillScreen.value && LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-        !session.vertical.on
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val fill = PlayerPrefs.fillScreen.value && landscape && !session.vertical.on
+    // Fond flou au lieu des bandes noires (AmbientBlur.kt) : plein écran
+    // (paysage) avec les commandes, donc ni image dans l'image ni
+    // mini-lecteur ; inutile avec « Remplir l'écran » ; jamais sur la TV.
+    val context = LocalContext.current
+    val tv = remember { isTelevision(context) }
+    val ambient = PlayerPrefs.ambientBlur.value && controls && landscape && !fill && !PipState.active && !tv
     val muted = PlayerUi.markers?.takeIf { it.id == session.vodId }?.muted.orEmpty()
     AndroidView(
         factory = { ctx ->
@@ -134,6 +146,7 @@ fun VideoSurface(session: PlaybackSession, modifier: Modifier = Modifier, onFull
                 if (!controls) view.hideController()
             }
             view.bind(session, gestures = controls, fill = fill, muted = muted)
+            view.setAmbient(ambient)
             view.insetControls(chatInset)
             // Série 6 : chapitres sur la barre (PlayerControls.kt), glissé vers
             // le bas pour réduire le lecteur (MiniPlayer.kt).
@@ -331,6 +344,33 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
     // Téléchargement d'une VOD, son d'origine des passages coupés (MediaMenus.kt).
     MediaPlayerHost(session, nav)
 
+    // Pliable à moitié ouvert, pli horizontal (FlexMode.kt) : la vidéo
+    // au-dessus du pli ; dessous, le chat s'il est affiché, sinon les
+    // commandes de lecture. Hors de cette pose, rien ne change.
+    val flexFold = rememberFlexFold()
+    val flexBelow = when {
+        flexFold == null -> null
+        rewardsOpen && liveLogin != null -> "récompenses dessous"
+        chat != null && AppState.showChat -> "chat dessous"
+        vodChat != null -> "chat rejoué dessous"
+        else -> "commandes dessous"
+    }
+    var flexWas by remember { mutableStateOf(false) }
+    LaunchedEffect(flexFold, flexBelow) {
+        if (flexFold != null) {
+            flexWas = true
+            Logger.info("PLAYER", "Mode flex activé", "pli à ${flexFold.top} px · $flexBelow")
+        } else if (flexWas) {
+            flexWas = false
+            Logger.info("PLAYER", "Mode flex désactivé")
+        }
+    }
+    if (flexFold != null) {
+        FlexPlayer(session, nav, flexFold, chat, vodChat, liveLogin, rewardsOpen, { rewardsOpen = it }, points,
+                   raids.raid, extras, toggleFullscreen)
+        return
+    }
+
     if (landscape) {
         // ChatLayout.kt : chat en colonne, posé sur l'image ou replié (bouton
         // du chat), largeur réglable à la poignée.
@@ -436,6 +476,65 @@ private fun Modifier.holdInfoOnTouch(): Modifier = pointerInput(Unit) {
         while (true) {
             awaitPointerEvent(PointerEventPass.Initial)
             PlayerUi.holdInfo()
+        }
+    }
+}
+
+/**
+ * Lecteur en pose flex (FlexMode.kt) : la vidéo occupe la moitié au-dessus
+ * du pli ; dessous, les infos puis, comme en portrait, le chat (ou le chat
+ * rejoué, les récompenses) ; chat coupé ou absent, les commandes de lecture
+ * (FlexControls) à la place du vide. Quelle que soit l'orientation : un
+ * téléphone à clapet est en portrait, un grand pliable posé en paysage.
+ */
+@Composable
+private fun FlexPlayer(session: PlaybackSession, nav: Navigator, fold: FlexFold, chat: ChatClient?, vodChat: VodChat?,
+                       liveLogin: String?, rewardsOpen: Boolean, setRewardsOpen: (Boolean) -> Unit,
+                       points: ChannelPoints, raid: com.mxfia19.twitchunblock.events.RaidInfo?,
+                       extras: @Composable (Boolean) -> Unit, toggleFullscreen: () -> Unit) {
+    val density = LocalDensity.current
+    // Haut du lecteur dans la fenêtre : le pli y est donné en coordonnées de la fenêtre.
+    var rootTop by remember { mutableStateOf(0) }
+    val infoShown = rememberInfoShown(session)
+    BoxWithConstraints(Modifier.fillMaxSize().background(TU.bg)
+        .onGloballyPositioned { rootTop = it.positionInWindow().y.roundToInt() }) {
+        val heightPx = constraints.maxHeight
+        // Pli gardé entre 30 et 70 % du cadre : la vidéo et le dessous restent utilisables.
+        val topPx = (fold.top - rootTop).coerceIn((heightPx * 0.3f).roundToInt(), (heightPx * 0.7f).roundToInt())
+        val hingePx = (fold.bottom - fold.top).coerceIn(0, heightPx / 10)
+        val chatBelow = (rewardsOpen && liveLogin != null) || (chat != null && AppState.showChat) || vodChat != null
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().height(with(density) { topPx.toDp() }).background(Color.Black).statusBarsPadding()) {
+                VideoSurface(session, Modifier.fillMaxSize(), onFullscreen = toggleFullscreen)
+                PlayerOverlay(session, Modifier.align(Alignment.Center))
+                StreamVideoOverlay(session)
+                PlayerVideoOverlay(session)
+                PlayerTopOverlay(session, nav, raid)
+            }
+            if (hingePx > 0) Spacer(Modifier.fillMaxWidth().height(with(density) { hingePx.toDp() }).background(Color.Black))
+            // Sans chat, la place ne manque pas : les infos restent.
+            AnimatedVisibility(infoShown || !chatBelow, enter = expandVertically(), exit = shrinkVertically()) {
+                Column(Modifier.holdInfoOnTouch()) {
+                    BroadcastBar(session)
+                    InfoBar(session, nav)
+                }
+            }
+            when {
+                rewardsOpen && liveLogin != null ->
+                    RewardsPanel(points, Modifier.weight(1f).navigationBarsPadding(), onClose = { setRewardsOpen(false) }) {
+                        nav.push(Screen.WebLogin)
+                    }
+                chat != null && AppState.showChat -> {
+                    extras(infoShown)
+                    ChatPanel(chat, Modifier.weight(1f).navigationBarsPadding().imePadding(),
+                              onOpenChannel = { nav.push(Screen.Channel(it)) }) { nav.push(Screen.Login) }
+                }
+                vodChat != null -> VodChatList(vodChat, Modifier.weight(1f).navigationBarsPadding())
+                else -> {
+                    extras(true)
+                    FlexControls(session, Modifier.weight(1f).navigationBarsPadding())
+                }
+            }
         }
     }
 }

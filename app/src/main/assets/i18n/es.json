@@ -1042,6 +1042,8 @@
   "pip_lc_off": "Imagen en imagen desactivada: la app se ejecuta en el modo multitarea de LiveContainer, donde no funciona. Vuelve en el modo de una sola app.",
   "pip_on_leave": "PiP al salir del reproductor",
   "pip_on_leave_sub": "Al minimizar un directo o un VOD (deslizar hacia abajo, flecha atrás), se abre en imagen en imagen en lugar del minirreproductor, si el vídeo se está reproduciendo. Solo con el reproductor inmersivo.",
+  "pl_ambient_blur": "Fondo difuminado en pantalla completa",
+  "pl_ambient_blur_sub": "En pantalla completa (horizontal), una copia difuminada de la imagen sustituye a las franjas negras alrededor del vídeo. Desactivado en ahorro de batería.",
   "pl_audio_comp": "Compresor de audio",
   "pl_audio_comp_sub": "Suaviza los picos de sonido y sube las partes tranquilas, como el de FrankerFaceZ. Directos, VODs y multi-live.",
   "pl_autohide_info": "Ocultar la información bajo el vídeo",

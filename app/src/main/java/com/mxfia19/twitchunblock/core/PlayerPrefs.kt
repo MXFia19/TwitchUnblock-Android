@@ -13,6 +13,12 @@ object PlayerPrefs {
     /** Paysage : l'image remplit l'écran (haut et bas coupés). */
     val fillScreen = boolPref("fill_screen", false)
 
+    /** Plein écran (paysage) : une copie floutée de l'image à la place des
+     *  bandes noires autour de la vidéo (AmbientBlur.kt). Android 12 et plus,
+     *  coupé par défaut, en économie d'énergie, en image dans l'image et sur
+     *  la TV. « android_ambientBlur » dans la sauvegarde. */
+    val ambientBlur = boolPref("ambient_blur", false)
+
     /** Compresseur audio (comme celui du site) : pics rabotés, passages calmes remontés. */
     val audioCompressor = boolPref("audio_compressor", false)
 

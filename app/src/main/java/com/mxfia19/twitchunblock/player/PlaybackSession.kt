@@ -544,7 +544,13 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         }
         applyMaxHeight()
         Logger.step("PLAYER", "Chargement : nouvel élément")
-        if (startMs > 0) player.setMediaItem(item, startMs) else player.setMediaItem(item)
+        // Position demandée, 0 compris. Sans position, un enregistrement en
+        // cours (playlist sans fin, lue comme un direct par ExoPlayer) part de
+        // son point par défaut, près du bord : la barre de la diffusion glissée
+        // tout à gauche (0:00) ramenait au direct au lieu du début, et changer
+        // de qualité au tout début y renvoyait aussi. Un direct (−1) part
+        // toujours du point par défaut.
+        if (startMs >= 0) player.setMediaItem(item, startMs) else player.setMediaItem(item)
         Logger.step("PLAYER", "Chargement : prepare()")
         player.prepare()
         player.playWhenReady = true

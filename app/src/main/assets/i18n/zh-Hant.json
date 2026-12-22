@@ -1041,6 +1041,8 @@
   "pip_lc_off": "子母畫面已關閉：App 在 LiveContainer 的多工模式中執行，該模式下無法使用。在單一 App 模式下會恢復。",
   "pip_on_leave": "離開播放器時進入子母畫面",
   "pip_on_leave_sub": "縮小直播或 VOD（向下滑動、返回箭頭）時，若影片正在播放，會改以子母畫面顯示，而不是迷你播放器。僅限沉浸式播放器。",
+  "pl_ambient_blur": "全螢幕時使用模糊背景",
+  "pl_ambient_blur_sub": "全螢幕（橫向）時，以畫面的模糊副本取代影片周圍的黑邊。省電模式下會關閉。",
   "pl_audio_comp": "音訊壓縮器",
   "pl_audio_comp_sub": "像 FrankerFaceZ 一樣，壓低過大的音量峰值並拉高安靜的段落。直播、VOD 與多直播。",
   "pl_autohide_info": "隱藏影片下方的資訊",

@@ -143,6 +143,12 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
     private val timeBar: View? = findViewById(androidx.media3.ui.R.id.exo_progress)
     private val mutedMarks: MutedMarks? = (timeBar as? DefaultTimeBar)?.let { MutedMarks(it) { player } }
 
+    /** Fond flou à la place des bandes noires, en plein écran (AmbientBlur.kt). */
+    private val backdrop = AmbientBackdrop(this)
+
+    /** Relu à chaque recomposition (VideoSurface) : réglage, plein écran, pas la TV. */
+    fun setAmbient(on: Boolean) = backdrop.setEnabled(on)
+
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
             if (!gestures) return false
@@ -498,7 +504,10 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
             val edge = PlayerSpeed.liveEdgeMs(p) ?: return false
             if (side < 0) {
                 if (!p.isCurrentMediaItemSeekable) return false
-                val target = max(0L, pos - 10_000)
+                // Pas plus loin que le plus ancien instant qui tient (LiveLatency) ;
+                // un enregistrement en cours (lu comme un direct) ne perd rien : jusqu'au début.
+                val floor = if (session?.isLive == true) com.mxfia19.twitchunblock.player.LiveLatency.oldestSafeMs(p) ?: 0L else 0L
+                val target = max(floor, pos - 10_000)
                 if (pos - target < 1_000) return false
                 p.seekTo(target)
             } else {
@@ -554,9 +563,15 @@ class GesturePlayerView(context: Context) : PlayerView(context) {
         if (zoom > 1f) applyZoom()
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        backdrop.resume()
+    }
+
     /** Lecteur retiré pendant un appui long : la vitesse d'avant revient. */
     override fun onDetachedFromWindow() {
         stopBoost()
+        backdrop.stop()
         super.onDetachedFromWindow()
     }
 }

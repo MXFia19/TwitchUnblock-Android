@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.hls.HlsManifest
+import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.NetworkStatus
 import kotlinx.coroutines.delay
@@ -23,7 +24,9 @@ import kotlin.math.min
  * seulement par des sauts, jamais par la vitesse (son décalé de l'image sur
  * l'iPhone) :
  *  • démarrage loin du bord → un seul recalage, dès que la lecture part ;
- *  • sortie de la fenêtre du direct → saut près du bord, même après un recul ;
+ *  • début de la fenêtre du direct → après un recul voulu (barre tout à
+ *    gauche, −10 s), le plus ancien instant qui tient (oldestSafeMs), dès
+ *    le saut ; sinon (pause, coupure) saut près du bord ;
  *  • dérive durable (coupure, pause longue) → saut près du bord si le retard
  *    dépasse la cible de 5 s pendant 4 s, au plus une fois toutes les 30 s ;
  *  • jamais après un recul voulu (barre, −10 s).
@@ -36,6 +39,10 @@ import kotlin.math.min
 object LiveLatency {
     /** Retard affiché minimal (ms). */
     private const val MIN_DELAY_MS = 4_000L
+
+    /** Plus près du début de la fenêtre du direct, ses segments vont
+     *  disparaître de la playlist (ms). */
+    private const val WINDOW_GUARD_MS = 4_000L
 
     /** Avance gagnée après des calages (ms) : gardée d'une source à l'autre,
      *  le débit, lui, n'a pas changé. */
@@ -100,6 +107,23 @@ object LiveLatency {
         val total = player.currentLiveOffset.takeIf { it != C.TIME_UNSET && it > 0 } ?: return 0
         val age = (total - (dur - player.currentPosition)) / 1000.0
         return if (age >= 10 && age <= 900) (Math.round(age / 5) * 5).toInt() else 0
+    }
+
+    /** Plus ancien instant (ms dans la fenêtre) où un direct reculé tient :
+     *  la garde, plus un segment (la fenêtre en perd un à chaque relecture de
+     *  la playlist) et 1 s ; jamais au-delà de la moitié de la fenêtre. 0:00
+     *  sur la barre mène ici au lieu de ramener au direct. null hors direct. */
+    @OptIn(UnstableApi::class)
+    fun oldestSafeMs(player: Player): Long? {
+        if (!player.isCurrentMediaItemLive) return null
+        val w = window(player) ?: return null
+        val dur = w.durationMs
+        if (dur == C.TIME_UNSET || dur <= 0) return null
+        val playlist = (player.currentManifest as? HlsManifest)?.mediaPlaylist
+        // Playlist qui ne perd jamais de segment (enregistrement en cours) : dès le début.
+        if (playlist?.playlistType == HlsMediaPlaylist.PLAYLIST_TYPE_EVENT) return 0L
+        val segment = playlist?.segments?.lastOrNull()?.durationUs?.div(1000)?.takeIf { it in 1..10_000 } ?: 2_000L
+        return min(WINDOW_GUARD_MS + segment + 1_000L, dur / 2)
     }
 
     private fun window(player: Player): Timeline.Window? {
@@ -181,6 +205,14 @@ object LiveLatency {
                 val dur = w.durationMs
                 val t = target() ?: return
                 holding = dur != C.TIME_UNSET && dur - pos > t + 3_000
+                // Recul jusqu'au début de la fenêtre (barre tout à gauche) :
+                // le plus ancien instant qui tient, tout de suite. Laissée là,
+                // la lecture sortait de la fenêtre (étape 3) et repartait au
+                // direct ; à 0:05, elle restait.
+                val safe = oldestSafeMs(player)
+                if (holding && safe != null && pos < safe && dur > t + 5_000) {
+                    seekWithin(safe, "Début de la fenêtre du direct : plus ancien instant gardé")
+                }
             }
         }
 
@@ -251,7 +283,14 @@ object LiveLatency {
             if (!settled) return
 
             // 3. Sortie de la fenêtre du direct : les segments vont disparaître.
-            if (dur > target + 5_000 && behind > dur - 4_000) {
+            //    Après un recul voulu, le plus ancien instant qui tient ;
+            //    sinon (pause, coupure), près du bord.
+            if (dur > target + 5_000 && behind > dur - WINDOW_GUARD_MS) {
+                val safe = oldestSafeMs(player)
+                if (holding && safe != null) {
+                    seekWithin(safe, "Début de la fenêtre du direct : plus ancien instant gardé")
+                    return
+                }
                 holding = false
                 jump(target + 1_000, "Sortie de la fenêtre du direct")
                 return
@@ -278,6 +317,16 @@ object LiveLatency {
             player.seekTo(max(0L, dur - behindMs))
             Logger.info("LIVE", reason, seconds(from) + " du bord → " + seconds(behindMs))
             return true
+        }
+
+        /** Saut à `posMs` dans la fenêtre, sans défaire le recul voulu. */
+        private fun seekWithin(posMs: Long, reason: String) {
+            val from = player.currentPosition
+            ownSeekAt = now()
+            lastJump = ownSeekAt
+            driftSince = 0L
+            player.seekTo(posMs)
+            Logger.info("LIVE", reason, seconds(from) + " → " + seconds(posMs) + " après le début de la fenêtre")
         }
 
         private fun seconds(ms: Long) = String.format(Locale.US, "%.1f s", ms / 1000.0)

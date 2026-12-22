@@ -1,0 +1,20 @@
+{
+  "pl_ambient_blur": {
+    "fr": "Fond flou en plein écran",
+    "en": "Blurred background in fullscreen",
+    "es": "Fondo difuminado en pantalla completa",
+    "ru": "Размытый фон в полноэкранном режиме",
+    "it": "Sfondo sfocato a schermo intero",
+    "ja": "全画面でぼかし背景",
+    "zh-Hant": "全螢幕時使用模糊背景"
+  },
+  "pl_ambient_blur_sub": {
+    "fr": "En plein écran (paysage), une copie floutée de l’image remplace les bandes noires autour de la vidéo. Coupé en économie d’énergie.",
+    "en": "In fullscreen (landscape), a blurred copy of the picture replaces the black bars around the video. Off in battery saver.",
+    "es": "En pantalla completa (horizontal), una copia difuminada de la imagen sustituye a las franjas negras alrededor del vídeo. Desactivado en ahorro de batería.",
+    "ru": "В полноэкранном режиме (горизонтально) размытая копия изображения заменяет чёрные полосы вокруг видео. Отключается в режиме энергосбережения.",
+    "it": "A schermo intero (orizzontale), una copia sfocata dell’immagine sostituisce le bande nere intorno al video. Disattivato con il risparmio energetico.",
+    "ja": "全画面（横向き）で、動画の周りの黒帯の代わりに映像をぼかしたコピーを表示します。省電力モードではオフになります。",
+    "zh-Hant": "全螢幕（橫向）時，以畫面的模糊副本取代影片周圍的黑邊。省電模式下會關閉。"
+  }
+}

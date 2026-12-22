@@ -1042,6 +1042,8 @@
   "pip_lc_off": "Picture in Picture disattivato: l’app gira nella modalità multitasking di LiveContainer, dove non funziona. Torna nella modalità a singola app.",
   "pip_on_leave": "PiP all’uscita dal lettore",
   "pip_on_leave_sub": "Riducendo una diretta o un VOD (scorri verso il basso, freccia indietro) si apre in Picture in Picture invece del mini lettore, se il video è in riproduzione. Solo con il lettore immersivo.",
+  "pl_ambient_blur": "Sfondo sfocato a schermo intero",
+  "pl_ambient_blur_sub": "A schermo intero (orizzontale), una copia sfocata dell’immagine sostituisce le bande nere intorno al video. Disattivato con il risparmio energetico.",
   "pl_audio_comp": "Compressore audio",
   "pl_audio_comp_sub": "Smussa i picchi di volume e alza i passaggi silenziosi, come quello di FrankerFaceZ. Live, VOD e dirette multiple.",
   "pl_autohide_info": "Nascondi le info sotto il video",

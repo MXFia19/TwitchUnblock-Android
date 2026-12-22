@@ -104,4 +104,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.google.zxing:core:3.5.3")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // Pliables : position du pli et pose « flex » (lecteur, FlexMode.kt).
+    implementation("androidx.window:window:1.3.0")
 }

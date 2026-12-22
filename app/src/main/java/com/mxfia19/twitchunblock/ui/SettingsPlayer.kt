@@ -13,6 +13,13 @@ fun PlayerControlsSettings() {
     Toggle(AppState.t("fill_screen"), AppState.t("fill_screen_sub"), PlayerPrefs.fillScreen.value) {
         PlayerPrefs.fillScreen.set(it)
     }
+    // Plein écran : fond flou au lieu des bandes noires (AmbientBlur.kt).
+    // Le flou passe par RenderEffect : Android 12 et plus seulement.
+    if (Build.VERSION.SDK_INT >= 31) {
+        Toggle(AppState.t("pl_ambient_blur"), AppState.t("pl_ambient_blur_sub"), PlayerPrefs.ambientBlur.value) {
+            PlayerPrefs.ambientBlur.set(it)
+        }
+    }
     // Série 7 : volume et luminosité en glissant, en paysage (PlayerGestures.kt).
     Toggle(AppState.t("s7_swipe_levels"), AppState.t("s7_swipe_levels_sub"), PlayerPrefs.swipeLevels.value) {
         PlayerPrefs.swipeLevels.set(it)

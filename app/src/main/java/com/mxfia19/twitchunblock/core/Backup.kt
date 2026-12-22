@@ -27,7 +27,11 @@ object Backup {
     /** Au-delà, ce n'est pas une sauvegarde (même borne qu'iOS). */
     private const val MAX_BYTES = 2_000_000
 
-    fun fileName(): String = "twitchunblock-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".json"
+    /** Nom commun à toutes les plateformes : twitchunblock-<plateforme>-<version>-<date>.json
+     *  (ici twitchunblock-android-0.1.141-2026-12-22.json). L'import lit le
+     *  contenu, quel que soit le nom du fichier. */
+    fun fileName(): String = "twitchunblock-android-" + com.mxfia19.twitchunblock.BuildConfig.VERSION_NAME + "-" +
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".json"
 
     /** Écrit l'export dans le fichier choisi, hors du fil principal : un
      *  document Drive peut faire attendre. false : écriture impossible. */
@@ -196,6 +200,8 @@ object Backup {
             .put("vodSpeed", PlayerPrefs.vodSpeed.value / 100.0)
             .put("audioCompressor", PlayerPrefs.audioCompressor.value)
             .put("android_fillScreen", PlayerPrefs.fillScreen.value)
+            // Fond flou en plein écran au lieu des bandes noires.
+            .put("android_ambientBlur", PlayerPrefs.ambientBlur.value)
             // Série 7 : volume et luminosité en glissant (paysage).
             .put("android_swipeLevels", PlayerPrefs.swipeLevels.value)
             // Infos sous la vidéo masquées en portrait (carte de dave, 21/11).
@@ -513,6 +519,7 @@ object Backup {
         s.dbl("vodSpeed")?.takeIf { it in 0.25..2.0 }?.let { PlayerPrefs.vodSpeed.set(Math.round(it * 100).toInt()); ok("vodSpeed") }
         bool("audioCompressor") { PlayerPrefs.setCompressor(it) }
         bool("android_fillScreen", "ios_fillScreen") { PlayerPrefs.fillScreen.set(it) }
+        bool("android_ambientBlur") { PlayerPrefs.ambientBlur.set(it) }
         bool("android_swipeLevels") { PlayerPrefs.swipeLevels.set(it) }
         bool("android_autoHideInfo") { PlayerPrefs.autoHideInfo.set(it) }
         str("android_spatialAudio", "ios_spatialAudio") { it == "auto" || it == "off" }?.let { PlayerPrefs.setSpatialAudio(it) }

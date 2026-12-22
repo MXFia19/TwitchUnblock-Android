@@ -334,6 +334,19 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   `BrowseApi.liveByLogins` regarde si elle est en direct ; oui, un bandeau « … est en direct » (`went_live`) avec
   Regarder (`notif_action_watch`) remplace l'avis du haut, ferme la fenêtre et lance le live. Pas d'office : on
   était peut-être en train d'écrire.
+- **0:00 dans un direct, fond flou, mode flex, nom de l'export (22 décembre 2026)** 🧪 (mêmes demandes que sur
+  l'iPhone) :
+  - *0:00* : la barre de la diffusion glissée tout à gauche rouvrait l'enregistrement sans position (un départ à 0
+    était pris pour « aucun »), donc près de son bord, comme le direct ; la position 0 est maintenant demandée telle
+    quelle (PlaybackSession.play). Sur la barre du lecteur, la faible latence prenait 0:00 pour une sortie de la
+    fenêtre du direct et revenait au bord : après un recul voulu, elle mène au plus ancien instant qui tient
+    (début de la fenêtre + 4 s + un segment + 1 s, LiveLatency.oldestSafeMs), le double-toucher −10 s aussi.
+  - *Fond flou* (AmbientBlur.kt) : ExoPlayer ne rend la vidéo que sur une surface ; une capture de 96 px de large
+    (PixelCopy, sur un fil à part, 10 par seconde en lecture, 1 par seconde en pause) est posée derrière la vidéo,
+    étirée, assombrie et floutée par RenderEffect (Android 12 et plus). Rien n'est capturé sans bandes à remplir.
+  - *Mode flex* (FlexMode.kt) : Jetpack WindowManager (`androidx.window` 1.3.0), pli `HALF_OPENED` et horizontal ;
+    la vidéo occupe tout le haut, jusqu'au pli, quelle que soit l'orientation.
+  - *Export* : `twitchunblock-android-<version>-<AAAA-MM-JJ>.json` (Backup.fileName).
 
 </details>
 
@@ -392,6 +405,8 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Vitesse** de 0,25× à 2× (de 1× à 2× en direct, pour rattraper) : menu ⋮ du lecteur.
 - **Son** : bouton pour couper le son, **Compresseur audio** (menu ⋮ ou Paramètres → Lecteur), **Remplir l'écran (paysage)** (Paramètres → Lecteur) ; bouton **Recharger** ; l'écran reste allumé pendant la lecture.
 - **Audio spatial (écouteurs)** : Automatique ou Désactivé, Paramètres → Lecteur (Android 12L ou plus).
+- **Fond flou en plein écran** 🧪 : en paysage, une copie floutée et assombrie de l'image remplace les bandes noires autour de la vidéo (Paramètres → Lecteur, coupé par défaut ; Android 12 ou plus). Coupé en économie d'énergie, avec « Remplir l'écran », en image dans l'image et dans le mini-lecteur ; pas sur Android TV.
+- **Mode flex (pliables)** 🧪 : téléphone à clapet entrouvert, ou pliable posé à moitié ouvert (pli horizontal), la vidéo se met au-dessus du pli ; dessous, le chat s'il est affiché, sinon des commandes de lecture (−10 s, lecture/pause, +10 s, barre de progression d'une VOD, « Direct » pour un direct). Hors de cette pose, rien ne change.
 - **Minuteur de veille** : menu ⋮ du lecteur ; 15, 30 ou 45 min, 1 h, 2 h ou une durée au choix (1 à 720 min), prolongeable de 15 min.
 - **Fin du direct** : « Le live est terminé », avec **Regarder …** si la chaîne a lancé un raid, et **Voir les VODs**. Repérée aussi quand la playlist du direct est refusée plusieurs fois d'affilée (lecteur en pause, réduit ou app en arrière-plan compris, et aussi sur Android TV et le multi-live) : le lecteur s'arrête au lieu de la redemander sans fin ; si la chaîne est encore en ligne, le direct est rouvert une fois. 🧪
 
@@ -405,7 +420,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Sources du direct** essayées dans l'ordre : Ma source, Mon proxy, Moldavie (test), Twitch officiel (pubs), et le serveur TwitchUnblock en dernier recours. Ordre dans Paramètres → Lecteur ; dans le menu de qualité, la ligne « Source du direct » en choisit une et relance le direct par elle. Avis « Source Moldavie bloquée » quand un filtre DNS du réseau la bloque. La liste des relais vient de mon serveur au lancement, comme l’annonce : un relais d’un autre pays s’ajoute, se range ou se coupe sans mise à jour de l’app, sous le nom de son pays.
 - **Ma source** et **Mon proxy** : jusqu'à 5 de chaque, Paramètres → Lecteur (pour les experts).
 - **Sans pub avec ton abonnement** : sur les chaînes où tu es abonné, le direct passe par ton compte (session web ; réglage dans Paramètres → Points, drops et prédictions). **Qualités supérieures** (1440p et plus des chaînes qui les proposent, quand ton compte regarde sans pub) et **Mode faible latence** : Paramètres → Lecteur.
-- **Retard** : pastille « ⏭ Direct · −45 s » quand tu es en retard ou en pause, un toucher revient au direct ; pastille « ⏱ … s » de latence si « Afficher la latence » est activé. **Rembobiner** (menu ⋮) ouvre l'enregistrement du direct en cours pour revenir en arrière, **Revenir au direct** y ramène.
+- **Retard** : pastille « ⏭ Direct · −45 s » quand tu es en retard ou en pause, un toucher revient au direct ; pastille « ⏱ … s » de latence si « Afficher la latence » est activé. **Rembobiner** (menu ⋮) ouvre l'enregistrement du direct en cours pour revenir en arrière, **Revenir au direct** y ramène. La barre glissée tout à gauche (0:00) mène au plus ancien instant disponible au lieu de ramener au direct, sur la barre du lecteur comme sur celle de toute la diffusion 🧪.
 - **Pause pub de la chaîne** : bandeau avec le compte à rebours ; le son est coupé pendant la pause (**Activer le son** pour le garder).
 - **Pendant les pubs, le direct continue sur l’autre source ou en 360p** : quand Twitch met une pause pub (ou une pub à l’ouverture), le lecteur essaie d’abord l’**autre source dans ta qualité** (Twitch officiel, ou le relais de Moldavie si tu regardes déjà par Twitch officiel : Twitch coud ses pubs par séance, une pause sur une source manque souvent à l’autre), gardée seulement si le bord de sa playlist est sans pub, son nom dans le menu des sources le temps de la pause. Sinon, il passe sur le flux d’aperçu de Twitch (lecteur « autoplay », 360p au plus, presque jamais de pub : sans pub pendant 301 des 304 pubs d’un jeton « embed » les 08 et 09/12), comme un changement de qualité, puis revient dans ta qualité quand la pause est finie. Si les deux ont une pub, rien ne change, et la recherche reprend toutes les 20 s tant que la pause dure. Une pub sur le flux de secours lui-même ramène à ta source si elle n’en a plus, sinon à l’autre secours ; quand une pub revient moins de 30 s après un retour, le séjour suivant dure une minute de plus à chaque fois (5 au plus), au lieu d’arrêter le secours jusqu’à la fin du direct. Pas avec le flux du compte, l’image verticale ni le multi-live. Paramètres → Lecteur → *Pendant les pubs : autre source ou 360p*.
 - **Son coupé** (haut-parleur du lecteur, ou volume d'une tuile du multi-live à zéro) : l'app laisse le son aux autres apps, une vidéo lancée ailleurs joue avec son pendant que le direct tourne muet en PiP ; le son remis, l'app le reprend comme toute vidéo.
@@ -486,7 +501,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 
 #### Synchronisation et sauvegarde
 - **Synchroniser mes réglages** avec le compte Twitch (les mêmes que sur le site et l'iPhone) : Paramètres → Général. **Synchroniser l'historique** : Paramètres → Sauvegarde.
-- **Exporter** / **Importer** tes réglages (Tout ou Chaînes seulement, avec un résumé) : Paramètres → Sauvegarde.
+- **Exporter** / **Importer** tes réglages (Tout ou Chaînes seulement, avec un résumé) : Paramètres → Sauvegarde. Le fichier s'appelle `twitchunblock-android-<version>-<date>.json` (même forme sur toutes les plateformes) 🧪 ; l'import accepte n'importe quel nom.
 - **Envoyer mes réglages à TU Test** (et à TwitchUnblock depuis TU Test) : Paramètres → Sauvegarde.
 
 #### Apparence et langues
@@ -584,6 +599,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Image dans l'image** (*Picture-in-picture*) — activé par défaut · en quittant l'app pendant une lecture, la vidéo continue dans une petite fenêtre. Android 8 ou plus.
 - **Télécharger en Wi-Fi seulement** (*Download on Wi-Fi only*) — coupé par défaut · rien ne se télécharge en données mobiles : un téléchargement attend le Wi-Fi, puis repart seul. Aussi dans l'onglet Téléchargements et la fenêtre de téléchargement.
 - **Remplir l'écran (paysage)** (*Fill the screen (landscape)*) — coupé par défaut · en paysage, l'image va jusqu'aux bords (haut et bas coupés) ; coupé, l'image reste entière avec des bandes sur les côtés.
+- **Fond flou en plein écran** (*Blurred background in fullscreen*) — coupé par défaut · en plein écran (paysage), une copie floutée et assombrie de l'image, étirée à tout le lecteur, remplace les bandes noires autour de la vidéo (petite capture de l'image dix fois par seconde, floutée par le GPU). Visible seulement sur Android 12 ou plus ; coupé en économie d'énergie, avec « Remplir l'écran », en image dans l'image et dans le mini-lecteur ; pas sur Android TV. Dans la sauvegarde (`android_ambientBlur`). 🧪
 - **Volume et luminosité en glissant** (*Swipe for volume and brightness*) — activé par défaut · en paysage, glisser verticalement sur la moitié droite de l'image règle le volume, sur la moitié gauche la luminosité du lecteur (rendue en le quittant). Pas en portrait. Le couper (comme changer un autre réglage du lecteur ou du chat) ne fait plus planter l'app au lancement suivant 🧪.
 - **Masquer les infos sous la vidéo** (*Hide the info under the video*) — coupé par défaut · en portrait, la barre de progression, le titre et les points de chaîne partent avec les commandes pour laisser la place au chat ; toucher la vidéo les fait revenir.
 - **Compresseur audio** (*Audio compressor*) — coupé par défaut · rabote les pics de son et remonte les passages calmes, comme celui de FrankerFaceZ, en direct, en VOD et dans le multi-live. Aussi dans le menu ⋮ du lecteur.
@@ -655,7 +671,7 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **Vérifier les mises à jour** (*Check for updates*) — bouton · cherche tout de suite une nouvelle version sur GitHub (l'app le fait d'elle-même au plus toutes les 6 h) ; dit « L'app est à jour », ou la version disponible, même une version écartée par « Plus tard ».
 
 #### Paramètres → Sauvegarde
-- **Exporter** (*Export*) — bouton · un fichier .json avec tes chaînes (suivies, épinglées, masquées), tes réglages, ta personnalisation et « Continuer à regarder », à reprendre dans TU Test, après une réinstallation ou sur le site. Tes connexions Twitch n'y sont jamais.
+- **Exporter** (*Export*) — bouton · un fichier .json (`twitchunblock-android-<version>-<date>.json`, la forme commune à toutes les plateformes 🧪) avec tes chaînes (suivies, épinglées, masquées), tes réglages, ta personnalisation et « Continuer à regarder », à reprendre dans TU Test, après une réinstallation ou sur le site. Tes connexions Twitch n'y sont jamais.
 - **Importer** (*Import*) — bouton · lit une sauvegarde TwitchUnblock (de l'app, du site ou de l'iPhone) et demande **Tout** (*Everything*) ou **Chaînes seulement** (*Channels only*) ; rien n'est retiré, et un résumé dit ce qui a été repris (300 chaînes suivies au plus sur l'appareil).
 - **Envoyer mes réglages à TU Test** / **à TwitchUnblock** (*Send my settings to …*) — visible quand l'autre app est installée · sans fichier : l'autre app s'ouvre et reprend tes chaînes, tes réglages et « Continuer à regarder » après ta confirmation (Tout, Chaînes seulement ou Annuler).
 - **Synchroniser l'historique** (*Sync history*) — activé par défaut · chaînes et VODs récentes, et la reprise des VODs, partagées avec l'app iPhone et le site (avec ton compte Twitch). L'heure de la dernière synchronisation s'affiche dessous.
