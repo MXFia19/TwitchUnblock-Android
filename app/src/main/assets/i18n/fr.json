@@ -917,6 +917,8 @@
   "multi_retry": "Réessayer",
   "multi_sound_off": "Couper le son de cette vidéo",
   "multi_sound_on": "Entendre aussi cette vidéo",
+  "multi_split_chat": "Un chat sous chaque vidéo",
+  "multi_split_chat_sub": "Multi-live à deux vidéos, en paysage : chaque vidéo a son propre chat dessous, au lieu d'un seul chat à côté de la mosaïque.",
   "multi_swap": "Échanger avec {n}",
   "multi_title": "Multi-live",
   "multi_vod_ended": "Fin de la VOD",

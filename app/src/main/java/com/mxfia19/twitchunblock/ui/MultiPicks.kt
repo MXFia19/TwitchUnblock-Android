@@ -48,6 +48,10 @@ object MultiPrefs {
     /** Chat de la vidéo qui a le son à côté de la mosaïque, en paysage
      *  (comme l'iPhone : « cfg_multi_chat », activé par défaut). */
     val chat = boolPref("multi_chat", true)
+    /** Deux vidéos en paysage : chacune son propre chat dessous, au lieu
+     *  d'un seul à côté de la mosaïque (MultiSplitChat.kt ; comme l'iPhone :
+     *  « cfg_multi_split_chat », coupé par défaut). */
+    val splitChat = boolPref("multi_split_chat", false)
 }
 
 /** Une vidéo du multi-live : un direct (sa chaîne) ou une VOD (sa chaîne si

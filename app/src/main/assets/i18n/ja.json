@@ -916,6 +916,8 @@
   "multi_retry": "再試行",
   "multi_sound_off": "この動画をミュート",
   "multi_sound_on": "この動画の音声も聞く",
+  "multi_split_chat": "動画ごとにチャットを表示",
+  "multi_split_chat_sub": "2 本の動画のマルチライブを横向きで見るとき、モザイクの隣に 1 つのチャットを出す代わりに、各動画の下にそれぞれのチャットを表示します。",
   "multi_swap": "{n} と入れ替え",
   "multi_title": "マルチライブ",
   "multi_vod_ended": "VOD の終了",

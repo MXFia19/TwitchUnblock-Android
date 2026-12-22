@@ -75,6 +75,10 @@ object MediaIcons {
     val videocam by lazy {
         icon("videocam", "M17,10.5V7c0,-0.55 -0.45,-1 -1,-1H4c-0.55,0 -1,0.45 -1,1v10c0,0.55 0.45,1 1,1h12c0.55,0 1,-0.45 1,-1v-3.5l4,4v-11l-4,4z")
     }
+    /** Deux colonnes (« un chat sous chaque vidéo ») : le cadre, et pleines
+     *  quand le réglage est allumé (comme rectangle.split.2x1 de l'iPhone). */
+    val split by lazy { icon("split", "M2,4H22V20H2Z M4,6V18H11V6Z M13,6V18H20V6Z") }
+    val splitFill by lazy { icon("split_fill", "M2,4H11V20H2Z M13,4H22V20H13Z") }
 }
 
 /** Commandes d'une tuile du téléphone : les autres tuiles (place, nom) pour

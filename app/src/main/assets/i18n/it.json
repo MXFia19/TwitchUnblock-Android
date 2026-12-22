@@ -917,6 +917,8 @@
   "multi_retry": "Riprova",
   "multi_sound_off": "Disattiva l'audio di questo video",
   "multi_sound_on": "Ascolta anche questo video",
+  "multi_split_chat": "Una chat sotto ogni video",
+  "multi_split_chat_sub": "Dirette multiple con due video, in orizzontale: ogni video ha la sua chat sotto, invece di una sola chat accanto al mosaico.",
   "multi_swap": "Scambia con {n}",
   "multi_title": "Dirette multiple",
   "multi_vod_ended": "Fine del VOD",

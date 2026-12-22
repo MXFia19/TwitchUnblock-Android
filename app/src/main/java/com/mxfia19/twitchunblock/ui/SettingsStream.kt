@@ -71,6 +71,13 @@ fun StreamSettings() {
     Toggle(AppState.t("multi_chat"), AppState.t("m6_multi_chat_sub"), MultiPrefs.chat.value) {
         MultiPrefs.chat.set(it)
     }
+    // Deux vidéos en paysage : un chat sous chacune (MultiSplitChat.kt), avec ce chat-là seulement.
+    if (MultiPrefs.chat.value) {
+        Toggle(AppState.t("multi_split_chat"), AppState.t("multi_split_chat_sub"), MultiPrefs.splitChat.value) {
+            MultiPrefs.splitChat.set(it)
+            Logger.info("SETTINGS", "Un chat sous chaque vidéo", if (it) "oui" else "non")
+        }
+    }
 }
 
 /** Ordre des sources du direct : essayées l'une après l'autre ; les flèches

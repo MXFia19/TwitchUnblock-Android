@@ -20,11 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -484,17 +482,7 @@ fun MultiGrid(model: MultiLiveModel, landscape: Boolean, modifier: Modifier, rem
               onOpen: ((MultiLiveModel.Tile) -> Unit)? = null) {
     val tiles = model.tiles
     @Composable
-    fun tile(i: Int, m: Modifier) = MultiTile(
-        tiles[i], i == model.audio, m, { model.selectAudio(i) },
-        if (removable) ({ model.remove(i) }) else null,
-        if (removable) model.soundOf(i) else null,
-        if (onOpen != null) TileControls(tiles.indices.filter { it != i }.map { it to tiles[it].label },
-                                         { j -> model.swap(i, j) }, { onOpen(tiles[i]) },
-                                         // Son seul : pour la fenêtre active seulement (série 7).
-                                         audioOnly = tiles[i].session.audioOnly,
-                                         onAudioOnly = if (i == model.audio && model.canAudioOnly(i)) ({ model.toggleAudioOnly(i) }) else null)
-        else null,
-    )
+    fun tile(i: Int, m: Modifier) = MultiGridTile(model, i, m, removable, onOpen)
     when (tiles.size) {
         0 -> Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
             Text(AppState.t("multi_add_sub"), color = TU.muted, fontSize = 14.sp)
@@ -518,6 +506,26 @@ fun MultiGrid(model: MultiLiveModel, landscape: Boolean, modifier: Modifier, rem
             Row(Modifier.weight(1f)) { tile(2, Modifier.weight(1f).fillMaxSize()); tile(3, Modifier.weight(1f).fillMaxSize()) }
         }
     }
+}
+
+/** Tuile `i` de la mosaïque, avec ses commandes : toucher pour le son, et sur
+ *  le téléphone (`removable`) retirer, haut-parleur, ⇄, ouvrir dans le
+ *  lecteur, son seul. Aussi dans « un chat sous chaque vidéo » (MultiSplitChat.kt). */
+@Composable
+fun MultiGridTile(model: MultiLiveModel, i: Int, modifier: Modifier, removable: Boolean = true,
+                  onOpen: ((MultiLiveModel.Tile) -> Unit)? = null) {
+    val tiles = model.tiles
+    MultiTile(
+        tiles[i], i == model.audio, modifier, { model.selectAudio(i) },
+        if (removable) ({ model.remove(i) }) else null,
+        if (removable) model.soundOf(i) else null,
+        if (onOpen != null) TileControls(tiles.indices.filter { it != i }.map { it to tiles[it].label },
+                                         { j -> model.swap(i, j) }, { onOpen(tiles[i]) },
+                                         // Son seul : pour la fenêtre active seulement (série 7).
+                                         audioOnly = tiles[i].session.audioOnly,
+                                         onAudioOnly = if (i == model.audio && model.canAudioOnly(i)) ({ model.toggleAudioOnly(i) }) else null)
+        else null,
+    )
 }
 
 /** Pause quand l'app passe en arrière-plan, reprise au retour. */
@@ -585,13 +593,16 @@ fun MultiLiveScreen(model: MultiLiveModel, initial: String?, nav: Navigator) {
     LaunchedEffect(model.audio) { chatPick = null }
     val audioTile = model.tiles.getOrNull(model.audio)
     val chatTile = chatPick?.let { k -> model.tiles.firstOrNull { it.key == k } } ?: audioTile
-    val chatLogin = chatTile?.takeIf { !it.isVod }?.login
+    // « Un chat sous chaque vidéo » (MultiSplitChat.kt) : chaque colonne a le
+    // sien, le chat unique n'est pas ouvert (pas de troisième connexion).
+    val split = multiSplitActive(model, landscape)
+    val chatLogin = if (split) null else chatTile?.takeIf { !it.isVod }?.login
     val chat = remember(chatLogin) { chatLogin?.let { ChatClient(it, scope) } }
     DisposableEffect(chat) {
         chat?.start(chatTile?.session?.channelId)
         onDispose { chat?.stop() }
     }
-    val vodChat = if (chatTile != null && chatTile.isVod) rememberVodChat(chatTile.session, AppState.showChat) else null
+    val vodChat = if (!split && chatTile != null && chatTile.isVod) rememberVodChat(chatTile.session, AppState.showChat) else null
     val pickChat: (String) -> Unit = { k ->
         chatPick = if (k == audioTile?.key) null else k
         Logger.trace("MULTI", "Onglet du chat", k)
@@ -609,20 +620,21 @@ fun MultiLiveScreen(model: MultiLiveModel, initial: String?, nav: Navigator) {
     }
 
     if (landscape) {
-        val hasChat = AppState.showChat && (chat != null || vodChat != null)
+        val hasChat = AppState.showChat && (split || chat != null || vodChat != null)
+        // Chat montré ou replié (aussi dans Réglages → Lecteur), et « un chat
+        // sous chaque vidéo » quand il peut s'appliquer.
+        val buttons: @Composable (Modifier) -> Unit = { m ->
+            MultiChatButtons(hasChat, hasChat && multiSplitPossible(model, landscape = true), m)
+        }
+        if (split) {
+            MultiSplitChat(model, nav, open, buttons)
+            return
+        }
         val chatWidth = (LocalConfiguration.current.screenWidthDp * 0.32f).coerceIn(240f, 380f).dp
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 MultiGrid(model, landscape = true, modifier = Modifier.fillMaxSize(), onOpen = open)
-                // Chat montré ou replié (aussi dans Réglages → Lecteur).
-                if (hasChat) {
-                    Box(Modifier.align(Alignment.CenterEnd).padding(4.dp).size(36.dp).clip(CircleShape)
-                            .background(Color(0x99000000)).clickable { MultiPrefs.chat.set(!MultiPrefs.chat.value) },
-                        contentAlignment = Alignment.Center) {
-                        Icon(MediaIcons.chat, contentDescription = AppState.t("multi_chat"),
-                             tint = if (MultiPrefs.chat.value) TU.primary else Color.White, modifier = Modifier.size(18.dp))
-                    }
-                }
+                buttons(Modifier.align(Alignment.CenterEnd).padding(4.dp))
             }
             if (hasChat && MultiPrefs.chat.value) {
                 Column(Modifier.width(chatWidth).fillMaxHeight().background(TU.bg)) {

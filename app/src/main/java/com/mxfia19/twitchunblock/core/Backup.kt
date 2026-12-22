@@ -231,6 +231,8 @@ object Backup {
             // Série 6 : son d'origine des passages coupés, chat du multi-live.
             .put("android_restoreMuted", com.mxfia19.twitchunblock.player.VodUnmute.enabled.value)
             .put("multiChat", com.mxfia19.twitchunblock.ui.MultiPrefs.chat.value)
+            // Un chat sous chaque vidéo (deux vidéos en paysage), même nom que l'iPhone.
+            .put("multiSplitChat", com.mxfia19.twitchunblock.ui.MultiPrefs.splitChat.value)
             // Lecteur (série 6) : son seul en arrière-plan, PiP en quittant le
             // lecteur, latence affichée (absents de la sauvegarde de l'iPhone).
             .put("android_bgAudioOnly", PlayerExtraPrefs.bgAudioOnly.value)
@@ -561,6 +563,7 @@ object Backup {
         }
         bool("android_restoreMuted", "ios_restoreMuted") { com.mxfia19.twitchunblock.player.VodUnmute.enabled.set(it) }
         bool("multiChat") { com.mxfia19.twitchunblock.ui.MultiPrefs.chat.set(it) }
+        bool("multiSplitChat") { com.mxfia19.twitchunblock.ui.MultiPrefs.splitChat.set(it) }
         bool("android_bgAudioOnly") { PlayerExtraPrefs.bgAudioOnly.set(it) }
         bool("android_pipOnLeave") { PlayerExtraPrefs.pipOnLeave.set(it) }
         bool("android_showLatency") { PlayerExtraPrefs.showLatency.set(it) }

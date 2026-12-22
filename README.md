@@ -368,6 +368,18 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     sur l'iPhone et le site, sauf avec `chat_plain_highlights` (« plainHighlights », commun, `late`).
   - *Barre du haut* : `BrowsePrefs.hiddenHeader` (« discord », « kofi », « feedback ») dans la personnalisation,
     écrit seulement s'il n'est pas vide (« hiddenHeader » de ios_customization), absent = aucun bouton masqué.
+- **Multi-live : un chat sous chaque vidéo (22 décembre 2026)** 🧪 (comme l'iPhone) : `MultiPrefs.splitChat`
+  (`multi_split_chat`, coupé par défaut ; « multiSplitChat » dans la sauvegarde, commun ; pas dans la synchro, comme
+  `multi_chat`). MultiSplitChat.kt : actif seulement avec deux vidéos, le chat du multi-live allumé (`show_chat` et
+  `multi_chat`) et le paysage ; sinon MultiLiveScreen ne change pas. Deux colonnes (BoxWithConstraints) : la tuile
+  (MultiGridTile, la tuile de MultiGrid sortie telle quelle) à 16:9, au plus 60 % de la hauteur, un trait, puis son
+  chat ; chaque colonne a sa clé (⇄ ne rouvre pas les chats). Chaque direct a son ChatClient et sa connexion IRC,
+  fermés avec la colonne ; le chat unique du multi-live n'est alors pas ouvert (pas de troisième connexion). Rien
+  à changer dans le chat : ChatClient n'a que l'état de son instance, emotes et badges sont rangés par chaîne, et
+  BetterTTV en direct compte les chats ouverts par chaîne. VOD : chat rejoué (rememberVodChat). Clavier ouvert :
+  imePadding sur tout l'écran, la saisie reste visible. Bouton deux colonnes (MediaIcons.split / splitFill)
+  au-dessus de celui du chat, au bord droit des vidéos, visible seulement quand le mode peut s'appliquer ; le
+  réglage, sous « Chat dans le multi-live », n'apparaît que si ce dernier est allumé.
 
 </details>
 
@@ -459,6 +471,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - Jusqu'à **4 directs ou VODs** à la fois : appui long sur une carte → **Ajouter au multi-live** (un « + » apparaît ensuite sur les cartes) ; la barre du bas « Multi-live · n/4 » le lance. Dans le multi-live, **Ajouter** une chaîne, un lien ou un ID de VOD.
 - Touche une vidéo pour l'entendre ; **Volume**, **Audio uniquement**, **Changer de place** / **Échanger avec …**, **Retirer du multi-live** ; lecture, pause et ±10 s sur une VOD ; qualité adaptée au nombre de vidéos ; **Partager** le multi-live ; minuteur de veille.
 - **Chat dans le multi-live** (Paramètres → Lecteur) : en paysage, le chat de la vidéo qui a le son, avec un onglet par chaîne.
+- **Un chat sous chaque vidéo** 🧪 (Paramètres → Lecteur, coupé par défaut, ou le bouton deux colonnes sur les vidéos) : avec deux vidéos en paysage, chacune a son propre chat dessous (rejoué pour une VOD), les deux visibles en même temps, sans onglets. Toucher une vidéo lui donne toujours le son.
 
 #### Chromecast et autres lecteurs
 - **Diffuser sur un appareil (Chromecast)** : menu ⋮ du lecteur, directs seulement.
@@ -639,6 +652,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Pendant les pubs : autre source ou 360p** (*During ad breaks: another source or 360p*) — activé par défaut · pendant une pause pub de Twitch, le lecteur essaie d’abord l’autre source dans ta qualité (Twitch officiel, ou la Moldavie si tu regardes déjà par Twitch officiel) ; si elle a aussi une pub, le flux d’aperçu de Twitch (« autoplay », 360p au plus), presque toujours sans pub. Il revient à ta source et ta qualité à la fin de la pause ; si les deux ont une pub, rien ne change (bandeau, son coupé). Pas avec le flux du compte, l’image verticale ni le multi-live. Synchronisé avec le compte Twitch.
 - **Rétablir le son des passages coupés** (*Restore muted sound*) — activé par défaut · un jour ou deux après le live, l'app remet le son d'origine des passages coupés pour musique protégée, en lecture comme dans les téléchargements.
 - **Chat dans le multi-live** (*Chat in multi-live*) — activé par défaut · en paysage, le chat de la vidéo qui a le son (rejoué pour une VOD), à droite de la mosaïque. Aussi au bouton du chat sur la mosaïque.
+- **Un chat sous chaque vidéo** (*A chat under each video*) — coupé par défaut · multi-live à deux vidéos, en paysage : chaque vidéo a son propre chat dessous (rejoué pour une VOD), au lieu d'un seul chat à côté de la mosaïque ; avec trois ou quatre vidéos, ou en portrait, rien ne change. Visible quand « Chat dans le multi-live » est activé ; aussi au bouton deux colonnes, au-dessus de celui du chat, quand il peut s'appliquer. Dans la sauvegarde (`multiSplitChat`, commun avec l'iPhone). 🧪
 
 #### Paramètres → Chat
 - **Couper le chat** (*Turn off chat*) — désactivé par défaut · vidéo seule, comme sur l'iPhone et le site : ni chat ni bouton du chat, dans le lecteur et le multi-live ; en portrait, la vidéo prend la place du chat, centrée. L'ancien « Afficher le chat » de Paramètres → Lecteur, à l'envers (même réglage, gardé). Aussi sur Android TV (« Chat par défaut »). 🧪

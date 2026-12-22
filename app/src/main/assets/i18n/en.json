@@ -917,6 +917,8 @@
   "multi_retry": "Retry",
   "multi_sound_off": "Mute this video",
   "multi_sound_on": "Also hear this video",
+  "multi_split_chat": "A chat under each video",
+  "multi_split_chat_sub": "Multi-live with two videos, in landscape: each video has its own chat below it, instead of a single chat next to the mosaic.",
   "multi_swap": "Swap with {n}",
   "multi_title": "Multi-live",
   "multi_vod_ended": "End of the VOD",

@@ -916,6 +916,8 @@
   "multi_retry": "重試",
   "multi_sound_off": "將這部影片靜音",
   "multi_sound_on": "也聽這部影片的聲音",
+  "multi_split_chat": "每部影片下方各有聊天室",
+  "multi_split_chat_sub": "兩部影片的多直播在橫向時：每部影片下方各自顯示聊天室，而不是在拼貼畫面旁只顯示一個聊天室。",
   "multi_swap": "與 {n} 交換",
   "multi_title": "多直播",
   "multi_vod_ended": "VOD 已結束",
