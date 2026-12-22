@@ -69,6 +69,11 @@ fun TvMoreSettings() {
                           "hidden" to AppState.t("tv_resume_hidden")),
                    TvHomePrefs.resumePlace) { TvHomePrefs.setResumePlace(it) }
         }
+        // Chaînes live pour toi (Suivies), regardent aussi (page d'une chaîne).
+        com.mxfia19.twitchunblock.ui.Toggle(AppState.t("reco_setting"), AppState.t("reco_setting_sub"),
+                                            com.mxfia19.twitchunblock.core.BrowsePrefs.recommendations.value) {
+            com.mxfia19.twitchunblock.core.BrowsePrefs.recommendations.set(it)
+        }
     }
     HiddenGroup(anchor)
 }

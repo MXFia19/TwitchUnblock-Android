@@ -181,6 +181,8 @@ object Backup {
             // Ordre des suivies, sous le nom du site (aussi dans android_customization).
             .put("followSort", BrowsePrefs.followedSort.value)
             .put("homeList", BrowsePrefs.homeList.value)
+            // Recommandations de Twitch (pour toi, regardent aussi) : nom commun.
+            .put("showRecommendations", BrowsePrefs.recommendations.value)
             // Taille du texte de l'app (0 : celle du système), propre à Android.
             .put("android_textScale", TextScale.percent.value)
             .put("android_higherQualities", StreamPrefs.higherQualities.value)
@@ -493,6 +495,7 @@ object Backup {
         bool("pinnedByViewers") { BrowsePrefs.pinnedByViewers.set(it) }
         str("followSort") { it == "viewers" || it == "watched" }?.let { BrowsePrefs.followedSort.set(it) }
         bool("homeList") { BrowsePrefs.homeList.set(it) }
+        bool("showRecommendations", "android_showRecommendations", "ios_showRecommendations") { BrowsePrefs.recommendations.set(it) }
         int("android_textScale")?.let { TextScale.set(it) }
         bool("android_higherQualities") { StreamPrefs.higherQualities.set(it) }
         bool("android_preferVertical") { StreamPrefs.preferVertical.set(it) }

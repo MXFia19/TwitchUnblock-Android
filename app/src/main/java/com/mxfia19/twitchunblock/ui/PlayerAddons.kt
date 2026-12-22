@@ -470,12 +470,18 @@ fun SpeedMenuPage(session: PlaybackSession, onClose: () -> Unit) {
 
 /** Fiche du direct ou de la VOD : le titre en entier (coupé dans la barre),
  *  la catégorie, les spectateurs, la durée du direct, la date de la diffusion,
- *  et la chaîne. */
+ *  et la chaîne ; pour un direct, « Les spectateurs de … regardent aussi ». */
 @Composable
 private fun InfoCard(session: PlaybackSession, nav: Navigator) {
     val close = { PlayerUi.infoOpen = false }
     val login = session.channelLogin
     val live = session.isLive
+    // Directs proches (Recommendations, gardés 5 min par chaîne) : un toucher
+    // ferme la fiche et lance le direct à la place.
+    val similar by produceState(emptyList<com.mxfia19.twitchunblock.core.ChannelBrief>(), login, live) {
+        value = if (live && login != null) com.mxfia19.twitchunblock.core.Recommendations.similar(login) else emptyList()
+    }
+    val alsoWatch = com.mxfia19.twitchunblock.core.Recommendations.shown(similar, setOfNotNull(login?.lowercase()))
     val rows = buildList {
         if (live) {
             if (session.game.isNotEmpty()) add("🎮  " + session.game)
@@ -500,6 +506,9 @@ private fun InfoCard(session: PlaybackSession, nav: Navigator) {
                     }, color = TU.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 }
                 for (r in rows) Text(r, color = TU.text, fontSize = 15.sp)
+                if (alsoWatch.isNotEmpty()) {
+                    SimilarSection(session.channelName ?: login ?: "", alsoWatch, nav, Modifier.padding(top = 6.dp), onOpen = close)
+                }
             }
         },
         confirmButton = {

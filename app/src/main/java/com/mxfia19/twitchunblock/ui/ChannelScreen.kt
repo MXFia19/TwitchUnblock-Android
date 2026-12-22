@@ -129,6 +129,22 @@ class ChannelModel(val login: String, private val scope: CoroutineScope) {
         }
     }
 
+    /** « Les spectateurs de … regardent aussi » (Recommendations) : 5
+     *  directs proches, à afficher avec similarShown(). Vide : section cachée. */
+    var similar by mutableStateOf<List<com.mxfia19.twitchunblock.core.ChannelBrief>>(emptyList())
+        private set
+    private var similarJob: Job? = null
+
+    /** Lue quand la chaîne est en direct (gardée 5 min par Recommendations). */
+    fun loadSimilar() {
+        if (!com.mxfia19.twitchunblock.core.Recommendations.enabled || similarJob?.isActive == true) return
+        similarJob = scope.launch { similar = com.mxfia19.twitchunblock.core.Recommendations.similar(login) }
+    }
+
+    /** Regardent aussi, sans la chaîne ni ce qui est masqué. */
+    fun similarShown(): List<com.mxfia19.twitchunblock.core.ChannelBrief> =
+        com.mxfia19.twitchunblock.core.Recommendations.shown(similar, setOf(login.lowercase()))
+
     fun loadRecovered() {
         if (recovered != null || recoverLoading) return
         recoverLoading = true
@@ -440,6 +456,9 @@ fun ChannelScreen(login: String, nav: Navigator) {
         }
     }
     LaunchedEffect(model.info) { model.info?.let { extras.loadSchedule(it.userId) } }
+    // En direct : « Les spectateurs de … regardent aussi », sous l'aperçu.
+    val live = model.info?.let { it.error == null } == true
+    LaunchedEffect(live, com.mxfia19.twitchunblock.core.Recommendations.enabled) { if (live) model.loadSimilar() }
     // Session web : le cœur suit la chaîne sur le compte Twitch ; sinon sur l'appareil.
     var twitchFollow by remember(login) { mutableStateOf<Boolean?>(null) }
     var twitchId by remember(login) { mutableStateOf<String?>(null) }
@@ -567,6 +586,12 @@ fun ChannelScreen(login: String, nav: Navigator) {
             // Hors ligne : son prochain live prévu, ou ses vacances.
             val schedule = extras.schedule
             if (info?.error == "offline" && schedule != null) item(span = FullSpan) { ScheduleHeadline(schedule) }
+            // En direct : 5 directs proches, comme la colonne de Twitch ; rien
+            // si Twitch n'en donne pas (ou ne répond pas).
+            val similar = if (live) model.similarShown() else emptyList()
+            if (similar.isNotEmpty()) item(key = "similar", span = FullSpan) {
+                SimilarSection(info?.displayName ?: login, similar, nav)
+            }
             item(span = FullSpan) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (key in tabs) TabChip(AppState.t(channelTabLabel(key)), tab == key) { picked = key }
@@ -662,6 +687,19 @@ fun ChannelScreen(login: String, nav: Navigator) {
             }
         }
         }
+    }
+}
+
+/** « Les spectateurs de `name` regardent aussi » : les directs proches, en
+ *  lignes comme les suivies (un toucher ouvre le direct). `onOpen` : avant
+ *  d'ouvrir (fiche du lecteur à fermer). */
+@Composable
+fun SimilarSection(name: String, list: List<com.mxfia19.twitchunblock.core.ChannelBrief>, nav: Navigator,
+                   modifier: Modifier = Modifier, onOpen: () -> Unit = {}) {
+    Column(modifier.fillMaxWidth()) {
+        Text(AppState.t("reco_also_watch").replace("{c}", name), color = TU.text, fontSize = 16.sp,
+             fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
+        for (b in list) RecommendedRow(b, nav, onOpen)
     }
 }
 

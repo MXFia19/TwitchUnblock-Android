@@ -30,6 +30,7 @@ One app for phones, tablets and Android TV.
 - 🛡️ **Who's in the chat, and tools for moderators:** delete a message, timeout, ban.
 - 🎬 **Picture in picture, background playback, sleep timer, multi-live and downloads.**
 - 🎁 **With your Twitch account:** writing in the chat and your account's follows; channel points, drops and predictions also need the web session (Settings → Account). Following channels and live notifications work without an account too.
+- 🧭 **Twitch recommendations** 🧪: “Live channels for you” under your follows (your account's own list with the web session) and “…'s viewers also watch” on a live channel; Settings → General to turn them off.
 - 📡 **Android TV:** the same app, made for the remote.
 - 🌍 **7 languages**, the same as the iPhone app.
 - 📖 **Every feature and every setting**, where it is and what it does: [Fonctionnalités and Réglages](#-details-in-french) below (in French, with the English labels).
@@ -347,6 +348,15 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   - *Mode flex* (FlexMode.kt) : Jetpack WindowManager (`androidx.window` 1.3.0), pli `HALF_OPENED` et horizontal ;
     la vidéo occupe tout le haut, jusqu'au pli, quelle que soit l'orientation.
   - *Export* : `twitchunblock-android-<version>-<AAAA-MM-JJ>.json` (Backup.fileName).
+- **Recommandations de Twitch (22 décembre 2026)** 🧪 (comme la colonne de twitch.tv) : `personalSections` de GQL
+  (Recommendations.kt), document écrit sans operationName, Client-ID web, `X-Device-Id` de l'installation (celui
+  de la session web ; sans lui, Twitch rend sa liste mondiale `POPULAR_SECTION`, gardée en repli) et la langue de
+  l'app en `Accept-Language`. *Chaînes live pour toi* : `RECOMMENDED_SECTION`, `location: "home"`, avec le jeton de
+  la session web s'il y en a une (liste du compte), sinon sans compte (liste de la langue) ; aucun jeton
+  d'intégrité. *Regardent aussi* : `SIMILAR_SECTION`, `location: "channel"`, `channelName` et `contextChannelName`
+  (pseudo validé avant d'entrer dans le texte de la requête), sans compte. Seuls les `PersonalSectionChannel` dont
+  le contenu est un `Stream` sont gardés. Cache de 5 min (une liste « pour toi », 30 chaînes « regardent aussi ») ;
+  panne ou refus : une ligne au journal (`RECO`), jamais d'erreur à l'écran. Réglage `show_recommendations`.
 
 </details>
 
@@ -474,7 +484,9 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 
 #### Chaînes, catégories et suivis
 - **Suivies** (onglet) : chaînes suivies du compte et de l'appareil, en direct d'abord, puis hors ligne avec la date du dernier direct ; **Épingler en tête des suivis** (appui long, 300 au plus).
+- **Chaînes live pour toi** 🧪 : sous les chaînes suivies en direct (avant celles hors ligne, titrées « Hors ligne »), une dizaine de directs recommandés par Twitch, sans les chaînes déjà suivies ni ce qui est masqué. Avec la session web, la liste de ton compte Twitch ; sinon, celle de la langue de l'app. Un toucher ouvre le direct ; appui long : **Voir la chaîne** ou **Masquer cette chaîne**. Aussi sous le message quand tu ne suis encore aucune chaîne. Relue avec les suivies, gardée 5 min ; rien ne s'affiche si Twitch n'en donne pas ou ne répond pas. Se coupe dans Paramètres → Général → Recommandations de Twitch.
 - **Les plus regardées d'abord** : Paramètres → Général → Personnaliser l'app → Ordre des chaînes suivies ; après les épinglées, les chaînes que tu regardes le plus sur cet appareil passent devant (le temps récent compte plus).
+- **Les spectateurs de … regardent aussi** 🧪 : page d'une chaîne en direct, sous l'aperçu et le titre (avant les onglets), et fiche du direct dans le lecteur (toucher le titre) : 5 directs proches donnés par Twitch, sans compte, gardés 5 min par chaîne ; un toucher ouvre le direct à la place. Rien si la chaîne est hors ligne ou si Twitch ne répond pas. Même réglage que « Chaînes live pour toi ».
 - **Page d'une chaîne** : **Regarder le live**, cloche des notifications, **Suivre**, menu ⋮ (épingler, masquer), **Chat**, **Commandes des bots** ; onglets Vidéos (filtre par mot et par jeu, **Chercher dans les VODs plus anciennes**), Highlights, Playlists, Clips, VODs retirées, Planning, À propos (ordre et onglets masqués : Personnaliser l'app).
 - **Page d'une catégorie** : langue des lives (retenue pour toutes les catégories), tri, ♡ pour la suivre (200 au plus), grille ou liste.
 - **Filtre par tag** : bouton 🏷 Tag de la page d'une catégorie ; seulement les lives qui portent tous les tags choisis (5 au plus, ✕ pour en retirer un), avec les tags les plus courants à toucher. Oublié en quittant la page.
@@ -527,7 +539,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 #### Android TV
 - Interface pour la télécommande, onglets **Accueil**, **Recherche**, **Suivies**, **Compte** ; connexion par QR code dans l'onglet Compte.
 - **Accueil** : annonces, **Suivies** en direct, **Top streams**, **Catégories du moment**, rangée **Continuer à regarder** (place réglable dans Compte ; **Reprendre**, **Retirer de la liste**).
-- **Suivies** (compte, ou chaînes suivies sur la TV), recherche, page d'une chaîne (**Suivre** sur la TV, **Vidéos**, **Clips** par période, **Collections**) ; appui long sur le bouton central : **Masquer cette chaîne**, la catégorie ou un tag.
+- **Suivies** (compte, ou chaînes suivies sur la TV), avec **Chaînes live pour toi** 🧪 après les directs suivis (celles de la langue de l'app : pas de session web sur la TV) ; recherche, page d'une chaîne (**Suivre** sur la TV, **Vidéos**, **Clips** par période, **Collections**, et en direct la rangée **Les spectateurs de … regardent aussi** 🧪) ; appui long sur le bouton central : **Masquer cette chaîne**, la catégorie ou un tag.
 - **Lecteur** plein écran avec le chat posé dessus (retenu par chaîne) et le bandeau des pauses pub ; menu (↑ ou Menu) : **Qualité** (retenue), **Chat** (afficher, côté, hauteur, **Garder pour toutes les chaînes**, **Revenir au réglage par défaut**), **Minuteur de veille**, **Voir la chaîne**, **Ajouter au multi-live**, source du direct.
 - **Multi-live** : **Ajouter une chaîne ou une VOD**, **Son seul**, **Retirer du multi-live**.
 - Pas sur la TV : vitesse, compresseur, chapitres, heure réelle, retour en arrière du direct, image dans l'image et arrière-plan, écrire dans le chat, bandeaux, synchro du chat, points, drops, téléchargements, signalements, Ma source / Mon proxy, thèmes.
@@ -568,6 +580,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Streamers récents** (*Recent Streamers*) — activé par défaut · raccourcis vers les dernières chaînes ouvertes, dans Recherche et sur l'icône de l'app. Coupé, les chaînes ouvertes ne sont plus retenues. Synchronisé avec le compte Twitch.
 - **Chaînes et catégories masquées** (*Hidden channels and categories*) — page · chaînes et catégories masquées (appui long sur un live ou une catégorie → « Masquer »), à réafficher avec **Retirer**, et champ **Tags masqués** (*Hidden tags*) : tags séparés par des virgules, dont les lives sortent du Top, des catégories et de la recherche. Ce que tu suis n'est jamais masqué. Synchronisé avec le compte Twitch. Le nombre à côté du titre compte aussi les tags masqués.
 - **Lives en liste** (*Streams as a list*) — coupé par défaut · lives en liste comme sur Twitch (miniature à gauche) au lieu de la grille, sur l'accueil et dans les catégories. Aussi au bouton grille / liste de ces pages.
+- **Recommandations de Twitch** (*Twitch recommendations*) — activé par défaut · « Chaînes live pour toi » dans l'onglet Suivies et « Les spectateurs de … regardent aussi » pour une chaîne en direct (page de la chaîne, fiche du direct). Coupé, aucune de ces listes n'est demandée à Twitch. Dans la sauvegarde (`showRecommendations`). Aussi sur Android TV. 🧪
 - **Personnaliser l'app** (*Customize the app*) — page « Onglets, accueil, catégories suivies » (détail juste en dessous). Toute la page est synchronisée avec le compte Twitch.
 - **Couleur d'accent** (*Accent color*) — par défaut : Violet Twitch · couleur des boutons, de l'onglet actif et des liens : Violet Twitch, Bleu, Vert, Rose, Orange, Rouge ou Turquoise. Propre à l'appareil.
 - **Fond** (*Background*) — par défaut : Sombre · Sombre, Noir OLED ou Ardoise. Propre à l'appareil.
@@ -702,6 +715,7 @@ La **taille du texte** du chat (*Font size*) n'est pas dans cette carte : c'est 
 - **Hauteur du chat** (*Chat height*) — par défaut : Toute la hauteur · ou Moitié haute, Moitié basse.
 - **Oublier les réglages propres aux chaînes** (*Forget per-channel chat settings*) — visible quand il y en a · efface le chat retenu chaîne par chaîne depuis le menu Chat du lecteur.
 - **Rangée « Continuer à regarder »** (*“Continue watching” row*) — par défaut : Au-dessus des directs · Au-dessus des directs, Sous les directs ou Masquée, sur l'accueil.
+- **Recommandations de Twitch** (*Twitch recommendations*) — activé par défaut · « Chaînes live pour toi » dans Suivies et la rangée « Les spectateurs de … regardent aussi » d'une chaîne en direct. 🧪
 - **Chaînes et catégories masquées** (*Hidden channels and categories*) — liste des chaînes, catégories et tags masqués (bouton central maintenu sur une carte du Top ou d'une catégorie → « Masquer ») · **Réafficher** (*Show again*) un à un, **Tout réafficher** (*Show all again*).
 
 #### Autres endroits

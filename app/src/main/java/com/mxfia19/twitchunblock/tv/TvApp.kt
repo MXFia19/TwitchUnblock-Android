@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -59,6 +60,7 @@ import com.mxfia19.twitchunblock.core.ContinueWatching
 import com.mxfia19.twitchunblock.core.Hidden
 import com.mxfia19.twitchunblock.core.History
 import com.mxfia19.twitchunblock.core.Logger
+import com.mxfia19.twitchunblock.core.Recommendations
 import com.mxfia19.twitchunblock.core.Vod
 import com.mxfia19.twitchunblock.player.PlayRequest
 import com.mxfia19.twitchunblock.ui.CategoryCard
@@ -419,11 +421,15 @@ private fun TvFollowing(model: FollowingModel, nav: TvNav, back: TvReturn) {
     }
     // Descendue de la barre des onglets : relue si elle date de plus de 2 min.
     var focused by remember { mutableStateOf(false) }
+    // « Chaînes live pour toi » : sans session web sur la TV, celles de la
+    // langue de l'app ; relues avec les suivies, et quand le réglage change.
+    LaunchedEffect(Recommendations.enabled, AppState.lang) { model.loadForYou() }
+    val recs = model.forYouShown()
+    val message = model.showsMessage
     when {
-        model.isEmptySetup -> MessageBox(AppState.t("tv_need_login"))
-        model.loading && model.channels.isEmpty() -> LoadingBox()
+        message && recs.isEmpty() -> TvFollowingMessage(model)
+        !message && model.loading && model.channels.isEmpty() -> LoadingBox()
         model.failed -> MessageBox(AppState.t("err_network"), action = AppState.t("retry")) { model.load(force = true) }
-        model.channels.isEmpty() -> MessageBox(AppState.t("following_none"))
         else -> LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             contentPadding = PaddingValues(horizontal = 40.dp, vertical = 8.dp),
@@ -434,17 +440,54 @@ private fun TvFollowing(model: FollowingModel, nav: TvNav, back: TvReturn) {
                 focused = f.hasFocus
             },
         ) {
-            items(model.channels, key = { it.login }) { b ->
-                ChannelRow(b, Modifier.reopen(back, "fo-" + b.login).onPlayKey {
-                    // Lecture : le direct, sinon la page de la chaîne et sa dernière vidéo.
-                    back.key = "fo-" + b.login
-                    nav.push(if (b.stream != null) TvScreen.Player(PlayRequest.Live(b.login)) else TvScreen.Channel(b.login, autoplay = true))
-                }) {
-                    back.key = "fo-" + b.login
-                    if (b.stream != null) nav.push(TvScreen.Player(PlayRequest.Live(b.login))) else nav.push(TvScreen.Channel(b.login))
+            if (message) item(key = "message", span = { GridItemSpan(maxLineSpan) }) { TvFollowingMessage(model) }
+            // Directs suivis, puis les recommandations, puis les chaînes hors ligne.
+            val live = model.channels.filter { it.stream != null }
+            val offline = model.channels.filter { it.stream == null }
+            items(live, key = { it.login }) { b -> TvFollowedRow(b, nav, back) }
+            if (recs.isNotEmpty()) {
+                item(key = "fy-title", span = { GridItemSpan(maxLineSpan) }) { GridTitle(AppState.t("reco_for_you")) }
+                items(recs, key = { "fy-" + it.login }) { b ->
+                    val key = "fy-" + b.login
+                    val play = {
+                        back.key = key
+                        Logger.trace("RECO", "Direct recommandé ouvert", b.login)
+                        nav.push(TvScreen.Player(PlayRequest.Live(b.login)))
+                    }
+                    ChannelRow(b, Modifier.reopen(back, key).onPlayKey(play), onClick = play)
+                }
+                if (offline.isNotEmpty()) {
+                    item(key = "off-title", span = { GridItemSpan(maxLineSpan) }) { GridTitle(AppState.t("tv_offline_channels")) }
                 }
             }
+            items(offline, key = { it.login }) { b -> TvFollowedRow(b, nav, back) }
         }
+    }
+}
+
+/** Aucune chaîne suivie à montrer, ou pas de compte. */
+@Composable
+private fun TvFollowingMessage(model: FollowingModel) {
+    if (model.isEmptySetup) MessageBox(AppState.t("tv_need_login")) else MessageBox(AppState.t("following_none"))
+}
+
+/** Titre d'une partie d'une grille (marges déjà posées par la grille). */
+@Composable
+private fun GridTitle(text: String) {
+    Text(text, color = TU.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+         modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+}
+
+/** Chaîne suivie : son direct, sinon sa page. */
+@Composable
+private fun TvFollowedRow(b: com.mxfia19.twitchunblock.core.ChannelBrief, nav: TvNav, back: TvReturn) {
+    ChannelRow(b, Modifier.reopen(back, "fo-" + b.login).onPlayKey {
+        // Lecture : le direct, sinon la page de la chaîne et sa dernière vidéo.
+        back.key = "fo-" + b.login
+        nav.push(if (b.stream != null) TvScreen.Player(PlayRequest.Live(b.login)) else TvScreen.Channel(b.login, autoplay = true))
+    }) {
+        back.key = "fo-" + b.login
+        if (b.stream != null) nav.push(TvScreen.Player(PlayRequest.Live(b.login))) else nav.push(TvScreen.Channel(b.login))
     }
 }
 
@@ -488,6 +531,8 @@ private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav, page: TvChan
         if (request != null) nav.push(TvScreen.Player(request))
     }
     val live = model.info?.error == null && model.info != null
+    // En direct : « Les spectateurs de … regardent aussi », rangée en bas de la page.
+    LaunchedEffect(live, Recommendations.enabled) { if (live) model.loadSimilar() }
     // La carte ouverte (direct, vidéo, clip) reprend le focus au retour (reopen).
     val watchLive = { back.key = "live"; nav.push(TvScreen.Player(PlayRequest.Live(login))) }
     val playVod = { v: Vod, key: String -> back.key = key; nav.push(TvScreen.Player(PlayRequest.Vod(v.id, v.title, login))) }
@@ -557,6 +602,25 @@ private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav, page: TvChan
                             val key = "p-${p.id}-${v.id}"
                             VodCard(v, Modifier.width(300.dp).reopen(back, key).onPlayKey { playVod(v, key) }) { playVod(v, key) }
                         }
+                    }
+                }
+            }
+        }
+        // En direct : les directs proches (rien si Twitch n'en donne pas).
+        val similar = if (live) model.similarShown() else emptyList()
+        if (similar.isNotEmpty()) item(key = "similar") {
+            Column {
+                RowTitle(AppState.t("reco_also_watch").replace("{c}", model.info?.displayName ?: login))
+                LazyRow(contentPadding = PaddingValues(horizontal = 40.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(similar, key = { it.login }) { b ->
+                        val key = "s-" + b.login
+                        val play = {
+                            back.key = key
+                            Logger.trace("RECO", "Direct recommandé ouvert", b.login)
+                            nav.push(TvScreen.Player(PlayRequest.Live(b.login)))
+                        }
+                        ChannelRow(b, Modifier.width(380.dp).reopen(back, key).onPlayKey(play), onClick = play)
                     }
                 }
             }

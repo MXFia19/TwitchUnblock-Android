@@ -1393,5 +1393,13 @@
   "Mode flex : lecture/pause": "Flex mode: play/pause",
   "revoir depuis le début": "watch again from the start",
   "pause demandée": "pause requested",
-  "mode flex ·": "flex mode ·"
+  "mode flex ·": "flex mode ·",
+  "Chaînes live pour toi": "Live channels for you",
+  "Chaînes « regardent aussi »": "“Also watch” channels",
+  "reçues": "received",
+  "non chargées": "not loaded",
+  "réponse sans liste": "response without a list",
+  "· liste mondiale de Twitch": "· Twitch's worldwide list",
+  "liste gardée": "list kept",
+  "Direct recommandé ouvert": "Recommended live opened"
 }

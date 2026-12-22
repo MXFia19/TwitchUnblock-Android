@@ -33,6 +33,10 @@ object BrowsePrefs {
     val followedSort = stringPref("followed_sort", "viewers")
     /** Lives en liste (miniature à gauche) au lieu de la grille. */
     val homeList = boolPref("home_list", false)
+    /** Recommandations de Twitch (Recommendations.kt) : « Chaînes live pour
+     *  toi » sous les suivies, « Les spectateurs de … regardent aussi » pour
+     *  un direct. Sauvegarde : « showRecommendations ». */
+    val recommendations = boolPref("show_recommendations", true)
     val tabOrder = wordsPref("tab_order", 10)
     val hiddenTabs = wordsPref("tabs_hidden", 10)
     val launchTab = stringPref("launch_tab", "home")

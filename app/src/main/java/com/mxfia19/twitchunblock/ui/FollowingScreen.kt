@@ -19,8 +19,13 @@ import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.BrowseApi
 import com.mxfia19.twitchunblock.core.ChannelBrief
+import com.mxfia19.twitchunblock.core.Hidden
 import com.mxfia19.twitchunblock.core.Pins
+import com.mxfia19.twitchunblock.core.Recommendations
+import com.mxfia19.twitchunblock.player.PlayRequest
+import com.mxfia19.twitchunblock.web.WebSession
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Chaînes suivies (compte Twitch et appareil) : en direct d'abord, puis
@@ -37,7 +42,34 @@ class FollowingModel(private val scope: CoroutineScope) {
 
     val isEmptySetup: Boolean get() = AppState.user == null && AppState.localFollows.isEmpty()
 
+    /** « Chaînes live pour toi » (Recommendations), telles que Twitch les
+     *  donne ; à afficher avec forYouShown(). Vide : section cachée. */
+    var forYou by mutableStateOf<List<ChannelBrief>>(emptyList())
+        private set
+    private var forYouJob: Job? = null
+
+    /** Recommandations relues avec les suivies (gardées 5 min par
+     *  Recommendations) ; sans réponse, l'ancienne liste reste. */
+    fun loadForYou() {
+        if (!Recommendations.enabled) {
+            forYou = emptyList()
+            return
+        }
+        if (forYouJob?.isActive == true) return
+        forYouJob = scope.launch { Recommendations.forYou()?.let { forYou = it } }
+    }
+
+    /** Rien à lister : ni compte ni suivi sur l'appareil, ou aucune chaîne
+     *  suivie (pas pendant un chargement ni après une panne). */
+    val showsMessage: Boolean get() = isEmptySetup || (channels.isEmpty() && !loading && !failed)
+
+    /** Pour toi, sans les chaînes suivies (compte, appareil, épinglées) ni
+     *  ce qui est masqué. */
+    fun forYouShown(): List<ChannelBrief> =
+        Recommendations.shown(forYou, channels.map { it.login.lowercase() }.toSet(), followed = true)
+
     fun load(force: Boolean = false) {
+        loadForYou()
         val who = (AppState.user?.id ?: "") + "|" + AppState.localFollows.joinToString(",")
         if (!force && who == loadedFor && System.currentTimeMillis() - loadedAt < 120_000) return
         if (loading) return
@@ -81,28 +113,81 @@ class FollowingModel(private val scope: CoroutineScope) {
 @Composable
 fun FollowingScreen(model: FollowingModel, nav: Navigator) {
     LaunchedEffect(AppState.user?.id, AppState.localFollows.size) { model.load() }
+    // Réglage, langue ou session web changés : les recommandations suivent.
+    LaunchedEffect(Recommendations.enabled, AppState.lang, WebSession.active) { model.loadForYou() }
+    val recs = model.forYouShown()
+    // Aucune suivie : un message à leur place, les recommandations dessous.
+    val message = model.showsMessage
     // Tirer pour relire la liste (sinon gardée 2 min), messages compris.
     RefreshBox(loading = model.loading, onRefresh = { model.load(force = true) }) {
         when {
-            // « Sans compte Twitch » : seulement les suivis de l'appareil.
-            model.isEmptySetup && com.mxfia19.twitchunblock.core.NoAccount.active ->
-                PullableBox { MessageBox(AppState.t("ap_following_empty_local")) }
-            model.isEmptySetup -> PullableBox {
-                MessageBox(AppState.t("following_empty"), action = AppState.t("tv_login")) { nav.push(Screen.Login) }
-            }
-            model.loading && model.channels.isEmpty() -> LoadingBox()
+            message && recs.isEmpty() -> PullableBox { FollowingMessage(model, nav) }
+            !message && model.loading && model.channels.isEmpty() -> LoadingBox()
             model.failed -> PullableBox {
                 MessageBox(AppState.t("err_network"), action = AppState.t("retry")) { model.load(force = true) }
             }
-            model.channels.isEmpty() -> PullableBox { MessageBox(AppState.t("following_none")) }
             else -> {
                 // Épinglées en tête (en direct, puis hors ligne) ; deux colonnes sur tablette.
+                // « Chaînes live pour toi » entre les directs et les chaînes hors ligne,
+                // comme la colonne de Twitch.
+                val sorted = Pins.sortBriefs(model.channels)
+                val live = sorted.filter { it.stream != null }
+                val offline = sorted.filter { it.stream == null }
                 val grid = rememberLazyGridState()
                 TabTop.Listen(Screen.Following) { grid.animateScrollToItem(0) }
                 LazyVerticalGrid(columns = BrowseGrid.rows, state = grid, modifier = Modifier.fillMaxSize()) {
-                    items(Pins.sortBriefs(model.channels), key = { it.login }) { b -> PinnableChannelRow(b, nav) }
+                    if (message) item(key = "message", span = FullSpan) { FollowingMessage(model, nav) }
+                    items(live, key = { it.login }) { b -> PinnableChannelRow(b, nav) }
+                    if (recs.isNotEmpty()) {
+                        item(key = "fy-title", span = FullSpan) { SectionTitle(AppState.t("reco_for_you")) }
+                        items(recs, key = { "fy-" + it.login }) { b -> RecommendedRow(b, nav) }
+                        if (offline.isNotEmpty()) {
+                            item(key = "off-title", span = FullSpan) { SectionTitle(AppState.t("offline_channels")) }
+                        }
+                    }
+                    items(offline, key = { it.login }) { b -> PinnableChannelRow(b, nav) }
                 }
             }
+        }
+    }
+}
+
+/** Aucune chaîne suivie à montrer, ou pas de quoi en avoir. */
+@Composable
+private fun FollowingMessage(model: FollowingModel, nav: Navigator) {
+    when {
+        // « Sans compte Twitch » : seulement les suivis de l'appareil.
+        model.isEmptySetup && com.mxfia19.twitchunblock.core.NoAccount.active ->
+            MessageBox(AppState.t("ap_following_empty_local"))
+        model.isEmptySetup -> MessageBox(AppState.t("following_empty"), action = AppState.t("tv_login")) { nav.push(Screen.Login) }
+        else -> MessageBox(AppState.t("following_none"))
+    }
+}
+
+/** Direct recommandé par Twitch (pour toi, regardent aussi) : un toucher
+ *  ouvre le direct ; appui long : voir la chaîne, ou la masquer (elle sort
+ *  des recommandations et des listes). `onOpen` : avant d'ouvrir (fiche du
+ *  lecteur à fermer). */
+@Composable
+fun RecommendedRow(b: ChannelBrief, nav: Navigator, onOpen: () -> Unit = {}) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        ChannelRow(b, onLongClick = { menu = true }) {
+            Logger.trace("RECO", "Direct recommandé ouvert", b.login)
+            onOpen()
+            nav.play(PlayRequest.Live(b.login))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(AppState.t("see_channel")) }, onClick = {
+                menu = false
+                onOpen()
+                nav.push(Screen.Channel(b.login))
+            })
+            DropdownMenuItem(text = { Text(AppState.t("hide_channel")) }, onClick = {
+                menu = false
+                Hidden.hideChannel(b.login, b.name)
+                Logger.info("MASQUÉS", "Chaîne masquée", b.login)
+            })
         }
     }
 }

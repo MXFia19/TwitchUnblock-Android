@@ -6,7 +6,9 @@ import org.json.JSONObject
 /** Listes et pages : accueil, catégories, recherche, chaîne, clips (GQL
  *  public), suivis du compte (Helix). Comme TwitchAPI.swift. */
 object BrowseApi {
-    private fun streamFrom(user: JSONObject, s: JSONObject): TwitchStream? {
+    /** Direct d'une chaîne (`user`) et de son `stream` GQL ; aussi pour les
+     *  recommandations (Recommendations.kt). */
+    internal fun streamFrom(user: JSONObject, s: JSONObject): TwitchStream? {
         val login = user.str("login") ?: return null
         val game = s.obj("game")
         return TwitchStream(

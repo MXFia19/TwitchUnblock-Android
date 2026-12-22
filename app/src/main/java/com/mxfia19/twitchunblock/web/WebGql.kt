@@ -48,11 +48,15 @@ object WebGql {
     fun written(query: String, variables: JSONObject? = null): String =
         JSONObject().put("query", query).apply { if (variables != null) put("variables", variables) }.toString()
 
-    suspend fun post(body: String, token: String?, integrity: Integrity.Token? = null, timeout: Long = 15): Result {
+    /** `language` : Accept-Language (« fr-FR »), pour les listes qui
+     *  suivent la langue (recommandations, Recommendations.kt). */
+    suspend fun post(body: String, token: String?, integrity: Integrity.Token? = null, timeout: Long = 15,
+                     language: String? = null): Result {
         val b = Request.Builder().url(URL)
             .header("Client-ID", WebSession.CLIENT_ID)
             .header("User-Agent", WebSession.UA)
             .header("X-Device-Id", integrity?.deviceId ?: WebSession.deviceId)
+        if (language != null) b.header("Accept-Language", language)
         if (!token.isNullOrEmpty()) b.header("Authorization", "OAuth $token")
         if (integrity != null) b.header("Client-Integrity", integrity.token)
         val r = Http.send(b.post(body.toRequestBody(TEXT)).build(), timeout) ?: return Result(0, null)
@@ -79,8 +83,9 @@ object WebGql {
         post(persisted(op, variables, hash), token)
 
     /** Lecture écrite à la main. */
-    suspend fun raw(query: String, variables: JSONObject? = null, token: String? = null, timeout: Long = 15): Result =
-        post(written(query, variables), token, timeout = timeout)
+    suspend fun raw(query: String, variables: JSONObject? = null, token: String? = null, timeout: Long = 15,
+                    language: String? = null): Result =
+        post(written(query, variables), token, timeout = timeout, language = language)
 
     /** Mutation (corps complet) avec le jeton d'intégrité. null : pas de
      *  jeton ou pas de réponse. */
