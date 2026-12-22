@@ -22,6 +22,9 @@ object BrowsePrefs {
     /** Onglets de la page d'une chaîne, comme defaultChannelTabs (iOS) ;
      *  « recover » (VODs retirées) est propre à Android. */
     val defaultChannelTabs = listOf("vods", "highlights", "playlists", "clips", "recover", "schedule", "about")
+    /** Boutons de la barre du haut masquables (Discord, Ko-fi, Signaler un
+     *  bug), comme headerButtons (iOS) ; ils restent dans les Réglages. */
+    val headerButtons = listOf("discord", "kofi", "feedback")
 
     /** Épinglées, dans l'ordre d'épinglage (300 au plus, comme l'iPhone). */
     val pinned = wordsPref("pinned_streamers", 300)
@@ -50,6 +53,8 @@ object BrowsePrefs {
     /** Onglets de la page d'une chaîne : ordre et masqués. */
     val channelTabOrder = wordsPref("channel_tab_order", 10)
     val hiddenChannelTabs = wordsPref("channel_tabs_hidden", 10)
+    /** Boutons de la barre du haut masqués (headerButtons) : aucun au départ. */
+    val hiddenHeader = wordsPref("header_hidden", 5)
     /** Langue des lives d'une catégorie (TopLanguage.codes, « » : toutes),
      *  la même pour toutes les catégories. Comme categoryLang (iOS). */
     val categoryLang = stringPref("category_lang", "")
@@ -121,6 +126,12 @@ object BrowsePrefs {
 
     fun showsHome(part: String) = part !in hiddenHome.value
 
+    fun showsHeader(key: String) = key !in hiddenHeader.value
+
+    fun setHeaderShown(key: String, on: Boolean) {
+        hiddenHeader.set(if (on) hiddenHeader.value - key else hiddenHeader.value + key)
+    }
+
     fun setHomeShown(part: String, on: Boolean) {
         hiddenHome.set(if (on) hiddenHome.value - part else hiddenHome.value + part)
     }
@@ -157,6 +168,9 @@ object BrowsePrefs {
         .put("homeOrder", JSONArray(homeSections))
         .put("channelTabOrder", JSONArray(channelTabs))
         .put("hiddenChannelTabs", JSONArray(hiddenChannelTabs.value))
+        // Seulement si un bouton est masqué : l'empreinte de la section ne
+        // change pas à la mise à jour pour ceux qui n'y touchent pas.
+        .apply { if (hiddenHeader.value.isNotEmpty()) put("hiddenHeader", JSONArray(hiddenHeader.value)) }
 
     /** Lue avec tolérance (celle de l'app, ou « ios_customization ») :
      *  éléments inconnus ignorés, champ absent gardé tel quel. */
@@ -176,6 +190,8 @@ object BrowsePrefs {
         o.arr("hiddenChannelTabs")?.strings()?.filter { it in defaultChannelTabs }?.let { hidden ->
             if (defaultChannelTabs.any { it != "schedule" && it !in hidden }) hiddenChannelTabs.set(hidden)
         }
+        // Absent : aucun bouton masqué (comme l'iPhone, qui le lit vide).
+        hiddenHeader.set(o.arr("hiddenHeader")?.strings()?.filter { it in headerButtons }?.distinct().orEmpty())
     }
 
     /** « Rétablir la disposition d'origine » : onglets et accueil. */
@@ -191,6 +207,7 @@ object BrowsePrefs {
         homeOrder.set(emptyList())
         channelTabOrder.set(emptyList())
         hiddenChannelTabs.set(emptyList())
+        hiddenHeader.set(emptyList())
     }
 }
 

@@ -123,6 +123,8 @@ object SettingsSync {
         bool("common", "hideBots", Features.chatHideBots, false)
         // Ajouté après coup (série 7, comme le site) : hors de l'empreinte tant qu'il reste coupé.
         bool("common", "hideGiftSubs", Features.chatHideGiftSubs, false, late = true)
+        bool("common", "hideWatchStreaks", Features.chatHideWatchStreaks, false, late = true)
+        bool("common", "plainHighlights", Features.chatPlainHighlights, false, late = true)
         bool("common", "hideCommands", Features.chatHideCommands, false)
         words("mutedWords", Features.mutedWords, 50)
         words("blockedUsers", Features.blockedUsers, 500)
@@ -581,7 +583,7 @@ object SettingsSync {
         BrowsePrefs.hiddenTabs.value.isEmpty() && BrowsePrefs.launchTab.value == "home" &&
         BrowsePrefs.hiddenHome.value.isEmpty() && BrowsePrefs.pinnedByViewers.value &&
         !BrowsePrefs.compactCategories.value && BrowsePrefs.categorySort.value == "viewers" &&
-        BrowsePrefs.followedSort.value == "viewers"
+        BrowsePrefs.followedSort.value == "viewers" && BrowsePrefs.hiddenHeader.value.isEmpty()
 
     /** Personnalisation d'ici posée sur celle du compte : les champs de
      *  l'iPhone restent (boutons du lecteur, onglets de chaîne…), et dans les
@@ -596,7 +598,9 @@ object SettingsSync {
         keepUnknown("tabOrder", BrowsePrefs.defaultTabs)
         keepUnknown("hiddenTabs", BrowsePrefs.defaultTabs)
         keepUnknown("hiddenHome", BrowsePrefs.homeParts)
-        for (k in listOf("launchTab", "pinnedByViewers", "followedSort", "compactFollowedCategories", "followedCategoriesSort")) {
+        // « hiddenHeader » absent d'ici (aucun bouton masqué) : retiré aussi de l'envoi.
+        for (k in listOf("launchTab", "pinnedByViewers", "followedSort", "compactFollowedCategories", "followedCategoriesSort",
+                         "hiddenHeader")) {
             out.put(k, mine.opt(k))
         }
         return out

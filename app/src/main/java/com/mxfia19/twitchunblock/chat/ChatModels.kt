@@ -41,6 +41,9 @@ data class ChatMessage(
     val notice: String? = null,
     /** On y est mentionné. */
     val highlight: Boolean = false,
+    /** Envoyé avec « Mettre mon message en évidence » (points de chaîne,
+     *  msg-id highlighted-message) : fond jaune, sauf chatPlainHighlights. */
+    val pointsHighlight: Boolean = false,
     val deleted: Boolean = false,
     val time: Long = System.currentTimeMillis(),
     /** Badges tels que Twitch les donne (« subscriber/12 ») : les images sont

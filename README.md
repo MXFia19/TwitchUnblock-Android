@@ -357,6 +357,16 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   (pseudo validé avant d'entrer dans le texte de la requête), sans compte. Seuls les `PersonalSectionChannel` dont
   le contenu est un `Stream` sont gardés. Cache de 5 min (une liste « pour toi », 30 chaînes « regardent aussi ») ;
   panne ou refus : une ligne au journal (`RECO`), jamais d'erreur à l'écran. Réglage `show_recommendations`.
+- **Mode flex revu, trois réglages pour masquer (22 décembre 2026)** 🧪 (comme l'iPhone et le site) :
+  - *Mode flex* : barres du système masquées dans cette pose (l'effet de PlayerScreen sur les barres suit aussi
+    `rememberFlexFold`) ; FlexControls : boutons plus gros (68 et 84 dp), barre de progression ou « Direct » en
+    bas, effacés au bout de 3,5 s sans toucher, un toucher sur la zone noire les fait revenir.
+  - *Séries de visionnage* : USERNOTICE `viewermilestone` masquées avec `chat_hide_watch_streaks`
+    (« hideWatchStreaks », commun, `late`).
+  - *Messages mis en évidence* : `pointsHighlight` (PRIVMSG `msg-id=highlighted-message`) prend un fond jaune comme
+    sur l'iPhone et le site, sauf avec `chat_plain_highlights` (« plainHighlights », commun, `late`).
+  - *Barre du haut* : `BrowsePrefs.hiddenHeader` (« discord », « kofi », « feedback ») dans la personnalisation,
+    écrit seulement s'il n'est pas vide (« hiddenHeader » de ios_customization), absent = aucun bouton masqué.
 
 </details>
 
@@ -416,7 +426,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Son** : bouton pour couper le son, **Compresseur audio** (menu ⋮ ou Paramètres → Lecteur), **Remplir l'écran (paysage)** (Paramètres → Lecteur) ; bouton **Recharger** ; l'écran reste allumé pendant la lecture.
 - **Audio spatial (écouteurs)** : Automatique ou Désactivé, Paramètres → Lecteur (Android 12L ou plus).
 - **Fond flou en plein écran** 🧪 : en paysage, une copie floutée et assombrie de l'image remplace les bandes noires autour de la vidéo (Paramètres → Lecteur, coupé par défaut ; Android 12 ou plus). Coupé en économie d'énergie, avec « Remplir l'écran », en image dans l'image et dans le mini-lecteur ; pas sur Android TV.
-- **Mode flex (pliables)** 🧪 : téléphone à clapet entrouvert, ou pliable posé à moitié ouvert (pli horizontal), la vidéo se met au-dessus du pli ; dessous, le chat s'il est affiché, sinon des commandes de lecture (−10 s, lecture/pause, +10 s, barre de progression d'une VOD, « Direct » pour un direct). Hors de cette pose, rien ne change.
+- **Mode flex (pliables)** 🧪 : téléphone à clapet entrouvert, ou pliable posé à moitié ouvert (pli horizontal), la vidéo se met au-dessus du pli ; dessous, le chat s'il est affiché, sinon de grosses commandes de lecture (−10 s, lecture/pause, +10 s au milieu ; barre de progression d'une VOD ou « Direct » pour un direct, en bas), qui s'effacent au bout de quelques secondes et reviennent d'un toucher sur la zone noire. L'heure et les barres du système sont masquées dans cette pose. Hors de cette pose, rien ne change.
 - **Minuteur de veille** : menu ⋮ du lecteur ; 15, 30 ou 45 min, 1 h, 2 h ou une durée au choix (1 à 720 min), prolongeable de 15 min.
 - **Fin du direct** : « Le live est terminé », avec **Regarder …** si la chaîne a lancé un raid, et **Voir les VODs**. Repérée aussi quand la playlist du direct est refusée plusieurs fois d'affilée (lecteur en pause, réduit ou app en arrière-plan compris, et aussi sur Android TV et le multi-live) : le lecteur s'arrête au lieu de la redemander sans fin ; si la chaîne est encore en ligne, le direct est rouvert une fois. 🧪
 
@@ -527,7 +537,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - **Signalements rattachés au compte Twitch** : ceux signés avec ton compte reviennent dans « Mes signalements » après une réinstallation, sur un autre appareil ou depuis le site.
 - **Annonces et sondages** sur l'accueil, avec **Signaler un bug** / **Proposer une idée** (pas sur la TV).
 - **Mises à jour** cherchées sur GitHub (au plus toutes les 6 h), **Plus tard** ; **Journal des modifications** et **Vérifier les mises à jour** : Paramètres → À propos et Paramètres → Confidentialité et mises à jour.
-- **Discord** et **Ko-fi** dans la barre du haut, avec une confirmation « Ouvrir … ? » ; **Me soutenir sur Ko-fi** dans Paramètres → À propos.
+- **Discord** et **Ko-fi** dans la barre du haut, avec une confirmation « Ouvrir … ? » ; **Me soutenir sur Ko-fi** dans Paramètres → À propos. 🧪 Discord, Ko-fi et Signaler un bug se masquent un par un dans Personnaliser l'app → En-tête ; ils restent dans les Paramètres.
 - **Journal** de l'app (Paramètres → À propos → Journal, à exporter).
 - **Plantages gardés** 🧪 : si l'app plante (même un service en arrière-plan), la trace est gardée sur le téléphone et ajoutée au journal à l'ouverture suivante, avec ce qu'Android a noté (plantage, blocage, mémoire faible) ; elle part avec ton prochain signalement, comme les autres erreurs. Rien n'est envoyé sans signalement.
 - **Journal plus complet** 🧪 : écrans ouverts et fermés, actions du lecteur, du chat et du multi-live, réglages changés (valeurs sensibles masquées), requêtes réseau en échec (adresse sans paramètres ni IP), services de lecture et de téléchargement, notifications, TV, et ce que montre la page de connexion web (pages chargées, refus de Twitch, erreurs de la page). Les erreurs partent avec un signalement ; le reste sert au journal détaillé.
@@ -597,6 +607,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Accueil · ordre des parties** (*Home · order of sections*) — par défaut : Continuer à regarder, Suivis, Catégories suivies, Top streams · flèches pour l'ordre, interrupteur pour masquer une partie.
 - **Ordre des chaînes suivies** (*Followed channels order*) — par défaut : Par spectateurs · « Les plus regardées » : après les épinglées, les chaînes que tu regardes le plus sur cet appareil passent devant, dans Suivis et sur l'accueil (le temps récent compte plus ; chaque minute de direct ou de VOD compte, pas les clips). Le temps regardé reste sur l'appareil.
 - **Épinglées triées par spectateurs** (*Pinned sorted by viewers*) — activé par défaut · les directs des chaînes épinglées restent en tête des Suivis, la plus regardée d'abord ; coupé, dans l'ordre où tu les as épinglées.
+- **En-tête** (*Header*) — tous affichés par défaut · Discord, Ko-fi et Signaler un bug, les boutons de la barre du haut : chacun se masque ; ils restent dans les Paramètres. 🧪
 - **Page d'une chaîne · onglets** (*Channel page · tabs*) — par défaut : Vidéos, Temps forts, Collections, Clips, VODs retirées, Programme, À propos · ordre et onglets masqués ; la page s'ouvre sur le premier affiché, et le Programme n'apparaît que si la chaîne en a un.
 - **Taille des jaquettes** (*Cover size*) — par défaut : Normale · Normale ou Compacte, pour la rangée Catégories suivies de l'accueil.
 - **Ordre** (*Order*) — par défaut : Plus de spectateurs · ou Nom (A → Z), pour les catégories suivies.
@@ -635,6 +646,8 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Charger les messages récents** (*Load recent messages*) — activé par défaut · affiche les dernières lignes d'avant ton arrivée, prises chez recent-messages.robotty.de (service tiers). Synchronisé avec le compte Twitch.
 - **Masquer les bots** (*Hide bots*) — coupé par défaut · Nightbot, StreamElements, Fossabot et les autres bots connus. Synchronisé avec le compte Twitch.
 - **Masquer les subs offerts** (*Hide gifted subs*) — coupé par défaut · retire les lignes « X a offert un sub à Y » ; le message du lot reste. Synchronisé avec le compte Twitch.
+- **Masquer les séries de visionnage** (*Hide watch streaks*) — coupé par défaut · retire les lignes « X a regardé N directs d'affilée ». Synchronisé avec le compte Twitch. 🧪
+- **Messages mis en évidence sans couleur** (*Plain highlighted messages*) — coupé par défaut · les messages envoyés avec « Mettre mon message en évidence » (points de chaîne) perdent leur fond jaune et s'affichent comme les autres. Synchronisé avec le compte Twitch. 🧪
 - **Masquer les commandes** (*Hide commands*) — coupé par défaut · les messages qui commencent par « ! ». Synchronisé avec le compte Twitch.
 - **Mots masqués** (*Muted words*) — vide par défaut · mots séparés par des virgules (50 au plus) : les messages qui les contiennent ne s'affichent pas. Synchronisé avec le compte Twitch.
 - **Mots surlignés** (*Highlighted words*) — vide par défaut · mots séparés par des virgules (30 au plus) : les messages qui les contiennent, ou qui te mentionnent, sont mis en avant. Synchronisé avec le compte Twitch.

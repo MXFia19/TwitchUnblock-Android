@@ -78,6 +78,13 @@ object Features {
      *  du lot (submysterygift) reste. Coupé par défaut, comme le site
      *  (« hideGiftSubs », synchronisé). */
     val chatHideGiftSubs = BoolPref("chat_hide_gift_subs", false)
+    /** Séries de visionnage partagées (« X a regardé N directs d'affilée »,
+     *  USERNOTICE viewermilestone) masquées. Coupé par défaut, comme le site
+     *  et l'iPhone (« hideWatchStreaks », synchronisé). */
+    val chatHideWatchStreaks = BoolPref("chat_hide_watch_streaks", false)
+    /** Messages « Mettre mon message en évidence » (points de chaîne) sans
+     *  leur fond jaune. Coupé par défaut (« plainHighlights », synchronisé). */
+    val chatPlainHighlights = BoolPref("chat_plain_highlights", false)
     val chatHideCommands = BoolPref("chat_hide_commands", false)
     val mutedWords = WordsPref("chat_muted_words", 50)
     val blockedUsers = WordsPref("chat_blocked_users", 500)
@@ -112,7 +119,7 @@ object Features {
     var topLang by mutableStateOf<String?>(null)
         private set
 
-    private val all get() = listOf(chatTimestamps, chatKeepDeleted, chatLoadHistory, chatHideBots, chatHideGiftSubs, chatHideCommands,
+    private val all get() = listOf(chatTimestamps, chatKeepDeleted, chatLoadHistory, chatHideBots, chatHideGiftSubs, chatHideWatchStreaks, chatPlainHighlights, chatHideCommands,
                                    autoClaimChest, showPinned, showLiveEvents, enableRaids, showWatchStreak,
                                    subAdFree, adBackup, dropsProgress, dropsAutoClaim, dropsNotify, cloudSync, showRecent,
                                    dlWifiOnly)

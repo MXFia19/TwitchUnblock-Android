@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.BrowsePrefs
 import com.mxfia19.twitchunblock.core.Category
 import com.mxfia19.twitchunblock.core.Config
 import com.mxfia19.twitchunblock.core.Logger
@@ -354,11 +355,16 @@ private fun TopBar(screen: Screen, nav: Navigator) {
         // au bouton bug) n'ouvre plus rien.
         val uri = rememberSafeUriHandler()
         var confirmLink by remember { mutableStateOf<Pair<String, String>?>(null) }
-        IconButton(onClick = { confirmLink = "Discord" to Config.DISCORD_URL }) {
-            Icon(TopBarIcons.discord, contentDescription = AppState.t("discord_join"), tint = TU.text)
+        // Chacun masquable (Réglages → Personnaliser → En-tête) ; ils restent dans les Réglages.
+        if (BrowsePrefs.showsHeader("discord")) {
+            IconButton(onClick = { confirmLink = "Discord" to Config.DISCORD_URL }) {
+                Icon(TopBarIcons.discord, contentDescription = AppState.t("discord_join"), tint = TU.text)
+            }
         }
-        IconButton(onClick = { confirmLink = "Ko-fi" to Config.KOFI_URL }) {
-            Icon(TopBarIcons.coffee, contentDescription = AppState.t("kofi_support"), tint = TU.text)
+        if (BrowsePrefs.showsHeader("kofi")) {
+            IconButton(onClick = { confirmLink = "Ko-fi" to Config.KOFI_URL }) {
+                Icon(TopBarIcons.coffee, contentDescription = AppState.t("kofi_support"), tint = TU.text)
+            }
         }
         confirmLink?.let { (name, url) ->
             AlertDialog(
@@ -380,7 +386,7 @@ private fun TopBar(screen: Screen, nav: Navigator) {
             )
         }
         // Signaler un bug ou proposer une idée ; pastille : réponse non lue.
-        Box {
+        if (BrowsePrefs.showsHeader("feedback")) Box {
             IconButton(onClick = { nav.push(Screen.Feedback) }) {
                 Icon(Icons.Filled.Create, contentDescription = AppState.t("feedback"), tint = TU.text)
             }

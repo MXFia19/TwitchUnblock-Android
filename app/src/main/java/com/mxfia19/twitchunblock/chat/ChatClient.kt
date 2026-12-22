@@ -769,6 +769,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
             tokens = tokens,
             action = action,
             highlight = highlight,
+            pointsHighlight = line.command == "PRIVMSG" && line.tags["msg-id"] == "highlighted-message",
             time = line.tags["tmi-sent-ts"]?.toLongOrNull() ?: System.currentTimeMillis(),
             badgeIds = badgeIds,
             userId = userId,

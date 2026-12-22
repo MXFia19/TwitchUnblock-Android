@@ -184,6 +184,13 @@ fun SettingsScreen(nav: Navigator) {
                 Toggle(AppState.t("hide_gift_subs"), AppState.t("hide_gift_subs_sub"), Features.chatHideGiftSubs.value) {
                     Features.chatHideGiftSubs.set(it)
                 }
+                // Séries de visionnage et messages mis en évidence : coupés par défaut, synchronisés.
+                Toggle(AppState.t("hide_watch_streaks"), AppState.t("hide_watch_streaks_sub"), Features.chatHideWatchStreaks.value) {
+                    Features.chatHideWatchStreaks.set(it)
+                }
+                Toggle(AppState.t("plain_highlights"), AppState.t("plain_highlights_sub"), Features.chatPlainHighlights.value) {
+                    Features.chatPlainHighlights.set(it)
+                }
                 Toggle(AppState.t("hide_commands"), AppState.t("hide_commands_sub"), Features.chatHideCommands.value) { Features.chatHideCommands.set(it) }
                 WordsField(AppState.t("muted_words"), AppState.t("muted_words_sub"), Features.mutedWords)
                 WordsField(AppState.t("highlight_words"), AppState.t("highlight_words_sub"), Features.highlightWords)

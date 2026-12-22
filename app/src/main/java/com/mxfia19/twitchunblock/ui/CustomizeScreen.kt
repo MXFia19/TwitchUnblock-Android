@@ -110,6 +110,15 @@ fun CustomizeScreen(nav: Navigator) {
             }
             Text(AppState.t("cust_channel_tabs_foot"), color = TU.muted, fontSize = 12.sp,
                  modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            // Barre du haut : Discord, Ko-fi, Signaler un bug.
+            Group(AppState.t("cust_header")) {
+                for (key in BrowsePrefs.headerButtons) {
+                    val label = when (key) { "discord" -> "Discord"; "kofi" -> "Ko-fi"; else -> AppState.t("cust_report") }
+                    Toggle(label, null, BrowsePrefs.showsHeader(key)) { BrowsePrefs.setHeaderShown(key, it) }
+                }
+            }
+            Text(AppState.t("cust_header_foot"), color = TU.muted, fontSize = 12.sp,
+                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             Group(AppState.t("cust_followed_cats")) {
                 Choice(AppState.t("cust_cat_size"),
                        listOf("normal" to AppState.t("cust_cat_normal"), "compact" to AppState.t("cust_cat_compact")),

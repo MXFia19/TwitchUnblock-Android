@@ -243,12 +243,18 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
     }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val pip = PipState.active
-    // Plein écran en paysage : barres du système masquées (un glissement les rappelle).
-    DisposableEffect(landscape, pip) {
+    // Pliable à moitié ouvert, pli horizontal (FlexMode.kt) : lu ici pour
+    // les barres du système, utilisé plus bas (FlexPlayer).
+    val flexFold = rememberFlexFold()
+    val flex = flexFold != null
+    // Plein écran en paysage : barres du système masquées (un glissement les
+    // rappelle). En mode flex aussi : l'heure et sa bande poussaient la vidéo
+    // vers le bas de la moitié haute (retour d'un testeur, comme YouTube).
+    DisposableEffect(landscape, pip, flex) {
         val window = activity?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        Logger.trace("PLAYER", "Orientation", (if (landscape) "paysage" else "portrait") + if (pip) " · image dans l'image" else "")
-        if (landscape || pip) {
+        Logger.trace("PLAYER", "Orientation", (if (landscape) "paysage" else "portrait") + (if (pip) " · image dans l'image" else "") + if (flex) " · mode flex" else "")
+        if (landscape || pip || flex) {
             controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller?.hide(WindowInsetsCompat.Type.systemBars())
         } else {
@@ -347,7 +353,6 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
     // Pliable à moitié ouvert, pli horizontal (FlexMode.kt) : la vidéo
     // au-dessus du pli ; dessous, le chat s'il est affiché, sinon les
     // commandes de lecture. Hors de cette pose, rien ne change.
-    val flexFold = rememberFlexFold()
     val flexBelow = when {
         flexFold == null -> null
         rewardsOpen && liveLogin != null -> "récompenses dessous"

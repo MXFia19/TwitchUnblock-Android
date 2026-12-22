@@ -2,6 +2,12 @@ package com.mxfia19.twitchunblock.ui
 
 import android.app.Activity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,10 +86,13 @@ fun rememberFlexFold(): FlexFold? {
 }
 
 /**
- * Commandes de lecture sous le pli, quand le chat est coupé ou absent :
- * −10 s, lecture/pause, +10 s ; pour une VOD ou un clip, la barre de
- * progression et le temps ; pour un direct, « Direct » pour revenir au bord
- * (la barre de toute la diffusion est au-dessus, avec les infos).
+ * Commandes de lecture sous le pli, quand le chat est coupé ou absent : au
+ * milieu, de gros boutons −10 s, lecture/pause, +10 s ; en bas, à portée de
+ * doigt d'un appareil posé sur une table, la barre de progression et le
+ * temps (VOD, clip) ou « Direct » pour revenir au bord (la barre de toute la
+ * diffusion est au-dessus, avec les infos). Elles s'effacent au bout de
+ * 3,5 s sans toucher ; toucher la zone noire les fait revenir (retour d'un
+ * testeur, comme le lecteur iPhone).
  */
 @Composable
 fun FlexControls(session: PlaybackSession, modifier: Modifier = Modifier) {
@@ -101,62 +110,83 @@ fun FlexControls(session: PlaybackSession, modifier: Modifier = Modifier) {
             delay(500)
         }
     }
-    val ready = session.state is PlaybackSession.State.Ready
-    Column(modifier.fillMaxWidth().background(TU.bg).padding(horizontal = 20.dp, vertical = 12.dp),
-           verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-            FlexTextButton("−10", AppState.t("multi_back10"), enabled = ready) { flexSeek(session, -1) }
-            val playing = session.isPlaying
-            val label = if (ended) "multi_replay" else if (playing) "multi_pause" else "multi_play"
-            Box(Modifier.size(64.dp).clip(CircleShape).background(TU.primary)
-                    .clickable(enabled = ready) { flexPlayPause(session, ended) }
-                    .semantics { contentDescription = AppState.t(label) },
-                contentAlignment = Alignment.Center) {
-                Icon(if (ended) Icons.Filled.Refresh else if (playing) MediaIcons.pause else Icons.Filled.PlayArrow,
-                     contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
-            }
-            FlexTextButton("+10", AppState.t("multi_fwd10"), enabled = ready) { flexSeek(session, 1) }
+    // Affichées, et dernier toucher : chaque toucher relance les 3,5 s.
+    var shown by remember { mutableStateOf(true) }
+    var touched by remember { mutableStateOf(0L) }
+    var scrub by remember { mutableStateOf<Float?>(null) }
+    val poke = { shown = true; touched = System.nanoTime() }
+    LaunchedEffect(shown, touched, scrub != null) {
+        if (shown && scrub == null) {
+            delay(3_500)
+            shown = false
         }
-        if (!session.isLive && duration > 0) {
-            var scrub by remember { mutableStateOf<Float?>(null) }
-            Slider(
-                value = scrub ?: (position.toFloat() / duration).coerceIn(0f, 1f),
-                onValueChange = { scrub = it },
-                onValueChangeFinished = {
-                    scrub?.let {
-                        val target = (it * duration).toLong()
-                        Logger.trace("PLAYER", "Mode flex : barre de progression", Format.clock(target / 1000))
-                        player.seekTo(target)
+    }
+    val ready = session.state is PlaybackSession.State.Ready
+    Box(modifier.fillMaxSize().background(Color.Black)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                if (shown) shown = false else poke()
+            }) {
+        AnimatedVisibility(shown, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
+                   horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FlexTextButton("−10", AppState.t("multi_back10"), enabled = ready) { poke(); flexSeek(session, -1) }
+                    val playing = session.isPlaying
+                    val label = if (ended) "multi_replay" else if (playing) "multi_pause" else "multi_play"
+                    Box(Modifier.size(84.dp).clip(CircleShape).background(TU.primary)
+                            .clickable(enabled = ready) { poke(); flexPlayPause(session, ended) }
+                            .semantics { contentDescription = AppState.t(label) },
+                        contentAlignment = Alignment.Center) {
+                        Icon(if (ended) Icons.Filled.Refresh else if (playing) MediaIcons.pause else Icons.Filled.PlayArrow,
+                             contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
                     }
-                    scrub = null
-                },
-                enabled = ready,
-                colors = SliderDefaults.colors(thumbColor = TU.primary, activeTrackColor = TU.primary, inactiveTrackColor = TU.line),
-                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-            )
-            val shown = scrub?.let { (it * duration).toLong() } ?: position
-            Text(Format.clock(shown / 1000) + " / " + Format.clock(duration / 1000), color = TU.muted, fontSize = 13.sp)
-        } else if (session.isLive && ready) {
-            // Au bord : pastille rouge ; en retard ou en pause, un toucher y ramène.
-            val behind = lateMs > 3_000 || !session.isPlaying
-            Text("● " + AppState.t("back_to_live"), color = if (behind) TU.muted else TU.live, fontSize = 14.sp,
-                 fontWeight = FontWeight.SemiBold,
-                 modifier = Modifier.padding(top = 14.dp).clip(RoundedCornerShape(16.dp)).background(TU.surface)
-                     .clickable {
-                         Logger.info("PLAYER", "Retour au direct", "mode flex · ${lateMs / 1000} s de retard")
-                         LiveLatency.goLive(player)
-                     }
-                     .padding(horizontal = 14.dp, vertical = 6.dp))
+                    FlexTextButton("+10", AppState.t("multi_fwd10"), enabled = ready) { poke(); flexSeek(session, 1) }
+                }
+                Spacer(Modifier.weight(1f))
+                if (!session.isLive && duration > 0) {
+                    Slider(
+                        value = scrub ?: (position.toFloat() / duration).coerceIn(0f, 1f),
+                        onValueChange = { scrub = it; poke() },
+                        onValueChangeFinished = {
+                            scrub?.let {
+                                val target = (it * duration).toLong()
+                                Logger.trace("PLAYER", "Mode flex : barre de progression", Format.clock(target / 1000))
+                                player.seekTo(target)
+                            }
+                            scrub = null
+                            poke()
+                        },
+                        enabled = ready,
+                        colors = SliderDefaults.colors(thumbColor = TU.primary, activeTrackColor = TU.primary, inactiveTrackColor = TU.line),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val at = scrub?.let { (it * duration).toLong() } ?: position
+                    Text(Format.clock(at / 1000) + " / " + Format.clock(duration / 1000), color = TU.muted, fontSize = 13.sp)
+                } else if (session.isLive && ready) {
+                    // Au bord : pastille rouge ; en retard ou en pause, un toucher y ramène.
+                    val behind = lateMs > 3_000 || !session.isPlaying
+                    Text("● " + AppState.t("back_to_live"), color = if (behind) TU.muted else TU.live, fontSize = 15.sp,
+                         fontWeight = FontWeight.SemiBold,
+                         modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(TU.surface)
+                             .clickable {
+                                 poke()
+                                 Logger.info("PLAYER", "Retour au direct", "mode flex · ${lateMs / 1000} s de retard")
+                                 LiveLatency.goLive(player)
+                             }
+                             .padding(horizontal = 16.dp, vertical = 8.dp))
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun FlexTextButton(text: String, description: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(52.dp).clip(CircleShape).background(TU.surface).clickable(enabled = enabled, onClick = onClick)
+    Box(Modifier.size(68.dp).clip(CircleShape).background(TU.surface).clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center) {
-        Text(text, color = if (enabled) TU.text else TU.muted, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = if (enabled) TU.text else TU.muted, fontSize = 19.sp, fontWeight = FontWeight.Bold)
     }
 }
 

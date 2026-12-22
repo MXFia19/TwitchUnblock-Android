@@ -100,11 +100,20 @@ fun ChatMessage.plainText(): String = tokens.joinToString("") { t ->
  *  quand quelqu'un en offre en lot. Le message du lot (submysterygift) reste. */
 private val giftSubKinds = setOf("subgift", "anonsubgift")
 
+/** USERNOTICE d'une série de visionnage partagée (« X a regardé N directs
+ *  d'affilée ») : masquée avec chatHideWatchStreaks. */
+private const val WATCH_STREAK_KIND = "viewermilestone"
+
+/** Fond des messages « Mettre mon message en évidence » (points de chaîne),
+ *  jaune comme sur l'iPhone et le site. */
+private val PointsHighlight = Color(0xFFF59E0B).copy(alpha = 0.10f)
+
 /** Message à cacher d'après les réglages du chat (bots, subs offerts,
  *  commandes, mots, personnes). Relu à chaque changement de réglage : ceux
  *  déjà affichés disparaissent ou reviennent aussi. */
 fun hiddenByFilters(m: ChatMessage): Boolean {
     if (Features.chatHideGiftSubs.value && m.noticeKind?.let { it in giftSubKinds } == true) return true
+    if (Features.chatHideWatchStreaks.value && m.noticeKind == WATCH_STREAK_KIND) return true
     if (m.login.isEmpty()) return false
     val login = m.login.lowercase()
     if (login in Features.blockedUsers.value) return true
@@ -313,6 +322,7 @@ fun ChatMessageRow(m: ChatMessage, emoteSize: TextUnit = 24.sp, fontSize: TextUn
     val bg = when {
         accent != null -> accent.copy(alpha = 0.16f)
         highlighted(m) -> TU.highlight
+        m.pointsHighlight && !Features.chatPlainHighlights.value -> PointsHighlight
         m.notice != null -> TU.primaryDim
         m.firstMessage -> TU.primary.copy(alpha = 0.07f)
         else -> stripe ?: Color.Transparent
