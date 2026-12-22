@@ -283,6 +283,7 @@
   "chat_mode_followers_min": "Follower da {d}",
   "chat_mode_hidden": "Chat: nascosta",
   "chat_mode_overlay": "Chat: sovrapposta",
+  "chat_mode_shown": "Chat: visibile",
   "chat_mode_slow": "Modalità lenta: {s} s",
   "chat_mode_subs": "Chat riservata agli abbonati",
   "chat_mode_unique": "Messaggi unici",

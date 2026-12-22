@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -521,7 +522,17 @@ private fun FlexPlayer(session: PlaybackSession, nav: Navigator, fold: FlexFold,
             AnimatedVisibility(infoShown || !chatBelow, enter = expandVertically(), exit = shrinkVertically()) {
                 Column(Modifier.holdInfoOnTouch()) {
                     BroadcastBar(session)
-                    InfoBar(session, nav)
+                    // Un chat à montrer (direct, ou VOD : son chat rejoué) : le
+                    // bouton du chat l'allume (il prend la place des commandes
+                    // sous le pli) ou le coupe (les commandes reviennent).
+                    InfoBar(session, nav, onChat = if (chat != null || !session.isLive) {
+                        {
+                            val on = !AppState.showChat
+                            AppState.updateShowChat(on)
+                            Logger.info("PLAYER", if (on) "Mode flex : chat affiché" else "Mode flex : chat coupé")
+                            PlayerUi.flash(AppState.t(if (on) "chat_mode_shown" else "chat_mode_hidden"))
+                        }
+                    } else null)
                 }
             }
             when {
@@ -545,7 +556,7 @@ private fun FlexPlayer(session: PlaybackSession, nav: Navigator, fold: FlexFold,
 }
 
 @Composable
-private fun InfoBar(session: PlaybackSession, nav: Navigator) {
+private fun InfoBar(session: PlaybackSession, nav: Navigator, onChat: (() -> Unit)? = null) {
     var quality by remember { mutableStateOf(false) }
     // Menu ouvert : les infos ne partent pas avec les commandes (rememberInfoShown).
     DisposableEffect(quality) {
@@ -600,6 +611,14 @@ private fun InfoBar(session: PlaybackSession, nav: Navigator) {
                 }
                 // Source du direct, à choisir (MediaMenus.kt, série 6).
                 LiveSourceMenuItems(session) { quality = false }
+            }
+        }
+        // Mode flex : afficher ou couper le chat (FlexPlayer).
+        if (onChat != null) {
+            val shown = AppState.showChat
+            IconButton(onClick = onChat) {
+                Icon(MediaIcons.chat, contentDescription = AppState.t(if (shown) "chat_mode_hidden" else "chat_mode_shown"),
+                     tint = if (shown) TU.primary else TU.text, modifier = Modifier.size(22.dp))
             }
         }
         MoreMenu(session, nav)

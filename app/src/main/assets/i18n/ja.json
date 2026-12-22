@@ -282,6 +282,7 @@
   "chat_mode_followers_min": "{d} 以上フォローしているユーザーのみ",
   "chat_mode_hidden": "チャット: 非表示",
   "chat_mode_overlay": "チャット: 重ねて表示",
+  "chat_mode_shown": "チャット: 表示",
   "chat_mode_slow": "スローモード: {s} 秒",
   "chat_mode_subs": "サブスクライバー限定チャット",
   "chat_mode_unique": "ユニークメッセージ",

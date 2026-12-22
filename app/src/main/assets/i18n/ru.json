@@ -285,6 +285,7 @@
   "chat_mode_followers_min": "Фолловеры не менее {d}",
   "chat_mode_hidden": "Чат: скрыт",
   "chat_mode_overlay": "Чат: поверх видео",
+  "chat_mode_shown": "Чат: показан",
   "chat_mode_slow": "Медленный режим: {s} с",
   "chat_mode_subs": "Чат только для подписчиков",
   "chat_mode_unique": "Уникальные сообщения",
