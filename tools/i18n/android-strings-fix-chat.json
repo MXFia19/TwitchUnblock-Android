@@ -1,9 +1,9 @@
 {
   "fc_points_redeemed": {
-    "fr": "« {t} » réclamé ✓",
+    "fr": "« {t} » obtenu ✓",
     "en": "“{t}” redeemed ✓",
     "es": "«{t}» canjeado ✓",
-    "ru": "«{t}» получено ✓",
+    "ru": "«{t}» активировано ✓",
     "it": "«{t}» riscattato ✓",
     "ja": "「{t}」交換済み ✓",
     "zh-Hant": "「{t}」已兌換 ✓"

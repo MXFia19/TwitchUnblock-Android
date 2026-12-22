@@ -3,10 +3,10 @@
     "fr": "Chaînes live pour toi",
     "en": "Live channels for you",
     "es": "Canales en directo para ti",
-    "ru": "Каналы в эфире для вас",
+    "ru": "Активные каналы для вас",
     "it": "Canali live per te",
     "ja": "あなたへのおすすめライブチャンネル",
-    "zh-Hant": "為你推薦的直播頻道"
+    "zh-Hant": "為你特選的 Live 頻道"
   },
   "reco_also_watch": {
     "fr": "Les spectateurs de {c} regardent aussi",
@@ -30,9 +30,9 @@
     "fr": "« Chaînes live pour toi » sous tes chaînes suivies, et « Les spectateurs de … regardent aussi » pour une chaîne en direct. Avec la session web, la liste « pour toi » est celle de ton compte Twitch ; sinon, celle de la langue de l'app.",
     "en": "“Live channels for you” under the channels you follow, and “…'s viewers also watch” for a live channel. With the web session, the “for you” list comes from your Twitch account; otherwise it follows the app language.",
     "es": "«Canales en directo para ti» debajo de los canales que sigues, y «Los espectadores de … también ven» para un canal en directo. Con la sesión web, la lista «para ti» es la de tu cuenta de Twitch; si no, la del idioma de la app.",
-    "ru": "«Каналы в эфире для вас» под отслеживаемыми каналами и «Зрители … также смотрят» для канала в эфире. С веб-сессией список «для вас» берётся из вашего аккаунта Twitch, иначе — по языку приложения.",
+    "ru": "«Активные каналы для вас» под отслеживаемыми каналами и «Зрители … также смотрят» для канала в эфире. С веб-сессией список «для вас» берётся из вашего аккаунта Twitch, иначе — по языку приложения.",
     "it": "«Canali live per te» sotto i canali che segui e «Gli spettatori di … guardano anche» per un canale in diretta. Con la sessione web, l'elenco «per te» è quello del tuo account Twitch; altrimenti quello della lingua dell'app.",
     "ja": "フォロー中のチャンネルの下に「あなたへのおすすめライブチャンネル」を、配信中のチャンネルに「… の視聴者はこちらも視聴しています」を表示します。Web セッションがあれば「おすすめ」はあなたの Twitch アカウントに合わせたものに、なければアプリの言語に合わせたものになります。",
-    "zh-Hant": "在追隨的頻道下方顯示「為你推薦的直播頻道」，並在直播中的頻道顯示「… 的觀眾也在看」。連上網頁工作階段時，「為你推薦」來自你的 Twitch 帳號；否則依照 App 的語言。"
+    "zh-Hant": "在追隨的頻道下方顯示「為你特選的 Live 頻道」，並在直播中的頻道顯示「… 的觀眾也在看」。連上網頁工作階段時，「為你特選」來自你的 Twitch 帳號；否則依照 App 的語言。"
   }
 }
