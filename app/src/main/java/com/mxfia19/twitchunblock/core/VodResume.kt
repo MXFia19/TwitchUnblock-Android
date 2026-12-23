@@ -17,7 +17,7 @@ object VodResume {
         pref.set(on)
         if (on) {
             CloudSync.forgetProgressBase()
-            CloudSync.syncNow()
+            CloudSync.syncNow(force = true)
         } else {
             AppState.clearVodPositions()
         }

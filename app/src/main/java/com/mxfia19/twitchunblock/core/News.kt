@@ -7,7 +7,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Annonce du développeur et sondage en cours (Worker), en haut de
- *  l'accueil, comme sur l'iPhone et le site. */
+ *  l'accueil, comme sur l'iPhone et le site. Demandés au plus toutes les
+ *  30 min, lancement compris (date gardée entre deux lancements) : la
+ *  dernière réponse reste affichée entre-temps. Vote, réaction et ✕ partent
+ *  tout de suite. */
 object News {
     /** `action` : boutons vers le formulaire de signalement, choisis dans
      *  /stats ou /announce (Worker, cleanAnnounceAction) — « bug », « idea »,
@@ -47,11 +50,31 @@ object News {
     val REACTIONS = listOf("👍", "❤️", "🔥", "😂", "👎")
     private const val DISMISSED = "news_dismissed"
     private const val REACTED = "news_reaction_"
+    /** Dernières réponses lisibles (/api/announcement, /api/poll), affichées
+     *  entre deux demandes, et date (ms) de la dernière demande. */
+    private const val SAVED_ANNOUNCEMENT = "news_announcement_json"
+    private const val SAVED_POLL = "news_poll_json"
+    private const val ASKED_AT = "news_asked_at"
+    /** Quota du jour du Worker principal (100 000 requêtes, tous les appareils). */
+    private const val EVERY = 30 * 60_000L
+    private var restored = false
 
+    /** Au lancement et au retour dans l'app : la dernière réponse gardée,
+     *  puis une nouvelle demande si la précédente date de plus de 30 min. */
     suspend fun refresh() {
+        restore()
         // Réserve du quota du Worker (QuotaPause) : annonce et sondage déjà là restent, sans relecture.
         if (QuotaPause.active) return
+        val prefs = AppState.prefs
+        val before = prefs.getLong(ASKED_AT, 0L)
+        val now = System.currentTimeMillis()
+        // Horloge reculée (date dans le futur) : demandés aussi.
+        if (now - before in 0..EVERY) return
+        // Notée avant la réponse : un second retour dans l'app pendant la
+        // demande ne la double pas ; rendue si rien n'est arrivé (hors ligne).
+        prefs.edit().putLong(ASKED_AT, now).apply()
         val r = Http.get("${CustomWorker.base}/api/announcement", timeout = 10)
+        if (r == null) prefs.edit().putLong(ASKED_AT, before).apply()
         QuotaPause.note(r)
         // Seulement sur une réponse lisible : une panne (réseau, 5xx) effaçait
         // l'annonce et le sondage de l'accueil.
@@ -60,17 +83,37 @@ object News {
             if (r?.code == 200) Logger.warn("HOME", "Annonce illisible", "${r.body.length} caractères")
             return
         }
+        prefs.edit().putString(SAVED_ANNOUNCEMENT, root.toString()).apply()
+        showAnnouncement(root)
+        loadPoll()
+    }
+
+    /** Dernières réponses gardées, une fois par lancement (onStart, avant
+     *  toute demande : l'accueil les montre tout de suite). */
+    fun restore() {
+        if (restored) return
+        restored = true
+        val a = parseJson(AppState.prefs.getString(SAVED_ANNOUNCEMENT, null))
+        val p = parseJson(AppState.prefs.getString(SAVED_POLL, null))
+        if (a != null) showAnnouncement(a)
+        if (p != null) showPoll(p)
+        if (a != null || p != null) Logger.trace("HOME", "Annonce et sondage : dernière réponse reprise")
+    }
+
+    private fun showAnnouncement(root: JSONObject) {
         val a = root.obj("announcement")
         val before = announcement?.id
         announcement = a?.let {
             val id = it.str("id") ?: return@let null
             if (AppState.prefs.getString(DISMISSED, null) == id) return@let null
-            Announcement(id, it.str("title") ?: "", it.str("message") ?: "", it.str("link"), it.long("until") ?: 0L, it.str("action"))
+            val until = it.long("until") ?: 0L
+            // Réponse gardée : finie entre-temps, plus affichée.
+            if (until in 1..System.currentTimeMillis()) return@let null
+            Announcement(id, it.str("title") ?: "", it.str("message") ?: "", it.str("link"), until, it.str("action"))
         }
         val shown = announcement?.id
         if (shown != before) Logger.info("HOME", if (shown != null) "Annonce affichée" else "Annonce retirée", shown ?: before)
         reaction = announcement?.let { AppState.prefs.getString(REACTED + it.id, null) }
-        loadPoll()
     }
 
     private suspend fun loadPoll() {
@@ -82,6 +125,11 @@ object News {
             if (r?.code == 200) Logger.warn("POLL", "Sondage illisible", "${r.body.length} caractères")
             return
         }
+        AppState.prefs.edit().putString(SAVED_POLL, root.toString()).apply()
+        showPoll(root)
+    }
+
+    private fun showPoll(root: JSONObject) {
         val before = poll?.id
         poll = parsePoll(root)
         val shown = poll?.id
@@ -91,9 +139,10 @@ object News {
     private fun parsePoll(j: JSONObject?): Poll? {
         val p = j?.obj("poll") ?: return null
         val results = j.obj("results")
-        val ended = p.bool("ended") == true
-        // Fini depuis plus d'un jour : plus affiché.
         val until = p.long("until") ?: 0L
+        // Réponse gardée : fini entre-temps (plus de vote possible).
+        val ended = p.bool("ended") == true || until in 1..System.currentTimeMillis()
+        // Fini depuis plus d'un jour : plus affiché.
         if (ended && System.currentTimeMillis() - until > 86_400_000L) return null
         return Poll(
             id = p.str("id") ?: return null,
@@ -145,6 +194,14 @@ object News {
             // reste pas grisé jusqu'au redémarrage.
             voting = false
         }
-        if (r?.code == 200) parsePoll(parseJson(r.body))?.let { poll = it } else Logger.warn("POLL", "Vote refusé", "HTTP ${r?.code ?: "réseau"}")
+        val root = if (r?.code == 200) parseJson(r.body) else null
+        val voted = parsePoll(root)
+        if (root != null && voted != null) {
+            poll = voted
+            // Réponse gardée à jour : le vote reste affiché jusqu'à la prochaine demande.
+            AppState.prefs.edit().putString(SAVED_POLL, root.toString()).apply()
+        } else if (r?.code != 200) {
+            Logger.warn("POLL", "Vote refusé", "HTTP ${r?.code ?: "réseau"}")
+        }
     }
 }

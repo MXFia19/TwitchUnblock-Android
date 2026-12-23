@@ -103,6 +103,8 @@ class MainActivity : ComponentActivity() {
         com.mxfia19.twitchunblock.download.Downloads.resumePending(this)
         // Sources du direct : relais ajoutés ou coupés à distance.
         lifecycleScope.launch { com.mxfia19.twitchunblock.core.LiveSourceList.refresh() }
+        // Annonce et sondage gardés : affichés tout de suite, redemandés au plus toutes les 30 min.
+        News.restore()
         lifecycleScope.launch {
             Updates.check()
             News.refresh()

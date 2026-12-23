@@ -60,6 +60,8 @@ class TvActivity : ComponentActivity() {
         Logger.trace("TV", "Interface TV au premier plan")
         // Sources du direct : relais ajoutés ou coupés à distance.
         lifecycleScope.launch { com.mxfia19.twitchunblock.core.LiveSourceList.refresh() }
+        // Annonce et sondage gardés : affichés tout de suite, redemandés au plus toutes les 30 min.
+        com.mxfia19.twitchunblock.core.News.restore()
         lifecycleScope.launch {
             com.mxfia19.twitchunblock.core.Updates.check()
             com.mxfia19.twitchunblock.core.News.refresh()

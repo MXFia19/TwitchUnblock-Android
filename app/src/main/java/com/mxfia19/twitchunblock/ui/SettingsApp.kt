@@ -291,7 +291,7 @@ fun BackupRows() {
     message?.let { Text(it, color = TU.primary, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) }
     Toggle(AppState.t("cloud_sync"), AppState.t("cloud_sync_sub"), Features.cloudSync.value) {
         Features.cloudSync.set(it)
-        if (it) CloudSync.syncNow()
+        if (it) CloudSync.syncNow(force = true)
     }
     CloudSync.lastSync?.let { at ->
         // L'heure seule aujourd'hui ; sinon la date avec (l'heure seule

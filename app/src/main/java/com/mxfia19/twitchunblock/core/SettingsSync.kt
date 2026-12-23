@@ -73,7 +73,10 @@ object SettingsSync {
 
     private const val STATE_KEY = "settings_sync_state"
     private const val DELAY_MS = 4_000L
-    private const val PULL_EVERY_MS = 10 * 60_000L
+    /** Relecture : 30 min d'écart au moins (quota du jour du Worker principal). */
+    private const val PULL_EVERY_MS = 30 * 60_000L
+    /** Date (ms) de la dernière relecture réussie, gardée entre deux lancements. */
+    private const val PULLED_AT_KEY = "settings_sync_pulled_at"
     /** Le Worker garde 64 Ko par envoi : au-delà, les masqués les plus anciens restent ici. */
     private const val MAX_BODY = 60_000
 
@@ -83,7 +86,9 @@ object SettingsSync {
     private val lock = Mutex()
     private var pullQueued = false
     private var pushQueued = false
-    private var lastPullAt = 0L
+    private var lastPullAt: Long
+        get() = AppState.prefs.getLong(PULLED_AT_KEY, 0L)
+        set(v) { AppState.prefs.edit().putLong(PULLED_AT_KEY, v).apply() }
     private var started = false
     private var noteJob: Job? = null
 
@@ -195,12 +200,15 @@ object SettingsSync {
     // ── Moments ──
 
     /** Au lancement, au retour dans l'app et à la connexion (CloudSync.syncNow) :
-     *  relecture au plus toutes les 10 minutes, tout de suite pour un autre compte. */
+     *  relecture au plus toutes les 30 minutes (date gardée entre deux
+     *  lancements), tout de suite pour un autre compte. Un changement fait
+     *  ici part toujours après une relecture (exchange). */
     fun refreshIfStale() {
         start()
         loadState()
         val t = target() ?: return
-        if (owner != t.userId || System.currentTimeMillis() - lastPullAt > PULL_EVERY_MS) request(pull = true)
+        // Horloge reculée (date dans le futur) : relue aussi.
+        if (owner != t.userId || System.currentTimeMillis() - lastPullAt !in 0..PULL_EVERY_MS) request(pull = true)
     }
 
     /** Réglage rallumé : relu tout de suite. */

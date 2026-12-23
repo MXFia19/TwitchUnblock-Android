@@ -1,6 +1,7 @@
 package com.mxfia19.twitchunblock.points
 
 import com.mxfia19.twitchunblock.core.AppState
+import com.mxfia19.twitchunblock.core.Config
 import com.mxfia19.twitchunblock.core.Http
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.QuotaPause
@@ -15,9 +16,10 @@ import org.json.JSONObject
  * (spade), en direct ou par le Worker (POST /api/spade). Un DNS filtrant
  * (AdGuard, NextDNS) ou un bloqueur coupe souvent cette adresse : aucune
  * minute n'était comptée, ni points passifs ni coffres. Après deux échecs
- * directs d'affilée, le Worker passe d'abord (le personnel en premier) et
- * l'envoi direct est retenté toutes les 15 min. Une ligne de journal par
- * erreur et par séance, pas une par minute. Commun à toutes les chaînes.
+ * directs d'affilée, le Worker passe d'abord (le personnel en premier, puis
+ * le secours, le principal en dernier) et l'envoi direct est retenté toutes
+ * les 15 min. Une ligne de journal par erreur et par séance, pas une par
+ * minute. Commun à toutes les chaînes.
  * Comme sendSpade (iOS).
  */
 object Spade {
@@ -73,11 +75,19 @@ object Spade {
         return Pair(code, true)
     }
 
-    /** Par les Workers, dans l'ordre de la lecture (personnel, principal,
-     *  secours) : code HTTP de Twitch, null si aucun ne l'a transmise. */
+    /** Workers du relais : le personnel, puis les secours, et le principal en
+     *  dernier. Cette route ne touche pas à la base : le quota du jour du
+     *  principal (100 000 requêtes, tous les appareils) reste à la lecture,
+     *  aux sauvegardes et aux annonces. L'ordre de la lecture (lookupBases)
+     *  ne change pas. */
+    private val relayBases: List<String>
+        get() = (listOfNotNull(AppState.customWorker) + Config.API_FALLBACKS + Config.API_URL).distinct()
+
+    /** Par les Workers (relayBases) : code HTTP de Twitch, null si aucun ne
+     *  l'a transmise. */
     private suspend fun relay(url: String, b64: String): Int? {
         val body = JSONObject().put("url", url).put("data", b64).toString()
-        for (base in AppState.lookupBases) {
+        for (base in relayBases) {
             if ((synchronized(this) { workerSkip[base] } ?: 0L) > System.currentTimeMillis()) continue
             val r = Http.postJson("$base/api/spade", body, timeout = 15)
             if (r == null) {

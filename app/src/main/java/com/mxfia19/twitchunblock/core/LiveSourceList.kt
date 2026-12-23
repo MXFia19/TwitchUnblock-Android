@@ -1,6 +1,5 @@
 package com.mxfia19.twitchunblock.core
 
-import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,10 +18,15 @@ import java.util.Locale
  */
 object LiveSourceList {
     private const val KEY = "live_source_list"
+    /** Date (ms) de la dernière demande, gardée entre deux lancements. */
+    private const val ASKED_AT = "live_source_list_at"
+    /** Une heure entre deux demandes, lancement compris (quota du jour du
+     *  Worker principal, partagé par tous les appareils). */
+    private const val EVERY = 60 * 60_000L
+    private const val EVERY_FORCED = 2 * 60_000L
 
     var items by mutableStateOf(SourceRules.BUILT_IN)
         private set
-    @Volatile private var askedAt = 0L
 
     /** Ordre automatique. */
     val ids: List<String> get() = items.map { it.id }
@@ -43,15 +47,16 @@ object LiveSourceList {
         parse(parseJsonArray(AppState.prefs.getString(KEY, null)))?.let { items = it }
     }
 
-    /** Relit la liste : à chaque lancement, puis 10 min au moins après la
-     *  dernière lecture. `force` : un relais vient de ne pas répondre, il a pu
-     *  être remplacé (2 min au moins). */
+    /** Relit la liste au lancement et au retour dans l'app, une heure au
+     *  moins après la dernière demande (date gardée entre deux lancements).
+     *  `force` : un relais vient de ne pas répondre, il a pu être remplacé
+     *  (2 min au moins). */
     suspend fun refresh(force: Boolean = false) {
         if (QuotaPause.active) return
-        val now = SystemClock.elapsedRealtime()
-        if (askedAt != 0L && now - askedAt < (if (force) 2 else 10) * 60_000L) return
-        askedAt = now
+        val before = askAt(force) ?: return
         val r = Http.get("${CustomWorker.base}/api/sources", timeout = 10)
+        // Rien n'est arrivé (hors ligne) : redemandée au prochain retour.
+        if (r == null) giveBack(before)
         QuotaPause.note(r)
         if (r?.code == 200 && parseJson(r.body)?.arr("sources") == null) {
             Logger.warn("LIVE", "Liste des sources illisible", "${r.body.length} caractères · liste gardée")
@@ -66,6 +71,25 @@ object LiveSourceList {
         AppState.prefs.edit().putString(KEY, saved.toString()).apply()
         withContext(Dispatchers.Main) { items = list }
         Logger.info("LIVE", "Sources du direct reçues", list.joinToString(", ") { it.id })
+    }
+
+    /** Date de la demande notée avant la réponse (un second retour dans
+     *  l'app ne la double pas) ; null si la précédente est trop proche, sinon
+     *  la date d'avant. */
+    @Synchronized
+    private fun askAt(force: Boolean): Long? {
+        val prefs = AppState.prefs
+        val before = prefs.getLong(ASKED_AT, 0L)
+        val now = System.currentTimeMillis()
+        // Horloge reculée (date dans le futur) : demandée aussi.
+        if (now - before in 0 until (if (force) EVERY_FORCED else EVERY)) return null
+        prefs.edit().putLong(ASKED_AT, now).apply()
+        return before
+    }
+
+    @Synchronized
+    private fun giveBack(before: Long) {
+        AppState.prefs.edit().putLong(ASKED_AT, before).apply()
     }
 
     private fun parse(a: JSONArray?): List<LiveSourceItem>? =

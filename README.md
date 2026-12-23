@@ -209,7 +209,7 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
     arrondi à 5 s) ; dit une fois par chaîne (bandeau), puis écrit sous les qualités.
   - *Chaîne sans transcodage* : une ligne sous les qualités dit qu'il n'y a que la Source.
   - *Sources du direct à distance* (`core/LiveSourceList.kt`, `core/SourceRules.kt`) : `GET /api/sources` sur le Worker au
-    lancement, au retour dans l'app (10 min d'écart au moins) et après un relais sans réponse ; dernière liste gardée, adresses de
+    lancement, au retour dans l'app (une heure d'écart au moins, lancement compris) et après un relais sans réponse ; dernière liste gardée, adresses de
     `twitchunblock.tech` seulement, Twitch officiel toujours là. Mêmes règles d'ordre que l'iPhone et le site.
   - *Source Moldavie refusée par le réseau* : quand le second relais ne répond pas, son nom est résolu ; « introuvable »
     ou 0.0.0.0 alors que Twitch se résout, c'est un filtre DNS (NextDNS, AdGuard, Pi-hole…) : un bandeau le dit une
@@ -224,6 +224,14 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   jusqu'à l'heure dite au lieu de 10 min. Passé 95 %, le principal répond à la lecture comme au quota atteint
   (« 1027 ») : Workers.kt passe déjà au secours jusqu'à minuit UTC. Au passage, le comptage ne demande plus à
   chaque signal si le Worker compte Android (GET /api/ping) : une fois par adresse, comme l'Apple TV.
+- **Moins de requêtes au Worker principal** (23/12/2026, comme l'iPhone ; quota gratuit de 100 000 par jour pour
+  tous les appareils) : relecture de la sauvegarde (`/api/sync/get`) et des réglages (`/api/sync/prefs`) au retour
+  dans l'app au plus toutes les 30 min, date gardée entre deux lancements (tout de suite pour un autre compte, un
+  réglage rallumé ou un changement d'ici pas encore parti) ; un envoi part toujours après une relecture, le Worker
+  gardant la liste envoyée telle quelle. Annonce et sondage au plus toutes les 30 min, lancement compris, la
+  dernière réponse affichée entre-temps (vote, réaction et ✕ tout de suite) ; liste des sources au plus toutes
+  les heures. Minutes des points relayées (`/api/spade`, quand spade est bloqué) : Worker de secours avant le
+  principal. L'ordre des Workers pour la lecture ne change pas.
 - **Jeton de séance du proxy** (`core/ProxyToken.kt`, comme le site et l'iPhone) : le `tu` des réponses du Worker et
   de nos relais (ou de `GET /api/token`, 4 s, une fois) est gardé 24 h et ajouté aux adresses `/api/proxy` que l'app
   fabrique ; leurs liens et playlists le portent déjà. Sans jeton, rien ne change. 🧪

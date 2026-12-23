@@ -19,12 +19,20 @@ import kotlin.math.abs
  * Historique et reprise des VODs synchronisés avec le compte Twitch, par le
  * Worker (/api/sync/get et /api/sync/post), comme l'app iPhone et le site :
  * même format, même fusion. Rien ne part sans une relecture réussie juste
- * avant ; une suppression faite ici ne revient pas du serveur.
+ * avant (le Worker garde la liste envoyée telle quelle) ; une suppression
+ * faite ici ne revient pas du serveur. Au retour dans l'app : relecture au
+ * plus toutes les 30 min (date gardée entre deux lancements), sauf pour un
+ * autre compte ou des changements d'ici pas encore partis.
  */
 object CloudSync {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val mutex = Mutex()
     private var pending: Job? = null
+    /** Relecture au retour dans l'app : 30 min d'écart au moins (quota du
+     *  jour du Worker principal, partagé par tous les appareils). */
+    private const val PULL_EVERY = 30 * 60_000L
+    /** Date (ms) de la dernière relecture réussie, gardée entre deux lancements. */
+    private const val PULLED_AT = "sync_pulled_at"
 
     /** Dernier échange réussi (ms), null : jamais. */
     var lastSync by mutableStateOf<Long?>(null)
@@ -44,11 +52,37 @@ object CloudSync {
         }
     }
 
-    fun syncNow() {
+    /** Retour dans l'app, connexion : échange si la dernière relecture date
+     *  de plus de 30 min, ou si quelque chose d'ici n'est pas encore parti
+     *  (autre compte compris). `force` : réglage rallumé, tout de suite. */
+    fun syncNow(force: Boolean = false) {
         // Réglages synchronisés (SettingsSync) : relus au même rythme.
         SettingsSync.refreshIfStale()
         if (!enabled) return
+        if (!force && !pullDue() && !unsent()) {
+            Logger.trace("SYNC", "Relecture de l'historique pas encore due", "30 min d'écart")
+            return
+        }
         scope.launch { sync() }
+    }
+
+    private fun pullDue(): Boolean {
+        val since = System.currentTimeMillis() - AppState.prefs.getLong(PULLED_AT, 0L)
+        // Horloge reculée (date dans le futur) : relue aussi.
+        return since !in 0..PULL_EVERY
+    }
+
+    /** Quelque chose d'ici n'est pas sur le serveur (envoi pas parti avant la
+     *  fermeture de l'app), ou pas de base pour ce compte et ce Worker. */
+    private fun unsent(): Boolean {
+        val user = AppState.user ?: return false
+        val base = loadBase(user.id, CustomWorker.base) ?: return true
+        if (pendingResets(user.id).isNotEmpty()) return true
+        val items = History.items.toList()
+        if (items.size != base.history.size ||
+            items.any { h -> base.history[h.key]?.let { abs(it - h.addedAt) > 1 } ?: true }) return true
+        val vodIds = items.filter { it.type == "vod" }.map { it.term }.toHashSet()
+        return AppState.vodPositions().any { (id, ms) -> id in vodIds && Math.round(ms / 1000.0).toDouble() > (base.progress[id] ?: 0.0) }
     }
 
     /** Relecture, fusion, puis envoi si le serveur n'a pas déjà tout. */
@@ -126,6 +160,7 @@ object CloudSync {
             Logger.info("SYNC", "Compte changé pendant la relecture, échange abandonné")
             return false
         }
+        if (live) AppState.prefs.edit().putLong(PULLED_AT, System.currentTimeMillis()).apply()
         val remoteHistory = json.arr("history")?.objects().orEmpty().mapNotNull { HistoryItem.from(it) }
         val remoteProgress = HashMap<String, Double>()
         json.obj("progress")?.let { p ->
