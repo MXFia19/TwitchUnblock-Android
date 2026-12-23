@@ -14,6 +14,7 @@ import com.mxfia19.twitchunblock.core.parseJson
 import com.mxfia19.twitchunblock.core.parseJsonArray
 import com.mxfia19.twitchunblock.core.str
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,8 +45,12 @@ object Emotes {
     private const val CHANNEL_TTL = 3_600_000L
     private const val RETRY_TTL = 120_000L
     private val mutex = Mutex()
+    /** Sources des globales, de la moins à la plus prioritaire, et celles
+     *  qui ont répondu depuis le lancement. */
+    private val GLOBAL_SOURCES = listOf("ffz", "bttv", "7tv")
+    private val globals: MutableMap<String, List<Emote>> = ConcurrentHashMap()
     @Volatile
-    private var globalLoaded = false
+    private var globalRetryAt = 0L
     /** Emotes personnelles BTTV Pro, par identifiant Twitch de la personne ;
      *  les 500 dernières annoncées seulement. */
     private val personal = ConcurrentHashMap<String, Map<String, Emote>>()
@@ -79,33 +84,45 @@ object Emotes {
         global.clear()
         channels.clear()
         channelsUntil.clear()
-        globalLoaded = false
+        globals.clear()
+        globalRetryAt = 0L
         version++
     }
 
+    /** Emotes globales, une fois par lancement ; une source sans réponse
+     *  est redemandée (elle seule) au plus toutes les 2 min, à l'ouverture d'un
+     *  chat. Avant, ses emotes manquaient jusqu'au redémarrage. */
     suspend fun loadGlobal() = mutex.withLock {
-        if (globalLoaded) return@withLock
+        if (System.currentTimeMillis() < globalRetryAt) return@withLock
+        val missing = GLOBAL_SOURCES.filter { it !in globals }
+        if (missing.isEmpty()) return@withLock
         coroutineScope {
-            val stv = async { stvSet(parseJson(Http.get("https://7tv.io/v3/emote-sets/global")?.body)?.arr("emotes")?.objects(), false) }
-            val bttv = async { bttvList(parseJsonArray(Http.get("https://api.betterttv.net/3/cached/emotes/global")?.body)?.objects(), false) }
-            val ffz = async { ffzGlobal(parseJson(Http.get("https://api.frankerfacez.com/v1/set/global")?.body)) }
-            // Ordre inverse de priorité : la dernière écrite l'emporte.
-            val merged = HashMap<String, Emote>()
-            ffz.await().forEach { merged[it.name] = it }
-            bttv.await().forEach { merged[it.name] = it }
-            stv.await().forEach { merged[it.name] = it }
-            if (merged.isNotEmpty()) {
-                global.putAll(merged)
-                globalLoaded = true
-                version++
-                Logger.success("EMOTES", "Emotes globales chargées", "${merged.size}")
-                Logger.trace("EMOTES", "Emotes globales par source",
-                    "7TV ${stv.await().size} · BTTV ${bttv.await().size} · FFZ ${ffz.await().size}")
-            } else {
-                Logger.warn("EMOTES", "Emotes globales indisponibles", "7TV, BTTV et FFZ vides ou injoignables")
-            }
+            missing.map { source -> async { source to globalFrom(source) } }.awaitAll()
+                .forEach { (source, list) -> if (list != null) globals[source] = list }
         }
+        // Ordre inverse de priorité : la dernière écrite l'emporte.
+        val merged = HashMap<String, Emote>()
+        for (source in GLOBAL_SOURCES) globals[source]?.forEach { merged[it.name] = it }
+        val silent = GLOBAL_SOURCES.filter { it !in globals }
+        globalRetryAt = if (silent.size in 1 until GLOBAL_SOURCES.size) System.currentTimeMillis() + RETRY_TTL else 0L
+        if (merged.isEmpty()) {
+            Logger.warn("EMOTES", "Emotes globales indisponibles", "7TV, BTTV et FFZ vides ou injoignables")
+            return@withLock
+        }
+        if (silent.size == missing.size) return@withLock   // rien de nouveau
+        global.putAll(merged)
+        version++
+        Logger.success("EMOTES", "Emotes globales chargées", "${merged.size}")
+        Logger.trace("EMOTES", "Emotes globales par source",
+            GLOBAL_SOURCES.joinToString(" · ") { "$it ${globals[it]?.size ?: "—"}" })
     }
+
+    /** Emotes globales d'une source ; null si elle n'a pas répondu, ou rien de lisible. */
+    private suspend fun globalFrom(source: String): List<Emote>? = when (source) {
+        "7tv" -> answer("https://7tv.io/v3/emote-sets/global")?.let { stvSet(parseJson(it)?.arr("emotes")?.objects(), false) }
+        "bttv" -> answer("https://api.betterttv.net/3/cached/emotes/global")?.let { bttvList(parseJsonArray(it)?.objects(), false) }
+        else -> answer("https://api.frankerfacez.com/v1/set/global")?.let { ffzGlobal(parseJson(it)) }
+    }?.ifEmpty { null }
 
     /** Emotes de la chaîne, gardées une heure ; quelques minutes seulement si
      *  une source n'a pas répondu, et pas du tout si aucune n'a répondu (la

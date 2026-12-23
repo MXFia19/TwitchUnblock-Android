@@ -1,7 +1,9 @@
 name: Proxy token tests
 
 # Le jeton du proxy ne suit pas une redirection vers un autre serveur :
-# requêtes de l'app et lecteur Media3 (app/src/test). Ne publie rien.
+# requêtes de l'app et lecteur Media3 (app/src/test). Avec eux, les autres
+# tests de l'app : relais et Workers en panne, pause gardée, passages coupés.
+# Ne publie rien.
 on:
   push:
     paths:
@@ -10,6 +12,11 @@ on:
       - 'app/src/main/java/com/mxfia19/twitchunblock/core/Http.kt'
       - 'app/src/main/java/com/mxfia19/twitchunblock/player/TokenDataSource.kt'
       - 'app/src/main/java/com/mxfia19/twitchunblock/player/PlayerFactory.kt'
+      - 'app/src/main/java/com/mxfia19/twitchunblock/core/RelayHealth.kt'
+      - 'app/src/main/java/com/mxfia19/twitchunblock/core/Workers.kt'
+      - 'app/src/main/java/com/mxfia19/twitchunblock/core/MyProxy.kt'
+      - 'app/src/main/java/com/mxfia19/twitchunblock/player/PlaybackSession.kt'
+      - 'app/src/main/java/com/mxfia19/twitchunblock/player/VodUnmute.kt'
       - 'app/src/test/**'
       - 'app/build.gradle.kts'
       - '.github/workflows/test-proxy-token.yml'

@@ -34,6 +34,9 @@ object Workers {
         return bases.filter { !isDown(it) } + bases.filter { isDown(it) }
     }
 
+    /** Quota (429) ou Worker injoignable derrière Cloudflare (502 à 504, 520 à 530). */
+    private fun down(code: Int) = code == 429 || code in 502..504 || code in 520..530
+
     private fun markFailure(base: String, body: String, count: Int) {
         if (count <= 1) return
         val quota = body.contains("1027")
@@ -41,12 +44,22 @@ object Workers {
         Logger.info("WORKER", "Worker mis de côté", "${shown(base)} · " + (if (quota) "jusqu'à minuit UTC" else "30 min"))
     }
 
-    /** JSON d'une route ; une erreur du Worker lui-même (404…) n'est pas une
+    /** Le Worker personnel a répondu, mais pas comme un Worker TwitchUnblock
+     *  (404 d'un Worker effacé, page d'un autre site, accès protégé) : les
+     *  nôtres répondent toujours en JSON, « error » compris. */
+    private fun foreign(base: String, r: HttpResult): Boolean =
+        base == AppState.customWorker && parseJson(r.body).let { it == null || (r.code != 200 && !it.has("error")) }
+
+    /** JSON d'une route ; un refus du Worker lui-même (404…) n'est pas une
      *  panne : un autre répondrait pareil, on s'arrête là. `refused` : le
-     *  corps de ce refus (direct bloqué par pays…). */
-    suspend fun json(path: String, refused: ((String) -> Unit)? = null): JSONObject? {
-        val bases = ordered()
+     *  corps de ce refus (direct bloqué par pays…). Une erreur 500 passe au
+     *  suivant sans mettre le Worker de côté (une seule route peut échouer) ;
+     *  celles de Cloudflare (502 à 504, 520 à 530) l'écartent. */
+    suspend fun json(path: String, refused: ((String) -> Unit)? = null): JSONObject? = json(path, ordered(), refused)
+
+    internal suspend fun json(path: String, bases: List<String>, refused: ((String) -> Unit)?): JSONObject? {
         val unreachable = mutableListOf<String>()
+        var failure: String? = null
         for (base in bases) {
             val r = Http.get(base + path, timeout = 20)
             if (r == null) {
@@ -54,9 +67,14 @@ object Workers {
                 unreachable += base
                 continue
             }
-            if (r.code == 429 || r.code in 502..504) {
+            if (down(r.code)) {
                 markFailure(base, r.body, bases.size)
                 Logger.warn("WORKER", if (r.body.contains("1027")) "Quota du jour atteint (1027)" else "Worker indisponible (${r.code})", shown(base))
+                continue
+            }
+            if (r.code >= 500 || foreign(base, r)) {
+                Logger.warn("WORKER", if (r.code >= 500) "Erreur du Worker (${r.code}), suivant" else "Pas une réponse de Worker (${r.code}), suivant", shown(base))
+                if (r.code >= 500) failure = r.body
                 continue
             }
             for (b in unreachable) {
@@ -75,6 +93,7 @@ object Workers {
             if (json == null) Logger.warn("WORKER", "Réponse du Worker illisible", "${path.substringBefore('?')} · ${r.body.length} caractères")
             return json?.also { ProxyToken.note(it, base, r.url) }
         }
+        failure?.let { refused?.invoke(it) }
         Logger.warn("WORKER", "Aucun Worker n'a répondu", path.substringBefore('?'))
         return null
     }
@@ -90,10 +109,11 @@ object Workers {
         for (base in bases) {
             ProxyToken.ensure(base)
             val r = Http.get(proxiedPlaylist(url, base), timeout = 15) ?: continue
-            if (r.code == 429 || r.code in 502..504) {
+            if (down(r.code)) {
                 markFailure(base, r.body, bases.size)
                 continue
             }
+            if (r.code >= 500) continue
             // Il renvoie vers un autre serveur (TokenGuard ne suit pas) : le suivant.
             if (r.code in 300..399) continue
             val ok = r.code == 200 && r.body.startsWith("#EXTM3U")

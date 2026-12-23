@@ -49,9 +49,13 @@ import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Format
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.Quality
+import com.mxfia19.twitchunblock.player.NetworkReturn
 import com.mxfia19.twitchunblock.player.PlayRequest
 import com.mxfia19.twitchunblock.player.PlaybackSession
 import com.mxfia19.twitchunblock.ui.ChatMessageRow
+import com.mxfia19.twitchunblock.ui.LiveEnd
+import com.mxfia19.twitchunblock.ui.LiveEndWatcher
+import com.mxfia19.twitchunblock.ui.NetworkResume
 import com.mxfia19.twitchunblock.ui.PlayerOverlay
 import com.mxfia19.twitchunblock.ui.TU
 import com.mxfia19.twitchunblock.ui.sourceName
@@ -118,6 +122,12 @@ fun TvPlayer(request: PlayRequest, onMulti: (String) -> Unit = {}, onChannel: (S
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
     KeepScreenOn(session)
+    // Comme sur le téléphone : fin du direct reconnue, et lecture relancée
+    // seule au retour du réseau après une coupure.
+    LaunchedEffect(Unit) { NetworkReturn.start(context.applicationContext) }
+    NetworkResume(session)
+    LiveEndWatcher(session)
+    val ended = LiveEnd.isEnded(session)
     TvKeys.menuOpen = menu
     BackHandler(enabled = menu) {
         menu = false
@@ -156,7 +166,7 @@ fun TvPlayer(request: PlayRequest, onMulti: (String) -> Unit = {}, onChannel: (S
             },
             update = { view ->
                 if (view.player !== session.player) view.player = session.player
-                if (!menu && refocus > 0) view.post { view.requestFocus() }
+                if (!menu && !ended && refocus > 0) view.post { view.requestFocus() }
             },
             // Vue retirée : elle lâche le lecteur (écouteurs, activité retenue).
             onRelease = { view -> view.player = null },
@@ -193,6 +203,7 @@ fun TvPlayer(request: PlayRequest, onMulti: (String) -> Unit = {}, onChannel: (S
                 Text(AppState.t("tv_player_hint"), color = TU.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
         }
+        if (ended) TvLiveEnd(session, focus = !menu, onChannel = onChannel)
         if (menu) {
             TvPlayerMenu(session, hasChat = chat != null || session.vodId != null, modifier = Modifier.align(Alignment.CenterEnd),
                          onMulti = { login -> menu = false; onMulti(login) },
@@ -201,6 +212,26 @@ fun TvPlayer(request: PlayRequest, onMulti: (String) -> Unit = {}, onChannel: (S
                 refocus++
             }
         }
+    }
+}
+
+/** Fin du direct : avant, la dernière image restait figée. Le focus passe
+ *  sur « Voir les VODs » (page de la chaîne), et y revient quand le menu se ferme. */
+@Composable
+private fun TvLiveEnd(session: PlaybackSession, focus: Boolean, onChannel: (String) -> Unit) {
+    val first = remember { FocusRequester() }
+    val login = session.channelLogin
+    LaunchedEffect(focus) {
+        if (focus) runCatching { first.requestFocus() }
+            .onFailure { Logger.trace("TV", "Focus non posé sur la fin du direct", it.javaClass.simpleName) }
+    }
+    Column(Modifier.fillMaxSize().background(Color(0xE6000000)), horizontalAlignment = Alignment.CenterHorizontally,
+           verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+        Text(AppState.t("p6_live_ended"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        if (login != null) {
+            TvButton(AppState.t("p6_see_vods"), modifier = Modifier.focusRequester(first)) { onChannel(login) }
+        }
+        TvButton(AppState.t("retry"), modifier = if (login == null) Modifier.focusRequester(first) else Modifier) { session.retry() }
     }
 }
 

@@ -102,7 +102,7 @@ fun LiveEndWatcher(session: PlaybackSession) {
             // en boucle sur un réseau instable.
             if (error && session.startedAt != null && stats.second != session.startedAt) {
                 Logger.info("PLAYER", "Direct relancé par la chaîne : lecture reprise", login)
-                session.retry()
+                session.retryQuietly()
                 return@LaunchedEffect
             }
         }

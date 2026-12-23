@@ -11,6 +11,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -152,7 +153,13 @@ private class PlaylistRewritingDataSource(private val upstream: DataSource) : Da
         val began = android.os.SystemClock.elapsedRealtime()
         // Source « Mon proxy » : ses playlists passent par lui, les segments restent en direct.
         val original = try {
-            MyProxy.fetchPlaylist(address) ?: readUpstream(dataSpec, address)
+            try {
+                MyProxy.fetchPlaylist(address)
+            } catch (e: MyProxy.Refused) {
+                // Le même refus que sans proxy : la fin du direct se reconnaît
+                // à lui (DeadPlaylistGuard, PlaybackSession.httpError).
+                throw HttpDataSource.InvalidResponseCodeException(e.code, e.message, e, emptyMap(), dataSpec, ByteArray(0))
+            } ?: readUpstream(dataSpec, address)
         } catch (e: java.io.IOException) {
             Logger.trace("PLAYER", "Playlist en échec", "${dataSpec.uri.host ?: "?"} · ${android.os.SystemClock.elapsedRealtime() - began} ms · ${e.javaClass.simpleName}")
             throw e

@@ -57,7 +57,7 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
 - **Série 1** : directs (source **Moldavie** en test, « Bulgarie » jusqu'au 15/12/2026 — le relais TwitchUnblock d'un second VPS
   (bg.twitchunblock.tech ; à Chisinau, en Moldavie, depuis le 15/12/2026, à Sofia avant) prend
   le jeton, la liste maîtresse et les playlists de la vidéo depuis son pays, les segments restant en direct ;
-  sans réponse, il est écarté 30 min —, puis Twitch, dont le jeton est demandé comme Streamlink (lecteur
+  sans réponse alors que le réseau marche, il est écarté 30 min —, puis Twitch, dont le jeton est demandé comme Streamlink (lecteur
   « embed », sans Device-ID : bien moins de pubs), Ma source, Mon proxy (série 7), Worker en secours ; les proxys publics
   Luminous, PerfProd et nadeko/TTV.LOL ont été retirés le 18/11 : ils laissaient passer des centaines de
   pubs par jour, et un ordre rangé avec eux reprend l'ordre par défaut),
@@ -370,6 +370,21 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   (pseudo validé avant d'entrer dans le texte de la requête), sans compte. Seuls les `PersonalSectionChannel` dont
   le contenu est un `Stream` sont gardés. Cache de 5 min (une liste « pour toi », 30 chaînes « regardent aussi ») ;
   panne ou refus : une ligne au journal (`RECO`), jamais d'erreur à l'écran. Réglage `show_recommendations`.
+- **Neuf corrections, téléphone et TV (23 décembre 2026)** 🧪 :
+  - *Relais écarté à tort* (RelayHealth.kt) : une coupure du réseau du téléphone l'écartait 30 min, et les directs
+    passaient par Twitch. Il ne l'est plus que si un autre serveur répond et que le réseau n'a pas changé pendant
+    l'essai ; un changement de réseau le remet en jeu.
+  - *Pause gardée* : la lecture est demandée à l'ouverture seulement (PlaybackSession.open). Une pause pendant le
+    chargement (app quittée, minuterie, accueil de la TV) tient, et une relance après une erreur ou un changement de
+    qualité ne remet plus en route une vidéo en pause. Les nouveaux essais faits par l'app (`retryQuietly`) non plus.
+  - *Passages coupés* (VodUnmute.kt) : sans réponse du CDN, un passage reste muet pour cette lecture mais sera
+    redemandé à la suivante, au lieu de rester muet jusqu'au redémarrage.
+  - *Workers de secours* (Workers.kt) : essayés aussi après une erreur 500 ou 520 à 530, et quand l'adresse du Worker
+    personnel ne répond pas comme un Worker TwitchUnblock.
+  - *Mon proxy* : un refus de la playlist garde son code HTTP, la fin du direct est donc reconnue.
+  - *Android TV* : écran « Le live est terminé » (Voir les VODs, Réessayer) au lieu de la dernière image figée, et
+    lecture relancée seule au retour du réseau.
+  - *Emotes globales* : une source (7TV, BTTV ou FFZ) sans réponse est redemandée, au plus toutes les 2 min.
 - **Mode flex revu, trois réglages pour masquer (22 décembre 2026)** 🧪 (comme l'iPhone et le site) :
   - *Mode flex* : barres du système masquées dans cette pose (l'effet de PlayerScreen sur les barres suit aussi
     `rememberFlexFold`) ; FlexControls en tuiles (FlexTile, gris 11 % sur noir) : −10 s, lecture/pause, +10 s
@@ -577,7 +592,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 - Interface pour la télécommande, onglets **Accueil**, **Recherche**, **Suivis**, **Compte** ; connexion par QR code dans l'onglet Compte.
 - **Accueil** : annonces, **Suivis** en direct, **Top streams**, **Catégories du moment**, rangée **Continuer à regarder** (place réglable dans Compte ; **Reprendre**, **Retirer de la liste**).
 - **Suivis** (compte, ou chaînes suivies sur la TV), avec **Chaînes live pour toi** 🧪 après les directs suivis (celles de la langue de l'app : pas de session web sur la TV) ; recherche, page d'une chaîne (**Suivre** sur la TV, **Vidéos**, **Clips** par période, **Collections**, et en direct la rangée **Les spectateurs de … regardent aussi** 🧪) ; appui long sur le bouton central : **Masquer cette chaîne**, la catégorie ou un tag.
-- **Lecteur** plein écran avec le chat posé dessus (retenu par chaîne) et le bandeau des pauses pub ; menu (↑ ou Menu) : **Qualité** (retenue), **Chat** (afficher, côté, hauteur, **Garder pour toutes les chaînes**, **Revenir au réglage par défaut**), **Minuteur de veille**, **Voir la chaîne**, **Ajouter au multi-live**, source du direct.
+- **Lecteur** plein écran avec le chat posé dessus (retenu par chaîne) et le bandeau des pauses pub ; menu (↑ ou Menu) : **Qualité** (retenue), **Chat** (afficher, côté, hauteur, **Garder pour toutes les chaînes**, **Revenir au réglage par défaut**), **Minuteur de veille**, **Voir la chaîne**, **Ajouter au multi-live**, source du direct. À la fin d'un direct : « Le live est terminé », avec **Voir les VODs** et **Réessayer** ; après une coupure du réseau, la lecture repart seule. 🧪
 - **Multi-live** : **Ajouter une chaîne ou une VOD**, **Audio uniquement**, **Retirer du multi-live**.
 - Pas sur la TV : vitesse, compresseur, chapitres, heure réelle, retour en arrière du direct, image dans l'image et arrière-plan, écrire dans le chat, bandeaux, synchro du chat, points, drops, téléchargements, signalements, Ma source / Mon proxy, thèmes.
 

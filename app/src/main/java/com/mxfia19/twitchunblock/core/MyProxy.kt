@@ -195,11 +195,15 @@ object MyProxy {
     private fun format(hp: Pair<String, Int>): String =
         if (hp.first.contains(':')) "[${hp.first}]:${hp.second}" else "${hp.first}:${hp.second}"
 
+    /** Le proxy a répondu, mais par un refus : `code` (403, 404 : direct terminé…). */
+    class Refused(val code: Int) : IOException("Mon proxy : HTTP $code")
+
     /**
      * Playlist lue par le proxy qui a servi son direct (fil du lecteur,
      * PlaylistRewritingDataSource) ; null si elle n'est pour aucun (lue en
      * direct, comme avant) ou si ce proxy a été retiré entre-temps. Échec :
-     * IOException, le lecteur réessaie comme après une coupure.
+     * IOException, le lecteur réessaie comme après une coupure ; Refused si
+     * le proxy a transmis un refus.
      */
     @Throws(IOException::class)
     fun fetchPlaylist(url: String): ByteArray? {
@@ -212,7 +216,7 @@ object MyProxy {
             return null
         }
         return c.newCall(request).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("Mon proxy : HTTP ${r.code}")
+            if (!r.isSuccessful) throw Refused(r.code)
             r.body?.bytes() ?: ByteArray(0)
         }
     }

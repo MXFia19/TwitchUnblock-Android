@@ -143,7 +143,8 @@ class MainActivity : ComponentActivity() {
     private fun pipWanted(): Boolean {
         val session = PlayerHolder.current ?: return false
         // Série 6 : le mini-lecteur aussi (MiniPlayer.kt).
-        return AppState.autoPip && session.player.playWhenReady && (navigator.current is Screen.Player || navigator.mini != null)
+        return AppState.autoPip && session.state is com.mxfia19.twitchunblock.player.PlaybackSession.State.Ready &&
+            session.player.playWhenReady && (navigator.current is Screen.Player || navigator.mini != null)
     }
 
     /** À appeler quand la lecture démarre ou s'arrête (Android 12 et plus :

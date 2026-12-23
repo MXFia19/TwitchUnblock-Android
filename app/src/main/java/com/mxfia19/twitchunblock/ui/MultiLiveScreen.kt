@@ -270,7 +270,7 @@ class MultiLiveModel(private val context: Context, private val scope: CoroutineS
         val failed = tiles.filter { it.session.state is PlaybackSession.State.Error }
         if (failed.isEmpty()) return
         Logger.info("MULTI", "Réseau revenu : tuiles relancées", failed.joinToString(", ") { it.key })
-        failed.forEach { it.session.retry() }
+        failed.forEach { it.session.retryQuietly() }
     }
 
     /** Plafond d'une tuile, comme l'iPhone : 1080p seule, 720p à deux, 480p

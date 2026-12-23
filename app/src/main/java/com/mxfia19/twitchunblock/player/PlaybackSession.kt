@@ -234,7 +234,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                 last = now
                 val login = channelLogin
                 if (before == null || !isLive || login == null || state !is State.Ready) return@collect
-                if (now.first != before.first && source == "account") retry()
+                if (now.first != before.first && source == "account") retryQuietly()
                 else com.mxfia19.twitchunblock.drops.DropsHeartbeat.start(login, pollSegments = source != "account")
             }
         }
@@ -263,7 +263,10 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
     /** Débit d'une qualité (bits/s), annoncé ou estimé : taille d'un téléchargement. */
     fun bandwidth(key: String): Int = estimatedBandwidth(key, master.links.keys, master.variants)
 
-    fun open(req: PlayRequest) {
+    /** `play` : lecture demandée. Posée ici seulement, jamais à la fin du
+     *  chargement ni par une relance ou un changement de qualité : une pause
+     *  d'entre-temps (app quittée, minuterie, pause à la main) reste une pause. */
+    fun open(req: PlayRequest, play: Boolean = true) {
         Logger.trace("PLAYER", "Ouverture demandée", describe(req) + if (main) "" else " · lecture secondaire")
         saveProgress()
         job?.cancel()
@@ -291,6 +294,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         // Enregistrement du direct (rembobiner) : gardé pour la même chaîne seulement.
         if (!sameLive) dvrVideoId = null
         player.stop()
+        player.playWhenReady = play
         adBackup?.reset()
         if (main && req !is PlayRequest.Live) com.mxfia19.twitchunblock.drops.DropsHeartbeat.stop()
         job = scope.launch { resolve(req) }
@@ -303,6 +307,12 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
 
     fun retry() {
         request?.let { open(it) }
+    }
+
+    /** Nouvel essai fait par l'app (réseau revenu, direct relancé, session web
+     *  changée) : une lecture en pause le reste. */
+    fun retryQuietly() {
+        request?.let { open(it, play = player.playWhenReady) }
     }
 
     /** Chaîne de la lecture : ce qui venait d'une autre chaîne (avatar,
@@ -363,7 +373,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                 val saved = Downloads.find(req.id)
                 if (saved != null && saved.completed && !saved.isPart) {
                     Logger.trace("PLAYER", "VOD déjà téléchargée : lecture hors ligne", req.id)
-                    open(PlayRequest.Download(req.id))
+                    open(PlayRequest.Download(req.id), play = player.playWhenReady)
                     return
                 }
                 val (m, error) = VodApi.getVod(req.id)
@@ -514,9 +524,7 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         audioOnly = on
         if (state !is State.Ready || master.isEmpty) return
         val key = if (on) (master.links.keys.firstOrNull { Quality.isAudio(it) } ?: return) else videoKey(master)
-        val wanted = player.playWhenReady
         selectQuality(key, remember = false)
-        player.playWhenReady = wanted
     }
 
     private fun play(key: String, startMs: Long) {
@@ -553,7 +561,6 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
         if (startMs >= 0) player.setMediaItem(item, startMs) else player.setMediaItem(item)
         Logger.step("PLAYER", "Chargement : prepare()")
         player.prepare()
-        player.playWhenReady = true
         Logger.trace("PLAYER", "Chargement : fini", "${android.os.SystemClock.elapsedRealtime() - began} ms sur le fil principal")
     }
 
@@ -737,7 +744,6 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
                 delay(if (errors <= 1) 500L else 2000L)
                 if (isLive) player.seekToDefaultPosition()
                 player.prepare()
-                player.playWhenReady = true
             }
             return
         }
@@ -768,7 +774,8 @@ class PlaybackSession(private val context: Context, parent: CoroutineScope, priv
             if (stats.second == null) {
                 Logger.info("PLAYER", "Direct terminé (playlist refusée)", "$login · HTTP $code")
                 player.stop()
-                if (main) {
+                // Téléphone et TV (`history`) : écran de fin ; une tuile du multi-live a le sien.
+                if (main || history) {
                     com.mxfia19.twitchunblock.ui.LiveEnd.mark(this@PlaybackSession)
                     com.mxfia19.twitchunblock.drops.DropsHeartbeat.stop()
                 } else {

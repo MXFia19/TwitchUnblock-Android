@@ -88,7 +88,7 @@ object LiveApi {
     suspend fun alternate(login: String, current: String?, lowLatency: Boolean): Pair<Master, String>? {
         if (login.isEmpty() || !login.all { it.isLetterOrDigit() || it == '_' }) return null
         if (current == "twitch") {
-            val id = LiveSources.order().firstOrNull { o -> LiveSourceList.relay(o)?.let { !relayDown(it) } == true }
+            val id = LiveSources.order().firstOrNull { o -> LiveSourceList.relay(o)?.let { !relays.isDown(it) } == true }
             if (id == null) {
                 Logger.trace("PUB", "Autre source : aucun relais disponible")
                 return null
@@ -280,13 +280,11 @@ object LiveApi {
         }
     }
 
-    /** Relais sans réponse (délai dépassé, connexion impossible) : écarté
-     *  30 min, comme sur le site et l'iPhone, au lieu de l'attendre 8 s à
-     *  chaque direct (le VPS de Sofia a disparu le 15/12/2026). Un direct
-     *  trouvé le remet en jeu ; « pas de direct » (404) ne compte pas. Par
-     *  adresse : un relais remplacé à distance repart de zéro. */
-    private val relayDownUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    private fun relayDown(relay: String) = System.currentTimeMillis() < (relayDownUntil[relay] ?: 0L)
+    /** Relais écartés 30 min (RelayHealth). Un direct trouvé remet le relais
+     *  en jeu ; « pas de direct » (404) ne compte pas. */
+    internal val relays = RelayHealth({ NetworkStatus.changes }) {
+        Http.head("https://gql.twitch.tv/", timeout = 5) != null
+    }
     private val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     /** Un de nos relais (source « bg », Moldavie, et ceux que le Worker ajoute
@@ -296,17 +294,23 @@ object LiveApi {
      *  Worker ; 404 quand Twitch ne répond pas de là-bas : la source suivante
      *  prend la suite. */
     private suspend fun viaRelay(id: String, relay: String, login: String): Master {
-        if (relayDown(relay)) {
+        if (relays.isDown(relay)) {
             Logger.info("LIVE", "Relais écarté (sans réponse il y a peu)", relay)
             return Master()
         }
         Logger.info("LIVE", "Tentative relais…", relay)
+        val network = NetworkStatus.changes
         val r = Http.get("$relay/api/get-live?name=$login", timeout = 8)
         if (r == null) {
-            relayDownUntil[relay] = System.currentTimeMillis() + 30 * 60_000L
-            Logger.info("LIVE", "Relais écarté 30 min", relay)
-            // Liste des sources relue : il a pu être remplacé.
-            background.launch { LiveSourceList.refresh(force = true) }
+            background.launch {
+                if (relays.failed(relay, network)) {
+                    Logger.info("LIVE", "Relais écarté 30 min", relay)
+                    // Liste des sources relue : il a pu être remplacé.
+                    LiveSourceList.refresh(force = true)
+                } else {
+                    Logger.info("LIVE", "Relais sans réponse, gardé : réseau absent ou changé", relay)
+                }
+            }
             noteRelayBlocked(id, relay)
         }
         if (r == null || r.code != 200) {
@@ -323,7 +327,7 @@ object LiveApi {
             return Master()
         }
         val variants = workerVariants(json?.obj("variants"))
-        relayDownUntil.remove(relay)
+        relays.works(relay)
         Logger.success("LIVE", "Relais OK", "${links.size} qualités")
         return Master(links, variants, synthesizeMaster(links, variants))
     }

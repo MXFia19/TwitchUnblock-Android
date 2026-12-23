@@ -220,7 +220,7 @@ private val PERMANENT_ERRORS = setOf("offline_msg", "not_found", "err_geo_blocke
 /** Réseau revenu après une coupure : un lecteur arrêté sur « Réessayer » (ou
  *  une erreur de chargement) repart seul, une fois, deux secondes après. */
 @Composable
-private fun NetworkResume(session: PlaybackSession) {
+fun NetworkResume(session: PlaybackSession) {
     LaunchedEffect(session) {
         var seen = NetworkReturn.comebacks
         snapshotFlow { NetworkReturn.comebacks }.collectLatest { n ->
@@ -230,7 +230,7 @@ private fun NetworkResume(session: PlaybackSession) {
             val s = session.state
             if (s is PlaybackSession.State.Error && s.key !in PERMANENT_ERRORS && !LiveEnd.isEnded(session)) {
                 Logger.info("PLAYER", "Réseau revenu : lecture relancée", s.key)
-                session.retry()
+                session.retryQuietly()
             }
         }
     }
@@ -333,7 +333,7 @@ fun MiniPlayerBar(session: PlaybackSession, nav: Navigator, tabsBelow: Boolean) 
     val player = session.player
     val playWhenReady = rememberPlayWhenReady(player)
     // Image dans l'image en quittant l'app : suit la lecture du mini-lecteur aussi.
-    LaunchedEffect(playWhenReady) { activity?.updatePip() }
+    LaunchedEffect(playWhenReady, session.state) { activity?.updatePip() }
     DisposableEffect(Unit) { onDispose { activity?.updatePip() } }
     val ended = LiveEnd.isEnded(session)
     val state = session.state

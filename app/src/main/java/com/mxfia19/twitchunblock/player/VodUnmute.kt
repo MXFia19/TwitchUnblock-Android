@@ -158,20 +158,26 @@ object VodUnmute {
             if (part == null) hit.second?.let { announce(uri, it) }
             return hit.first
         }
-        val (out, outcome) = rewriteNow(text, uri, part, probe)
+        val done = rewriteNow(text, uri, part, probe)
+        val out = done.text
+        val outcome = done.outcome
         // Seulement une playlist terminée : celle d'un enregistrement en cours grandit.
-        if (text.contains("#EXT-X-ENDLIST")) synchronized(lock) { cache[key] = Pair(out, outcome) }
+        if (done.sure && text.contains("#EXT-X-ENDLIST")) synchronized(lock) { cache[key] = Pair(out, outcome) }
         if (part == null && outcome != null) announce(uri, outcome)
         return out
     }
 
     private class Muted(val index: Int, val original: String, val absolute: String, val start: Double, val duration: Double)
 
-    private fun rewriteNow(text: String, uri: Uri, part: DownloadPart?, probe: Boolean): Pair<String, Outcome?> {
+    /** `sure` : faux si des originaux n'ont pas pu être vérifiés (pas de
+     *  réponse) ; la playlist n'est alors pas gardée, la prochaine lecture redemande. */
+    private class Rewritten(val text: String, val outcome: Outcome?, val sure: Boolean = true)
+
+    private fun rewriteNow(text: String, uri: Uri, part: DownloadPart?, probe: Boolean): Rewritten {
         val base = uri.toString().substringBefore('#')
         val lines = text.split('\n').map { it.trimEnd('\r') }
         val firstTag = lines.indexOfFirst { it.startsWith("#EXTINF") }
-        if (firstTag < 0) return Pair(text, null)
+        if (firstTag < 0) return Rewritten(text, null)
         val out = ArrayList<String>(lines.size)
         for (i in 0 until firstTag) out += lines[i]
         val muted = mutableListOf<Muted>()
@@ -226,9 +232,10 @@ object VodUnmute {
         // Balises d'après le dernier segment (#EXT-X-ENDLIST) ; une partie est finie.
         out.addAll(block)
         if (part != null && part.isPart && out.none { it.trim() == "#EXT-X-ENDLIST" }) out += "#EXT-X-ENDLIST"
-        if (muted.isEmpty() && kept == 0) return Pair(out.joinToString("\n"), null)
+        if (muted.isEmpty() && kept == 0) return Rewritten(out.joinToString("\n"), null)
 
         val available = HashSet<Int>()
+        var sure = true
         if (probe && muted.isNotEmpty()) {
             val unknown = mutableListOf<Int>()
             synchronized(lock) {
@@ -245,19 +252,24 @@ object VodUnmute {
             val results = HashMap<String, Boolean>()
             val batch = if (available.isEmpty()) unknown.take(4) else unknown
             val first = exist(batch.map { muted[it].absolute })
-            batch.forEachIndexed { n, k ->
-                results[muted[k].absolute] = first[n]
-                if (first[n]) available += k
+            // Sans réponse du CDN (coupure, serveur saturé) : muet pour cette
+            // fois, mais pas retenu. Compté « effacé », le passage restait muet
+            // jusqu'au redémarrage de l'app.
+            fun note(k: Int, served: Boolean?) {
+                if (served == null) {
+                    sure = false
+                    return
+                }
+                results[muted[k].absolute] = served
+                if (served) available += k
             }
+            batch.forEachIndexed { n, k -> note(k, first[n]) }
             val rest = unknown.drop(batch.size)
             if (rest.isNotEmpty()) {
-                if (first.any { it }) {
+                if (first.any { it == true }) {
                     val others = exist(rest.map { muted[it].absolute })
-                    rest.forEachIndexed { n, k ->
-                        results[muted[k].absolute] = others[n]
-                        if (others[n]) available += k
-                    }
-                } else {
+                    rest.forEachIndexed { n, k -> note(k, others[n]) }
+                } else if (sure) {
                     for (k in rest) results[muted[k].absolute] = false
                 }
             }
@@ -286,7 +298,7 @@ object VodUnmute {
             }
         }
         if (logged) Logger.info("UNMUTE", "Passages coupés : $summary", keyOf(base))
-        return Pair(out.joinToString("\n"), Outcome(available.size + kept, remaining))
+        return Rewritten(out.joinToString("\n"), Outcome(available.size + kept, remaining), sure)
     }
 
     /** Les originaux sont effacés au bout de quelques jours : la date du direct
@@ -301,18 +313,25 @@ object VodUnmute {
     private fun resolve(base: String, ref: String): String =
         if (ref.startsWith("http")) ref else androidx.media3.common.util.UriUtil.resolve(base, ref)
 
-    /** Le CDN sert-il ces fichiers ? HEAD en parallèle, huit à la fois. */
-    private fun exist(urls: List<String>): List<Boolean> {
+    /** Le CDN sert-il ces fichiers ? HEAD en parallèle, huit à la fois ;
+     *  null : on ne sait pas (pas de réponse, 429, 5xx). */
+    private fun exist(urls: List<String>): List<Boolean?> {
         if (urls.isEmpty()) return emptyList()
         return try {
             runBlocking(Dispatchers.IO) {
                 val gate = Semaphore(8)
-                urls.map { u -> async { gate.withPermit { Http.head(u, Config.TWITCH_HEADERS, timeout = 6) == 200 } } }.awaitAll()
+                urls.map { u -> async { gate.withPermit {
+                    when (Http.head(u, Config.TWITCH_HEADERS, timeout = 6)) {
+                        200 -> true
+                        null, 429, in 500..599 -> null
+                        else -> false
+                    }
+                } } }.awaitAll()
             }
         } catch (e: InterruptedException) {
             Logger.trace("UNMUTE", "Vérification des passages coupés interrompue", "${urls.size} fichiers")
             Thread.currentThread().interrupt()
-            urls.map { false }
+            urls.map { null }
         }
     }
 
