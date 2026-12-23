@@ -21,11 +21,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -53,6 +55,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -309,10 +312,22 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
         raids.joinTarget = null
         if (Features.enableRaids.value) nav.play(PlayRequest.Live(target))
     }
+    // Clavier ouvert (saisie du chat) : infos sous la vidéo, barre des points
+    // et bandeaux repliés, la place va à la barre de saisie et aux messages.
+    // Sans ça, sur un petit écran ou avec plusieurs bandeaux, le chat n'avait
+    // presque plus de hauteur et le texte tapé n'était plus visible.
+    // derivedStateOf : une recomposition à l'ouverture et à la fermeture,
+    // pas à chaque image de l'animation du clavier.
+    val imeInsets = WindowInsets.ime
+    val imeDensity = LocalDensity.current
+    val typing by remember(imeInsets, imeDensity) { derivedStateOf { imeInsets.getBottom(imeDensity) > 0 } }
+    LaunchedEffect(typing) {
+        if (typing) Logger.trace("PLAYER", "Clavier ouvert", "infos et bandeaux repliés")
+    }
     // `pointsShown` faux : barre des points masquée avec les infos sous la vidéo
     // (PlayerPrefs.autoHideInfo, portrait) ; bandeaux et épinglé restent.
     val extras: @Composable (Boolean) -> Unit = { pointsShown ->
-        if (liveLogin != null) {
+        if (liveLogin != null && !typing) {
             LiveExtras(points, events, pinned, raids,
                        onJoinRaid = { nav.play(PlayRequest.Live(it)) },
                        onOpenRewards = { rewardsOpen = true; Logger.trace("POINTS", "Récompenses ouvertes", liveLogin) },
@@ -427,7 +442,7 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
             PlayerVideoOverlay(session)
             PlayerTopOverlay(session, nav, raids.raid)
         }
-        AnimatedVisibility(infoShown, enter = expandVertically(), exit = shrinkVertically()) {
+        AnimatedVisibility(infoShown && !typing, enter = expandVertically(), exit = shrinkVertically()) {
             Column(Modifier.holdInfoOnTouch()) {
                 BroadcastBar(session)
                 InfoBar(session, nav)

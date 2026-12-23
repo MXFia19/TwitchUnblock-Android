@@ -398,6 +398,11 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   et jamais pour un abonné d'après la session (`user.self.subscriptionBenefit`, lu seulement quand la chaîne
   propose cette récompense). Le message revient par l'IRC : `highlighted-message` sur fond jaune (déjà là),
   `skip-subs-mode-message` comme un message normal. Pas encore en arabe : l'app Android n'a pas cette langue.
+- **Saisie du chat cachée par le clavier (23 décembre 2026)** 🧪 : le chat n'avait que la hauteur laissée sous la
+  vidéo, les infos, la barre des points et les bandeaux (épinglé, drops…), moins le clavier ; sur un petit écran ou
+  une chaîne à plusieurs bandeaux, la barre de saisie était écrasée et le texte tapé ne se voyait plus. Clavier
+  ouvert (`WindowInsets.ime`, PlayerScreen) : infos sous la vidéo, barre des points et bandeaux repliés, en portrait,
+  en paysage et en mode flex ; ils reviennent à la fermeture du clavier.
 - **Mode flex revu, trois réglages pour masquer (22 décembre 2026)** 🧪 (comme l'iPhone et le site) :
   - *Mode flex* : barres du système masquées dans cette pose (l'effet de PlayerScreen sur les barres suit aussi
     `rememberFlexFold`) ; FlexControls en tuiles (FlexTile, gris 11 % sur noir) : −10 s, lecture/pause, +10 s
