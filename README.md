@@ -385,6 +385,19 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   - *Android TV* : écran « Le live est terminé » (Voir les VODs, Réessayer) au lieu de la dernière image figée, et
     lecture relancée seule au retour du réseau.
   - *Emotes globales* : une source (7TV, BTTV ou FFZ) sans réponse est redemandée, au plus toutes les 2 min.
+- **Récompenses automatiques de Twitch (23 décembre 2026)** 🧪 (comme l'iPhone et le site) : « Mettre mon message en
+  évidence » (`SEND_HIGHLIGHTED_MESSAGE`) et « Envoyer un message en mode abonnés » (`SINGLE_MESSAGE_BYPASS_SUB_MODE`)
+  dans la liste des récompenses, triées avec celles de la chaîne. Lues avec elles (`automaticRewards`, lecture
+  publique) : allumées seulement, prix `cost` ou `defaultCost` (prix gardé par la chaîne), couleur et image de
+  Twitch. Envoi (ChannelPoints.sendMessage) par `sendHighlightedChatMessage` ou
+  `sendChatMessageThroughSubscriberMode`, écrites comme le rachat (même jeton d'intégrité, valeurs passées par
+  `Gql.str`), au prix lu ; erreur `SendCopoMessageError` repérée par ses mots (MISMATCH, COOLDOWN…). Message d'une
+  ligne, 500 points de code au plus, compteur dans la fenêtre (AutoReward.message). Le mode abonnés n'est proposé
+  que si le chat l'est (`subs-only` du ROOMSTATE, ou les réglages du chat) et que le USERSTATE du compte n'a ni
+  badge d'abonné ou de fondateur (ni `badge-info`), ni modérateur, ni VIP, ni la chaîne (`ChatClient.subsExempt`),
+  et jamais pour un abonné d'après la session (`user.self.subscriptionBenefit`, lu seulement quand la chaîne
+  propose cette récompense). Le message revient par l'IRC : `highlighted-message` sur fond jaune (déjà là),
+  `skip-subs-mode-message` comme un message normal. Pas encore en arabe : l'app Android n'a pas cette langue.
 - **Mode flex revu, trois réglages pour masquer (22 décembre 2026)** 🧪 (comme l'iPhone et le site) :
   - *Mode flex* : barres du système masquées dans cette pose (l'effet de PlayerScreen sur les barres suit aussi
     `rememberFlexFold`) ; FlexControls en tuiles (FlexTile, gris 11 % sur noir) : −10 s, lecture/pause, +10 s
@@ -553,7 +566,7 @@ Une seule APK pour le téléphone, la tablette et Android TV (la TV a sa propre 
 #### Compte Twitch, session web, points et drops
 - **Connexion par code** (twitch.tv/activate dans le navigateur ou dans une page de l'app) ; jusqu'à 5 comptes gardés, **Changer de compte** : Paramètres → Compte.
 - **Session web (points)** : Paramètres → Compte ; vérifiée au lancement (une session d'un autre compte est retirée), rappel sur l'accueil.
-- **Points de chaîne** : solde, gains, coffres réclamés tout seuls, récompenses ; bouton « Obtenir le bonus » avec une roue, grisé jusqu'à la réponse de Twitch ; suivi des points (Paramètres → Points, drops et prédictions → Points de chaîne) ; **Drops** (même groupe) ; **Regarder sans pub avec mon abonnement**.
+- **Points de chaîne** : solde, gains, coffres réclamés tout seuls, récompenses, avec celles de Twitch 🧪 : **Mettre mon message en évidence** (ton message ressort dans le chat) et **Envoyer un message en mode abonnés** (seulement quand le chat est réservé aux abonnés et que tu ne peux pas y écrire), un message de 500 caractères au plus ; bouton « Obtenir le bonus » avec une roue, grisé jusqu'à la réponse de Twitch ; suivi des points (Paramètres → Points, drops et prédictions → Points de chaîne) ; **Drops** (même groupe) ; **Regarder sans pub avec mon abonnement**.
 - **Rétrospective Twitch** (Paramètres → Points, drops et prédictions → Rétrospective Twitch, session web) : ton année sur Twitch comme twitch.tv/annual-recap — heures regardées, jours, messages, subs offerts, trains de la Hype, clips, chaînes les plus regardées **avec leurs heures** (touchée : sa page s'ouvre), catégories (touchée : sa page), emotes, et la partie streamer si tu streames. Années passées (depuis 2023) en puces ; la nouvelle année arrive toute seule chaque décembre (requête qui s'adapte aux champs de Twitch, comme l'iPhone et le site). Quand la nouvelle sort (vérifié en décembre, et en janvier pour l'année d'avant), une carte de l'accueil l'annonce : « Voir ma rétrospective » l'ouvre, ✕ la retire jusqu'à l'an prochain ; plus de carte une fois cette année ouverte, et elle se masque dans Personnaliser (Accueil · cartes).
 - **Sans compte Twitch** (Paramètres → Général) masque tout ce qui demande un compte.
 

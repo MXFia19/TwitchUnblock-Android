@@ -397,7 +397,7 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
                     // Même condition qu'en portrait : pas de récompenses tant que
                     // le direct n'est pas prêt (celles de l'ancienne chaîne).
                     if (rewardsOpen && liveLogin != null) {
-                        RewardsPanel(points, Modifier.weight(1f), onClose = { rewardsOpen = false }) { nav.push(Screen.WebLogin) }
+                        RewardsPanel(points, Modifier.weight(1f), chat = chat, onClose = { rewardsOpen = false }) { nav.push(Screen.WebLogin) }
                     } else {
                         extras(true)
                         ChatPanel(chat, Modifier.weight(1f), onOpenChannel = { nav.push(Screen.Channel(it)) }, translucent = overlay) {
@@ -435,7 +435,7 @@ fun PlayerScreen(session: PlaybackSession, nav: Navigator) {
         }
         when {
             rewardsOpen && liveLogin != null ->
-                RewardsPanel(points, Modifier.weight(1f).navigationBarsPadding(), onClose = { rewardsOpen = false }) {
+                RewardsPanel(points, Modifier.weight(1f).navigationBarsPadding(), chat = chat, onClose = { rewardsOpen = false }) {
                     nav.push(Screen.WebLogin)
                 }
             chat != null && AppState.showChat -> {
@@ -537,7 +537,7 @@ private fun FlexPlayer(session: PlaybackSession, nav: Navigator, fold: FlexFold,
             }
             when {
                 rewardsOpen && liveLogin != null ->
-                    RewardsPanel(points, Modifier.weight(1f).navigationBarsPadding(), onClose = { setRewardsOpen(false) }) {
+                    RewardsPanel(points, Modifier.weight(1f).navigationBarsPadding(), chat = chat, onClose = { setRewardsOpen(false) }) {
                         nav.push(Screen.WebLogin)
                     }
                 chat != null && AppState.showChat -> {

@@ -76,6 +76,12 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
      *  broadcaster du USERSTATE) : outils de modération de la fiche. */
     var isModerator by mutableStateOf(false)
         private set
+    /** Le mode abonnés ne bloque pas le compte : abonné ou fondateur (badges
+     *  ou badge-info), modérateur, VIP ou la chaîne, d'après le USERSTATE ;
+     *  null tant que Twitch ne l'a pas dit (chat anonyme, pas encore rejoint).
+     *  Récompense « message en mode abonnés » (RewardsPanel). */
+    var subsExempt by mutableStateOf<Boolean?>(null)
+        private set
     /** Chaîne suivie en direct par BetterTTV (emotes ajoutées, BTTV Pro). */
     private var bttvChannel: String? = null
 
@@ -158,6 +164,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         connected = false
         canSend = false
         isModerator = false
+        subsExempt = null
     }
 
     /** Bandeau « Réessayer avec mon compte » : Twitch ne dit rien d'un déban
@@ -234,6 +241,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         readOnly = true
         canSend = false
         anonymous = true
+        subsExempt = null
         readOnlyKey()?.let { readOnlyKeys.add(it) }
         add(system(AppState.t("chat_ban_switched")))
         Logger.warn("CHAT", "Compte refusé dans #$channel (banni)", "lecture seule, sans compte")
@@ -301,6 +309,7 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         val gen = ++generation
         // Modérateur ou non : redit par le USERSTATE de cette connexion.
         isModerator = false
+        subsExempt = null
         val token = if (anonymous) null else AppState.token
         val login = AppState.user?.login
         usedToken = token
@@ -431,6 +440,10 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
                             it.startsWith("moderator/") || it.startsWith("lead_moderator/") || it.startsWith("broadcaster/")
                         }
                         if (isModerator != wasModerator) Logger.info("CHAT", "Modération du chat", "#$channel · " + (if (isModerator) "oui" else "non"))
+                        val info = line.tags["badge-info"].orEmpty().split(',')
+                        subsExempt = if (usedToken == null || readOnly) null else
+                            myBadges.any { b -> SUBS_EXEMPT.any { b.startsWith(it) } } ||
+                                info.any { it.startsWith("subscriber/") || it.startsWith("founder/") }
                     }
                     line.tags["display-name"]?.takeIf { it.isNotEmpty() }?.let { myName = it }
                     // Jeux d'emotes du compte : « Mes emotes », emotes d'abonné
@@ -910,6 +923,8 @@ class ChatClient(val channel: String, private val scope: CoroutineScope) {
         /** Couples « compte#chaîne » refusés pendant cette séance : rouvrir le
          *  chat (multi-live, retour au direct) repart directement sans compte. */
         private val readOnlyKeys = HashSet<String>()
+        /** Badges du USERSTATE qui laissent écrire en mode abonnés. */
+        private val SUBS_EXEMPT = listOf("subscriber/", "founder/", "moderator/", "lead_moderator/", "vip/", "broadcaster/")
         /** Au-delà (chat très rapide retardé d'une minute), les plus anciens
          *  sortent en avance plutôt que de grossir sans fin. */
         private const val MAX_PENDING = 1500

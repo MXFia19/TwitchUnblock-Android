@@ -1,0 +1,41 @@
+{
+  "_indirect": {
+    "keys": ["points_auto_highlight", "points_auto_highlight_sub", "points_auto_submode", "points_auto_submode_sub"]
+  },
+  "points_auto_highlight": {
+    "fr": "Mettre mon message en évidence",
+    "en": "Highlight My Message",
+    "es": "Destacar mi mensaje",
+    "ru": "Выделить моё сообщение",
+    "it": "Evidenzia il mio messaggio",
+    "ja": "メッセージをハイライト",
+    "zh-Hant": "醒目提示我的訊息"
+  },
+  "points_auto_highlight_sub": {
+    "fr": "Ton message ressort dans le chat",
+    "en": "Your message stands out in chat",
+    "es": "Tu mensaje destaca en el chat",
+    "ru": "Ваше сообщение выделится в чате",
+    "it": "Il tuo messaggio risalta nella chat",
+    "ja": "メッセージがチャットで目立ちます",
+    "zh-Hant": "你的訊息會在聊天室中特別醒目"
+  },
+  "points_auto_submode": {
+    "fr": "Envoyer un message en mode abonnés",
+    "en": "Send a Message in Sub-Only Mode",
+    "es": "Enviar un mensaje en el modo solo para suscriptores",
+    "ru": "Отправить сообщение в режиме только для подписчиков",
+    "it": "Invia un messaggio in modalità solo abbonati",
+    "ja": "サブスクライバー限定モードでメッセージを送信",
+    "zh-Hant": "在僅限訂閱者模式中傳送訊息"
+  },
+  "points_auto_submode_sub": {
+    "fr": "Le chat est réservé aux abonnés : envoie quand même un message",
+    "en": "Chat is subscriber-only: send one message anyway",
+    "es": "El chat es solo para suscriptores: envía un mensaje igualmente",
+    "ru": "Чат только для подписчиков: всё равно отправьте одно сообщение",
+    "it": "La chat è riservata agli abbonati: invia comunque un messaggio",
+    "ja": "チャットはサブスクライバー限定です：それでもメッセージを1件送信",
+    "zh-Hant": "聊天室僅限訂閱者：仍可傳送一則訊息"
+  }
+}

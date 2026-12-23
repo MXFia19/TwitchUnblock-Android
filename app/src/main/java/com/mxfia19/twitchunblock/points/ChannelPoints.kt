@@ -39,8 +39,58 @@ data class ChannelReward(
     val prompt: String?,
     val backgroundColor: String,
     val imageUrl: String?,
+    /** Récompense automatique de Twitch (null : récompense de la chaîne). */
+    val auto: AutoReward? = null,
 ) {
     val canRedeem: Boolean get() = isEnabled && isInStock && !isPaused
+    /** Nom affiché : celui de la chaîne, ou le nôtre (traduit) pour une
+     *  récompense automatique. */
+    val displayTitle: String get() = auto?.let { AppState.t(it.titleKey) } ?: title
+}
+
+/** Récompenses automatiques de Twitch gardées : un message envoyé avec des
+ *  points, par sa propre mutation (erreur SendCopoMessageError). */
+enum class AutoReward(val type: String, val mutation: String, val titleKey: String, val subKey: String) {
+    /** « Highlight My Message » : le message arrive surligné dans le chat. */
+    HIGHLIGHT("SEND_HIGHLIGHTED_MESSAGE", "sendHighlightedChatMessage", "points_auto_highlight", "points_auto_highlight_sub"),
+    /** « Send a Message in Sub-Only Mode » : un message malgré le mode abonnés. */
+    SUB_MODE("SINGLE_MESSAGE_BYPASS_SUB_MODE", "sendChatMessageThroughSubscriberMode", "points_auto_submode", "points_auto_submode_sub");
+
+    companion object {
+        /** Longueur d'un message, en points de code. */
+        const val MAX_MESSAGE = 500
+
+        fun of(type: String?): AutoReward? = AutoReward.entries.firstOrNull { it.type == type }
+
+        /** Message tel qu'il part : une ligne (espaces et retours à la ligne
+         *  repliés en un espace, caractères de contrôle retirés), bords coupés,
+         *  500 points de code au plus (un emoji n'est jamais coupé en deux). */
+        fun message(input: String): String {
+            val out = StringBuilder()
+            var count = 0
+            var space = false
+            var i = 0
+            while (i < input.length) {
+                val cp = input.codePointAt(i)
+                i += Character.charCount(cp)
+                if (Character.isWhitespace(cp) || Character.isSpaceChar(cp)) {
+                    space = out.isNotEmpty()
+                    continue
+                }
+                if (Character.isISOControl(cp)) continue
+                if (space) {
+                    if (count + 2 > MAX_MESSAGE) break
+                    out.append(' ')
+                    count++
+                    space = false
+                }
+                if (count >= MAX_MESSAGE) break
+                out.appendCodePoint(cp)
+                count++
+            }
+            return out.toString()
+        }
+    }
 }
 
 /**
@@ -74,6 +124,10 @@ class ChannelPoints(private val scope: CoroutineScope) {
      *  montre une roue et ne répond plus jusqu'au résultat. */
     var claiming by mutableStateOf(false)
         private set
+    /** Compte abonné à la chaîne (session web) : lu seulement quand la chaîne
+     *  propose le message en mode abonnés ; null tant qu'on ne sait pas. */
+    var subscribed by mutableStateOf<Boolean?>(null)
+        private set
 
     private var channelLogin = ""
     private var channelId = ""
@@ -99,6 +153,7 @@ class ChannelPoints(private val scope: CoroutineScope) {
         balanceKnown = false
         pendingClaimId = null
         lastGain = 0
+        subscribed = null
         loading = true
         error = null
         jobs += scope.launch {
@@ -115,6 +170,9 @@ class ChannelPoints(private val scope: CoroutineScope) {
                 balanceKnown = true
                 pendingClaimId = b.second?.takeIf { it !in failedClaims }
             }
+            // Message en mode abonnés : jamais pour un abonné (ses points
+            // seraient perdus), même quand le chat ne le dit pas encore.
+            if (rewards.any { it.auto == AutoReward.SUB_MODE }) fetchSubscribed()?.let { if (gen == generation) subscribed = it }
             loading = false
             if (gen != generation) return@launch
             if (needsWebLogin) return@launch
@@ -261,6 +319,14 @@ class ChannelPoints(private val scope: CoroutineScope) {
             error = "${AppState.t("points_missing")} ${format(missing)} ${AppState.tn("points_unit", missing)}"
             return false
         }
+        reward.auto?.let { auto ->
+            redeeming = reward.id
+            try {
+                return sendMessage(reward, auto, input.orEmpty())
+            } finally {
+                redeeming = null
+            }
+        }
         redeeming = reward.id
         try {
             // Anti-triche : coût, titre et invite identiques à la récompense.
@@ -289,6 +355,39 @@ class ChannelPoints(private val scope: CoroutineScope) {
         } finally {
             redeeming = null
         }
+    }
+
+    /** Récompense automatique : le message part par sa mutation, au prix lu
+     *  (un autre prix : refusée par Twitch), avec le jeton d'intégrité. Il
+     *  revient ensuite tout seul dans le chat par l'IRC (msg-id
+     *  highlighted-message ou skip-subs-mode-message). */
+    private suspend fun sendMessage(reward: ChannelReward, auto: AutoReward, input: String): Boolean {
+        val message = AutoReward.message(input)
+        if (message.isEmpty()) return false
+        if (auto == AutoReward.SUB_MODE && subscribed == true) {
+            Logger.info("POINTS", "Message en mode abonnés pas envoyé", "compte abonné")
+            error = AppState.t("err_reward_not_found")
+            return false
+        }
+        val mutation = "mutation { ${auto.mutation}(input: { channelID: \"${Gql.str(channelId)}\", " +
+            "cost: ${reward.cost}, message: \"${Gql.str(message)}\", transactionID: \"${UUID.randomUUID()}\" }) " +
+            "{ error { code } } }"
+        val result = WebGql.mutation(WebGql.written(mutation), token, "redeem")?.obj("data")?.obj(auto.mutation)
+        if (result == null) {
+            Logger.warn("POINTS", "Message sans réponse", auto.type)
+            error = AppState.t("points_network_error")
+            return false
+        }
+        result.obj("error")?.str("code")?.let { code ->
+            Logger.warn("POINTS", "Message refusé", "${auto.type} · $code")
+            error = messageError(code)
+            return false
+        }
+        balance = maxOf(0, balance - reward.cost)
+        error = null
+        Logger.success("POINTS", "Message envoyé avec des points",
+                       "${auto.type} · ${message.codePointCount(0, message.length)} caractères · ${reward.cost} pts")
+        return true
     }
 
     /** Pari placé ailleurs (prédiction) : le solde suit tout de suite. */
@@ -383,6 +482,8 @@ class ChannelPoints(private val scope: CoroutineScope) {
     private suspend fun fetchRewards(): List<ChannelReward> {
         val q = "{ channel(name: \"${Gql.str(channelLogin)}\") { communityPointsSettings { isEnabled customRewards { " +
             "id title cost isEnabled isPaused isInStock isUserInputRequired prompt backgroundColor " +
+            "image { url2x } defaultImage { url2x } } " +
+            "automaticRewards { id type cost defaultCost isEnabled isHiddenForSubs backgroundColor defaultBackgroundColor " +
             "image { url2x } defaultImage { url2x } } } } }"
         val json = Gql.raw(q)
         val settings = json?.obj("data")?.obj("channel")?.obj("communityPointsSettings")
@@ -390,8 +491,33 @@ class ChannelPoints(private val scope: CoroutineScope) {
             if (json?.has("errors") == true) Logger.warn("POINTS", "Récompenses refusées", "${Gql.errorSummary(json)} · $channelLogin")
             return emptyList()
         }
+        if (json?.has("errors") == true) Logger.debug("POINTS", "Récompenses lues avec des erreurs", "${Gql.errorSummary(json)} · $channelLogin")
         if (settings.bool("isEnabled") != true) return emptyList()
-        return settings.arr("customRewards")?.objects().orEmpty().mapNotNull { r ->
+        return customRewards(settings) + automaticRewards(settings)
+    }
+
+    /** Récompenses automatiques allumées : message mis en évidence et message
+     *  en mode abonnés (les autres types ne sont pas gardés). Prix null : celui
+     *  de Twitch par défaut (la chaîne ne l'a pas changé). */
+    private fun automaticRewards(settings: JSONObject): List<ChannelReward> =
+        settings.arr("automaticRewards")?.objects().orEmpty().mapNotNull { r ->
+            val auto = AutoReward.of(r.str("type")) ?: return@mapNotNull null
+            if (r.bool("isEnabled") != true) return@mapNotNull null
+            val id = r.str("id") ?: return@mapNotNull null
+            val cost = (r.int("cost") ?: r.int("defaultCost"))?.takeIf { it > 0 } ?: return@mapNotNull null
+            val color = r.str("backgroundColor")?.takeIf { it.isNotBlank() } ?: r.str("defaultBackgroundColor")
+            ChannelReward(
+                id, auto.type, cost,
+                isEnabled = true, isInStock = true, isPaused = false,
+                isUserInputRequired = true, prompt = null,
+                backgroundColor = (color ?: "9147FF").trimStart('#'),
+                imageUrl = r.obj("image")?.str("url2x") ?: r.obj("defaultImage")?.str("url2x"),
+                auto = auto,
+            )
+        }.distinctBy { it.auto }
+
+    private fun customRewards(settings: JSONObject): List<ChannelReward> =
+        settings.arr("customRewards")?.objects().orEmpty().mapNotNull { r ->
             val id = r.str("id") ?: return@mapNotNull null
             val title = r.str("title") ?: return@mapNotNull null
             val cost = r.int("cost") ?: return@mapNotNull null
@@ -406,7 +532,6 @@ class ChannelPoints(private val scope: CoroutineScope) {
                 imageUrl = r.obj("image")?.str("url2x") ?: r.obj("defaultImage")?.str("url2x"),
             )
         }.filter { it.isEnabled }
-    }
 
     /** (solde, coffre) ; null si Twitch n'a pas répondu (le solde affiché reste). */
     private suspend fun fetchBalance(quiet: Boolean): Pair<Int, String?>? {
@@ -449,6 +574,30 @@ class ChannelPoints(private val scope: CoroutineScope) {
         "PROPERTIES_MISMATCH" -> AppState.t("err_properties_mismatch")
         "STREAM_NOT_LIVE" -> AppState.t("err_stream_offline")
         else -> "${AppState.t("points_error")} : $code"
+    }
+
+    /** Abonné à la chaîne (session web) ; null si Twitch ne répond pas. */
+    private suspend fun fetchSubscribed(): Boolean? {
+        if (token.isEmpty()) return null
+        val self = auth("{ user(login: \"${Gql.str(channelLogin)}\") { self { subscriptionBenefit { id } } } }")
+            ?.obj("user")?.obj("self") ?: return null
+        return self.obj("subscriptionBenefit") != null
+    }
+
+    /** Refus d'un message envoyé avec des points (SendCopoMessageError) :
+     *  codes repérés par leurs mots, message générique sinon. */
+    private fun messageError(code: String): String {
+        val c = code.uppercase()
+        return when {
+            c.contains("NOT_ENOUGH") -> AppState.t("err_not_enough")
+            c.contains("MISMATCH") -> AppState.t("err_properties_mismatch")
+            c.contains("COOLDOWN") || c.contains("LIMIT") -> AppState.t("err_cooldown")
+            c == "CHANNEL_POINTS_DISABLED" -> AppState.t("err_points_disabled")
+            c.contains("DISABLED") || c.contains("NOT_FOUND") || c.contains("UNAVAILABLE") -> AppState.t("err_reward_not_found")
+            c.contains("BANNED") -> AppState.t("chat_rej_banned")
+            c.contains("DUPLICATE") -> AppState.t("chat_rej_duplicate")
+            else -> "${AppState.t("points_error")} : $code"
+        }
     }
 
     companion object {

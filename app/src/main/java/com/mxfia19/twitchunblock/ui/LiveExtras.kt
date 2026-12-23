@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.mxfia19.twitchunblock.chat.ChatClient
 import com.mxfia19.twitchunblock.chat.ChatOptions
 import com.mxfia19.twitchunblock.chat.ChatToken
 import com.mxfia19.twitchunblock.core.AppState
@@ -71,6 +72,7 @@ import com.mxfia19.twitchunblock.events.LivePrediction
 import com.mxfia19.twitchunblock.events.PinnedChat
 import com.mxfia19.twitchunblock.events.PinnedWatcher
 import com.mxfia19.twitchunblock.events.RaidWatcher
+import com.mxfia19.twitchunblock.points.AutoReward
 import com.mxfia19.twitchunblock.points.ChannelPoints
 import com.mxfia19.twitchunblock.points.ChannelReward
 import com.mxfia19.twitchunblock.web.WebSession
@@ -568,12 +570,25 @@ private fun PointsBar(points: ChannelPoints, events: LiveEvents, onOpenRewards: 
     }
 }
 
-/** Récompenses de la chaîne, à la place du chat tant qu'il est ouvert. */
+/** Récompenses montrées : « message en mode abonnés » seulement quand il
+ *  sert, chat réservé aux abonnés et compte qui ne peut pas y écrire (ni
+ *  abonné ni fondateur, ni modérateur, ni VIP, ni la chaîne : USERSTATE du
+ *  chat, et l'abonnement lu avec la session web). */
+private fun shownRewards(points: ChannelPoints, chat: ChatClient?): List<ChannelReward> {
+    val subMode = chat != null && chat.modes.subsOnly && chat.subsExempt == false && points.subscribed != true &&
+        !AppState.isOwnChannel(chat.channel)
+    return if (subMode) points.rewards else points.rewards.filter { it.auto != AutoReward.SUB_MODE }
+}
+
+/** Récompenses de la chaîne, à la place du chat tant qu'il est ouvert.
+ *  `chat` : modes du salon et badges du compte (message en mode abonnés). */
 @Composable
-fun RewardsPanel(points: ChannelPoints, modifier: Modifier = Modifier, onClose: () -> Unit, onWebLogin: () -> Unit) {
+fun RewardsPanel(points: ChannelPoints, modifier: Modifier = Modifier, chat: ChatClient? = null, onClose: () -> Unit,
+                 onWebLogin: () -> Unit) {
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf<ChannelReward?>(null) }
     var done by remember { mutableStateOf<String?>(null) }
+    val rewards = shownRewards(points, chat)
     Column(modifier.background(TU.bg)) {
         Row(Modifier.fillMaxWidth().background(TU.surface).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(AppState.t("points_title"), color = TU.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -593,18 +608,18 @@ fun RewardsPanel(points: ChannelPoints, modifier: Modifier = Modifier, onClose: 
         done?.let { Text(it, color = TU.success, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
         points.error?.let { Text(it, color = TU.live, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
         when {
-            points.loading && points.rewards.isEmpty() -> Text(AppState.t("points_loading"), color = TU.muted, fontSize = 13.sp,
-                                                               modifier = Modifier.padding(14.dp))
-            points.rewards.isEmpty() -> Text(AppState.t("points_none"), color = TU.muted, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
+            points.loading && rewards.isEmpty() -> Text(AppState.t("points_loading"), color = TU.muted, fontSize = 13.sp,
+                                                        modifier = Modifier.padding(14.dp))
+            rewards.isEmpty() -> Text(AppState.t("points_none"), color = TU.muted, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(points.rewards, key = { it.id }) { r ->
+                items(rewards, key = { it.id }) { r ->
                     RewardRow(r, points) {
                         if (r.isUserInputRequired) {
                             asking = r
                         } else {
                             scope.launch {
                                 done = null
-                                if (points.redeem(r, null)) done = AppState.t("fc_points_redeemed").replace("{t}", r.title)
+                                if (points.redeem(r, null)) done = AppState.t("fc_points_redeemed").replace("{t}", r.displayTitle)
                             }
                         }
                     }
@@ -615,15 +630,33 @@ fun RewardsPanel(points: ChannelPoints, modifier: Modifier = Modifier, onClose: 
     val r = asking
     if (r != null) {
         var text by remember(r.id) { mutableStateOf("") }
+        // Récompense automatique : un message du chat, 500 caractères (points
+        // de code) au plus, avec un compteur.
+        val auto = r.auto
+        val length = text.codePointCount(0, text.length)
         AlertDialog(
             onDismissRequest = { asking = null },
-            title = { Text(r.title) },
+            title = { Text(r.displayTitle) },
             text = {
                 Column {
-                    r.prompt?.takeIf { it.isNotEmpty() }?.let { Text(it, color = TU.muted, fontSize = 13.sp) }
-                    OutlinedTextField(value = text, onValueChange = { if (it.length <= 200) text = it },
+                    val hint = if (auto != null) AppState.t(auto.subKey) else r.prompt
+                    hint?.takeIf { it.isNotEmpty() }?.let { Text(it, color = TU.muted, fontSize = 13.sp) }
+                    OutlinedTextField(value = text,
+                                      onValueChange = {
+                                          if (auto == null) {
+                                              if (it.length <= 200) text = it
+                                          } else {
+                                              val n = it.codePointCount(0, it.length)
+                                              text = if (n <= AutoReward.MAX_MESSAGE) it
+                                                     else it.substring(0, it.offsetByCodePoints(0, AutoReward.MAX_MESSAGE))
+                                          }
+                                      },
                                       placeholder = { Text(AppState.t("points_input_ph"), color = TU.muted) },
                                       colors = fieldColors(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    if (auto != null) {
+                        Text("$length/${AutoReward.MAX_MESSAGE}", color = TU.muted, fontSize = 11.sp,
+                             modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
+                    }
                 }
             },
             confirmButton = {
@@ -631,9 +664,11 @@ fun RewardsPanel(points: ChannelPoints, modifier: Modifier = Modifier, onClose: 
                     asking = null
                     scope.launch {
                         done = null
-                        if (points.redeem(r, text)) done = AppState.t("fc_points_redeemed").replace("{t}", r.title)
+                        if (points.redeem(r, text)) done = AppState.t("fc_points_redeemed").replace("{t}", r.displayTitle)
                     }
-                }, enabled = text.isNotBlank()) { Text(AppState.t("points_redeem"), color = TU.primary) }
+                }, enabled = if (auto != null) AutoReward.message(text).isNotEmpty() else text.isNotBlank()) {
+                    Text(AppState.t("points_redeem"), color = TU.primary)
+                }
             },
             dismissButton = { TextButton(onClick = { asking = null }) { Text(AppState.t("sleep_cancel"), color = TU.text) } },
             containerColor = TU.surface, titleContentColor = TU.text, textContentColor = TU.text,
@@ -652,7 +687,9 @@ private fun RewardRow(r: ChannelReward, points: ChannelPoints, onRedeem: () -> U
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(r.title, color = TU.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(r.displayTitle, color = TU.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Récompense automatique de Twitch : ce qu'elle fait, sous le nom.
+            r.auto?.let { Text(AppState.t(it.subKey), color = TU.muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             Text("◎ " + ChannelPoints.format(r.cost), color = purple, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         val status = when {
