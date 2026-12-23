@@ -1,6 +1,8 @@
 package com.mxfia19.twitchunblock.core
 
 import android.os.SystemClock
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
@@ -14,7 +16,8 @@ import java.util.concurrent.ConcurrentHashMap
  * /api/proxy que l'app fabrique elle-même le reçoivent ici
  * (Workers.proxiedPlaylist). Sans jeton, l'adresse part sans : rien ne casse
  * tant que le serveur ne l'exige pas. Jamais vers un autre serveur (pas même
- * le Worker personnel, qui a sa propre clé), jamais écrit dans le journal.
+ * le Worker personnel, qui a sa propre clé), redirections comprises, à
+ * l'envoi (TokenGuard) comme à la réception (note) ; jamais écrit dans le journal.
  * Comme le site et l'iPhone.
  */
 object ProxyToken {
@@ -69,10 +72,16 @@ object ProxyToken {
 
     private fun isOurs(base: String) = base.trimEnd('/') in ourBases()
 
+    /** Adresse d'un de nos serveurs (protocole, hôte et port). */
+    fun isOurs(url: HttpUrl): Boolean =
+        ourBases().any { base -> base.toHttpUrlOrNull()?.let { TokenGuard.sameServer(url, it) } == true }
+
     /** Jeton d'une réponse JSON de `base` : rien sans `tu` (serveur ancien,
-     *  fonction coupée) ni d'un serveur qui n'est pas à nous. */
-    fun note(json: JSONObject?, base: String) {
-        if (json == null || !isOurs(base)) return
+     *  fonction coupée) ni d'un serveur qui n'est pas à nous. `answered` :
+     *  l'adresse qui a vraiment répondu (HttpResult.url) ; une redirection
+     *  vers un autre serveur ne remplace pas notre jeton. */
+    fun note(json: JSONObject?, base: String, answered: HttpUrl?) {
+        if (json == null || !isOurs(base) || answered == null || !isOurs(answered)) return
         val v = json.str("tu") ?: return
         val exp = json.long("tuExp") ?: return
         keep(v, exp)
@@ -111,7 +120,7 @@ object ProxyToken {
         askedAt[root] = now
         val r = Http.get("$root/api/token", timeout = 4)
         val json = if (r?.code == 200) parseJson(r.body) else null
-        note(json, root)
+        note(json, root, r?.url)
         if (json?.str("tu") == null) Logger.trace("PROXY", "Jeton de séance indisponible", "${r?.code ?: "réseau"} · $root")
     }
 

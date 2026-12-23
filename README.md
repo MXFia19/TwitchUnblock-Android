@@ -227,6 +227,11 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
 - **Jeton de séance du proxy** (`core/ProxyToken.kt`, comme le site et l'iPhone) : le `tu` des réponses du Worker et
   de nos relais (ou de `GET /api/token`, 4 s, une fois) est gardé 24 h et ajouté aux adresses `/api/proxy` que l'app
   fabrique ; leurs liens et playlists le portent déjà. Sans jeton, rien ne change. 🧪
+  - *Redirections* 🧪 (`core/TokenGuard.kt`, comme l'iPhone) : une adresse qui porte le jeton n'en suit une que vers
+    le même serveur ou entre nos serveurs, et un jeton arrivé d'un autre serveur n'est pas gardé. Le lecteur et les
+    téléchargements aussi : ces adresses-là passent par OkHttp (`player/TokenDataSource.kt`), les autres par
+    `DefaultHttpDataSource` comme avant. Pas couvert : un Chromecast, qui lit l'adresse lui-même.
+    Tests : `gradle :app:testDebugUnitTest` (`test-proxy-token.yml`).
 - **Suggestions du 30 novembre 2026** (comme l'iPhone et le site) :
   - *Appui long sur l'image* (fb_mx2aancv) : 2× tant que le doigt reste posé (0,45 s sans bouger, pas sur un
     bouton), puis la vitesse d'avant ; la vitesse retenue des VODs ne change pas (PlayerSpeed.beginBoost). VOD,

@@ -73,7 +73,7 @@ object Workers {
             // Jeton de séance du proxy (« tu ») des réponses qui en portent un.
             val json = parseJson(r.body)
             if (json == null) Logger.warn("WORKER", "Réponse du Worker illisible", "${path.substringBefore('?')} · ${r.body.length} caractères")
-            return json?.also { ProxyToken.note(it, base) }
+            return json?.also { ProxyToken.note(it, base, r.url) }
         }
         Logger.warn("WORKER", "Aucun Worker n'a répondu", path.substringBefore('?'))
         return null
@@ -94,6 +94,8 @@ object Workers {
                 markFailure(base, r.body, bases.size)
                 continue
             }
+            // Il renvoie vers un autre serveur (TokenGuard ne suit pas) : le suivant.
+            if (r.code in 300..399) continue
             val ok = r.code == 200 && r.body.startsWith("#EXTM3U")
             if (!ok) Logger.warn("WORKER", "Proxy du Worker : playlist refusée", "HTTP ${r.code} · ${shown(base)}")
             return if (ok) base else null

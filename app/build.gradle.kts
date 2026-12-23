@@ -67,6 +67,9 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     lint {
         abortOnError = false
         checkReleaseBuilds = false
@@ -95,6 +98,8 @@ dependencies {
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("androidx.media3:media3-database:1.4.1")
     implementation("androidx.media3:media3-datasource:1.4.1")
+    // Lecteur : adresses avec le jeton du proxy, redirections contrôlées (TokenDataSource.kt).
+    implementation("androidx.media3:media3-datasource-okhttp:1.4.1")
     // Chromecast : récepteur par défaut de Google, appareils du réseau (MediaRouter).
     implementation("com.google.android.gms:play-services-cast-framework:21.4.0")
     implementation("androidx.mediarouter:mediarouter:1.7.0")
@@ -106,4 +111,9 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     // Pliables : position du pli et pose « flex » (lecteur, FlexMode.kt).
     implementation("androidx.window:window:1.3.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    // Uri et le lecteur Media3 dans les tests, sans émulateur.
+    testImplementation("org.robolectric:robolectric:4.13")
 }

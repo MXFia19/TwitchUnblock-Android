@@ -16,8 +16,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 /** Réponse lue : code HTTP et corps (texte) ; `quota` et `retryAfter` :
- *  l'avis de la réserve du quota du Worker (QuotaPause). */
-class HttpResult(val code: Int, val body: String, val quota: String? = null, val retryAfter: String? = null) {
+ *  l'avis de la réserve du quota du Worker (QuotaPause) ; `url` : l'adresse
+ *  qui a vraiment répondu, redirections suivies (ProxyToken.note). */
+class HttpResult(val code: Int, val body: String, val quota: String? = null, val retryAfter: String? = null,
+                 val url: HttpUrl? = null) {
     val ok: Boolean get() = code in 200..299
 }
 
@@ -139,7 +141,13 @@ object Http {
         .readTimeout(20, TimeUnit.SECONDS)
         .pingInterval(30, TimeUnit.SECONDS)
         .addInterceptor(NetTrace)
+        .addNetworkInterceptor(TokenGuard(ProxyToken::isOurs))
         .build()
+
+    /** Client du lecteur, pour les adresses qui portent le jeton du proxy
+     *  (TokenDataSource) : le même, sans la note de chaque requête au journal
+     *  détaillé (le lecteur a la sienne). */
+    val playerClient: OkHttpClient = client.newBuilder().apply { interceptors().remove(NetTrace) }.build()
 
     private val JSON = "application/json".toMediaType()
 
@@ -162,7 +170,7 @@ object Http {
 
                 override fun onResponse(call: Call, response: Response) {
                     val result = try {
-                        response.use { HttpResult(it.code, it.body?.string() ?: "", it.header("X-TU-Quota"), it.header("Retry-After")) }
+                        response.use { HttpResult(it.code, it.body?.string() ?: "", it.header("X-TU-Quota"), it.header("Retry-After"), it.request.url) }
                     } catch (e: IOException) {
                         if (cont.isActive) NetFail.note(request, "réponse coupée · ${NetFail.describe(e)}", started, via != null)
                         null

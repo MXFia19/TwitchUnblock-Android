@@ -316,7 +316,7 @@ object LiveApi {
         val json = runCatching { JSONObject(r.body) }.getOrNull()
         // Jeton de séance du proxy : ses liens le portent déjà, il est gardé
         // pour les adresses que l'app fabrique (ProxyToken).
-        ProxyToken.note(json, relay)
+        ProxyToken.note(json, relay, r.url)
         val links = linksOf(json?.obj("links"))
         if (links.isEmpty()) {
             Logger.warn("LIVE", "Relais sans qualité", if (json == null) "réponse illisible" else (json.str("error") ?: "source suivante…"))

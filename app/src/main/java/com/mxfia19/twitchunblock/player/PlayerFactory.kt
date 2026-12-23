@@ -16,6 +16,7 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.mxfia19.twitchunblock.core.Config
+import com.mxfia19.twitchunblock.core.Http
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.MyProxy
 import com.mxfia19.twitchunblock.core.PlayerPrefs
@@ -24,7 +25,8 @@ import java.io.ByteArrayOutputStream
 
 object PlayerFactory {
     /** Réseau du lecteur et des téléchargements : navigateur de bureau comme
-     *  User-Agent, playlists réécrites (passages coupés des VODs). */
+     *  User-Agent, playlists réécrites (passages coupés des VODs), redirections
+     *  contrôlées quand l'adresse porte le jeton du proxy (TokenDataSource). */
     @OptIn(UnstableApi::class)
     fun upstream(context: Context): DataSource.Factory {
         val http = DefaultHttpDataSource.Factory()
@@ -32,7 +34,8 @@ object PlayerFactory {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(10_000)
             .setReadTimeoutMs(20_000)
-        return RewritingFactory(DefaultDataSource.Factory(context, http))
+        val guarded = TokenDataSource.Factory(http, Http.playerClient, Config.USER_AGENT)
+        return RewritingFactory(DefaultDataSource.Factory(context, guarded))
     }
 
     /** Audio spatial « Désactivé » (PlayerPrefs.spatialAudio) : la sortie son

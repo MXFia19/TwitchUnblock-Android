@@ -1,0 +1,43 @@
+name: Proxy token tests
+
+# Le jeton du proxy ne suit pas une redirection vers un autre serveur :
+# requêtes de l'app et lecteur Media3 (app/src/test). Ne publie rien.
+on:
+  push:
+    paths:
+      - 'app/src/main/java/com/mxfia19/twitchunblock/core/TokenGuard.kt'
+      - 'app/src/main/java/com/mxfia19/twitchunblock/core/ProxyToken.kt'
+      - 'app/src/main/java/com/mxfia19/twitchunblock/core/Http.kt'
+      - 'app/src/main/java/com/mxfia19/twitchunblock/player/TokenDataSource.kt'
+      - 'app/src/main/java/com/mxfia19/twitchunblock/player/PlayerFactory.kt'
+      - 'app/src/test/**'
+      - 'app/build.gradle.kts'
+      - '.github/workflows/test-proxy-token.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  token:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      # Icônes créées par build.yml, absentes du dépôt : une image quelconque suffit ici.
+      - name: Placeholder icons
+        run: |
+          dir=app/src/main/res/mipmap-mdpi
+          mkdir -p "$dir" app/src/main/res/drawable-xhdpi
+          for name in ic_launcher ic_launcher_legacy ic_launcher_foreground $(basename -s .png -a assets/icons/*.png | sed 's/^/ic_launcher_/'); do
+            cp assets/icon.png "$dir/$name.png"
+          done
+          cp assets/icon.png app/src/main/res/drawable-xhdpi/tv_banner.png
+      - name: Run the token checks
+        run: gradle :app:testDebugUnitTest --stacktrace
