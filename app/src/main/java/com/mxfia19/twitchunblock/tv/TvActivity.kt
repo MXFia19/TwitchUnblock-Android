@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.mxfia19.twitchunblock.core.Auth
 import com.mxfia19.twitchunblock.core.Links
@@ -26,14 +28,22 @@ object TvKeys {
     var menuOpen = false
 }
 
+/** Pile d'écrans gardée quand Android recrée l'activité (langue, affichage),
+ *  comme NavHolder sur le téléphone. */
+class TvNavHolder : ViewModel() {
+    val nav = TvNav()
+}
+
 class TvActivity : ComponentActivity() {
-    private val nav = TvNav()
+    private val nav: TvNav by lazy { ViewModelProvider(this)[TvNavHolder::class.java].nav }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Logger.info("TV", "Interface TV ouverte", if (savedInstanceState != null) "recréée par Android" else null)
         lifecycleScope.launch { Auth.restore() }
-        handleLink(intent)
+        // Lien reçu au lancement seulement : recréée, elle rouvrait le direct
+        // de la notification.
+        if (savedInstanceState == null) handleLink(intent)
         setContent { TUTheme { TvApp(nav) } }
     }
 

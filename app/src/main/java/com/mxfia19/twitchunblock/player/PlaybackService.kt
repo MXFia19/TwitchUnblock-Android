@@ -107,15 +107,16 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
-    /** App balayée des récentes : on s'arrête si rien ne joue. */
+    /** App balayée des récentes : la lecture s'arrête avec elle. Le lecteur
+     *  appartient à l'écran (PhoneApp), qui se ferme : le service gardait
+     *  une notification sans rien derrière. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player
-        val stop = p == null || !p.playWhenReady || p.mediaItemCount == 0
         Logger.info("SERVICE", "App retirée des récentes",
                     (if (p == null) "pas de lecteur" else "état ${playerStateName(p.playbackState)} · " +
-                        (if (p.playWhenReady) "lecture demandée" else "en pause") + " · ${p.mediaItemCount} élément(s)") +
-                        if (stop) " · service arrêté" else " · lecture gardée")
-        if (stop) end()
+                        (if (p.playWhenReady) "lecture demandée" else "en pause") + " · ${p.mediaItemCount} élément(s)"))
+        p?.pause()
+        end()
     }
 
     override fun onDestroy() {

@@ -69,6 +69,7 @@ import coil.compose.AsyncImage
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.AuthExpiredException
 import com.mxfia19.twitchunblock.core.BrowseApi
+import com.mxfia19.twitchunblock.core.BrowsePrefs
 import com.mxfia19.twitchunblock.core.BrowseRules
 import com.mxfia19.twitchunblock.core.FollowedCategories
 import com.mxfia19.twitchunblock.core.Format
@@ -78,6 +79,7 @@ import com.mxfia19.twitchunblock.core.LiveApi
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.NetworkStatus
 import com.mxfia19.twitchunblock.core.Quality
+import com.mxfia19.twitchunblock.core.Recommendations
 import com.mxfia19.twitchunblock.core.TopLanguage
 import com.mxfia19.twitchunblock.core.TwitchStream
 import com.mxfia19.twitchunblock.core.arr
@@ -115,7 +117,10 @@ object DiscoverFeed {
         private set
     private var next: String? = null
     private var loadingMore = false
-    private var loadedLang: String? = null
+    /** Langue du top et recommandations ou non, au dernier chargement. */
+    private var loadedFor: String? = null
+    /** Recommandées par Twitch en tête du fil (réglage). */
+    val recommended: Boolean get() = Recommendations.enabled && BrowsePrefs.discoverRecommended.value
     private var loadedAt = 0L
     val clips = mutableStateListOf<FeedClip>()
     var clipsLoading by mutableStateOf(false)
@@ -147,20 +152,27 @@ object DiscoverFeed {
     suspend fun loadLives(force: Boolean = false) {
         val lang = TopLanguage.resolved()
         val now = System.currentTimeMillis()
-        if (!force && loadedLang == lang && lives.isNotEmpty() && now - loadedAt < 600_000) return
+        val withReco = recommended
+        val key = "$lang|$withReco"
+        if (!force && loadedFor == key && lives.isNotEmpty() && now - loadedAt < 600_000) return
         if (livesLoading) return
         livesLoading = true
         livesFailed = false
         // finally : onglet quitté pendant la requête (effet annulé), le
         // drapeau ne reste pas posé (sinon spinner sans fin au retour).
         try {
-            val page = BrowseApi.topStreams(lang, null)
-            if (page != null && !page.refused) {
+            val (page, reco) = coroutineScope {
+                val first = async { if (withReco) recommendedLives() else emptyList() }
+                BrowseApi.topStreams(lang, null) to first.await()
+            }
+            // Top en panne : les recommandées seules, et un nouvel essai au retour.
+            val top = page?.takeIf { !it.refused }
+            if (top != null || reco.isNotEmpty()) {
                 lives.clear()
-                lives.addAll(page.items.distinctBy { it.login })
-                next = page.next
-                loadedLang = lang
-                loadedAt = now
+                lives.addAll((reco + top?.items.orEmpty()).distinctBy { it.login })
+                next = top?.next
+                loadedFor = key
+                loadedAt = if (top != null) now else 0L
                 livePage = 0
             } else if (lives.isEmpty()) {
                 livesFailed = true
@@ -170,6 +182,14 @@ object DiscoverFeed {
             livesLoading = false
         }
     }
+
+    /** Directs recommandés par Twitch (la liste « Chaînes live pour toi »),
+     *  sans les chaînes suivies : elles ont leur propre fil. */
+    private suspend fun recommendedLives(): List<TwitchStream> =
+        Recommendations.shown(Recommendations.forYou().orEmpty(), followed = true).mapNotNull { b ->
+            if (b.avatar.isNotEmpty()) avatars[b.login] = b.avatar
+            b.stream
+        }
 
     /** Près de la fin : la page suivante du top. */
     suspend fun loadMoreLives() {
@@ -395,7 +415,7 @@ fun DiscoverScreen(nav: Navigator) {
         PlayerFactory.setAudioFocus(player, feed.sound)
     }
     val lang = TopLanguage.resolved()
-    LaunchedEffect(lang) {
+    LaunchedEffect(lang, feed.recommended) {
         feed.loadLives()
         if (feed.mode == "clips") feed.loadClips()
     }

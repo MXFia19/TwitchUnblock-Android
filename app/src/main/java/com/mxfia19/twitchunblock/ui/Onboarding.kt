@@ -176,6 +176,7 @@ fun OnboardingOverlay(nav: Navigator) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     for (l in Lang.entries) TabChip(l.label, AppState.lang == l) { AppState.updateLang(l) }
                 }
+                if (AppState.lang.machineTranslated) Text(AppState.t("lang_ai_note"), color = TU.muted, fontSize = 12.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Étapes : un point chacune.

@@ -185,6 +185,7 @@ object Backup {
             .put("homeList", BrowsePrefs.homeList.value)
             // Recommandations de Twitch (pour toi, regardent aussi) : nom commun.
             .put("showRecommendations", BrowsePrefs.recommendations.value)
+            .put("discoverRecommended", BrowsePrefs.discoverRecommended.value)
             // Taille du texte de l'app (0 : celle du système), propre à Android.
             .put("android_textScale", TextScale.percent.value)
             .put("android_higherQualities", StreamPrefs.higherQualities.value)
@@ -502,6 +503,7 @@ object Backup {
         str("followSort") { it == "viewers" || it == "watched" }?.let { BrowsePrefs.followedSort.set(it) }
         bool("homeList") { BrowsePrefs.homeList.set(it) }
         bool("showRecommendations", "android_showRecommendations", "ios_showRecommendations") { BrowsePrefs.recommendations.set(it) }
+        bool("discoverRecommended") { BrowsePrefs.discoverRecommended.set(it) }
         int("android_textScale")?.let { TextScale.set(it) }
         bool("android_higherQualities") { StreamPrefs.higherQualities.set(it) }
         bool("android_preferVertical") { StreamPrefs.preferVertical.set(it) }

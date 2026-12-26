@@ -30,9 +30,9 @@ One app for phones, tablets and Android TV.
 - 🛡️ **Who's in the chat, and tools for moderators:** delete a message, timeout, ban.
 - 🎬 **Picture in picture, background playback, sleep timer, multi-live and downloads.**
 - 🎁 **With your Twitch account:** writing in the chat and your account's follows; channel points, drops and predictions also need the web session (Settings → Account). Following channels and live notifications work without an account too.
-- 🧭 **Twitch recommendations** 🧪: “Live channels for you” under your follows (your account's own list with the web session) and “…'s viewers also watch” on a live channel; Settings → General to turn them off.
+- 🧭 **Twitch recommendations** 🧪: “Live channels for you” under your follows (your account's own list with the web session) and “…'s viewers also watch” on a live channel; Settings → General to turn them off. They can also come first in Discover's Live feed (off by default).
 - 📡 **Android TV:** the same app, made for the remote.
-- 🌍 **7 languages**, the same as the iPhone app.
+- 🌍 **7 languages**, the same as the iPhone app. Languages translated by machine say so 🧪.
 - 📖 **Every feature and every setting**, where it is and what it does: [Fonctionnalités and Réglages](#-details-in-french) below (in French, with the English labels).
 
 ## 📲 Install
@@ -370,6 +370,19 @@ Kotlin, Jetpack Compose and Media3. The GitHub CI builds every APK; to build loc
   (pseudo validé avant d'entrer dans le texte de la requête), sans compte. Seuls les `PersonalSectionChannel` dont
   le contenu est un `Stream` sont gardés. Cache de 5 min (une liste « pour toi », 30 chaînes « regardent aussi ») ;
   panne ou refus : une ligne au journal (`RECO`), jamais d'erreur à l'écran. Réglage `show_recommendations`.
+- **Corrections et ajouts (26 décembre 2026)** 🧪 :
+  - *Traduit avec l'IA* : badge sur les langues traduites par une machine (russe, italien, japonais, chinois traditionnel :
+    `Lang.machineTranslated`), note et lien pour signaler une erreur sous la liste, note aussi à la première ouverture.
+  - *Recommandées dans Découvrir* (`discover_recommended`, DiscoverFeed.loadLives) : la liste « Chaînes live pour toi »
+    avant la première page du top, sans les suivies ni les masquées.
+  - *Deux comptes sur le même téléphone* : au changement de compte, les listes déjà sur le serveur du nouveau compte
+    remplacent celles d'ici au lieu d'être mélangées (`Sec.foreign`) ; un changement pendant un envoi ne touche plus à la
+    base de l'autre (CloudSync.kt).
+  - *App balayée des apps récentes* : la lecture s'arrête toujours, en pause ou non (PlaybackService.onTaskRemoved).
+  - *Retour au direct* : rouvrir un direct rembobiné revient au direct (Navigator.play).
+  - *TV* : l'écran ouvert survit à la recréation de l'activité (TvNavHolder), le lien reçu ne se rejoue pas ; les
+    collections d'une chaîne sont redemandées si Twitch n'a pas répondu.
+  - *Chromecast* : l'échec tardif du média d'avant n'arrête plus celui qui joue (Cast.kt).
 - **Neuf corrections, téléphone et TV (23 décembre 2026)** 🧪 :
   - *Relais écarté à tort* (RelayHealth.kt) : une coupure du réseau du téléphone l'écartait 30 min, et les directs
     passaient par Twitch. Il ne l'est plus que si un autre serveur répond et que le réseau n'a pas changé pendant
@@ -651,6 +664,7 @@ Ce groupe et le suivant sont masqués avec « Sans compte Twitch » (Paramètres
 - **Chaînes et catégories masquées** (*Hidden channels and categories*) — page · chaînes et catégories masquées (appui long sur un live ou une catégorie → « Masquer »), à réafficher avec **Retirer**, et champ **Tags masqués** (*Hidden tags*) : tags séparés par des virgules, dont les lives sortent du Top, des catégories et de la recherche. Ce que tu suis n'est jamais masqué. Synchronisé avec le compte Twitch. Le nombre à côté du titre compte aussi les tags masqués.
 - **Lives en liste** (*Streams as a list*) — coupé par défaut · lives en liste comme sur Twitch (miniature à gauche) au lieu de la grille, sur l'accueil et dans les catégories. Aussi au bouton grille / liste de ces pages.
 - **Recommandations de Twitch** (*Twitch recommendations*) — activé par défaut · « Chaînes live pour toi » dans l'onglet Suivis et « Les spectateurs de … regardent aussi » pour une chaîne en direct (page de la chaîne, fiche du direct). Coupé, aucune de ces listes n'est demandée à Twitch. Dans la sauvegarde (`showRecommendations`). Aussi sur Android TV. 🧪
+- **Recommandées dans Découvrir** 🧪 — coupé par défaut, seulement si les recommandations sont activées · les chaînes que Twitch te recommande passent en tête du fil Live de Découvrir, avant le top (les suivies ont leur propre fil). Dans la sauvegarde.
 - **Personnaliser l'app** (*Customize the app*) — page « Onglets, accueil, catégories suivies » (détail juste en dessous). Toute la page est synchronisée avec le compte Twitch.
 - **Couleur d'accent** (*Accent color*) — par défaut : Violet Twitch · couleur des boutons, de l'onglet actif et des liens : Violet Twitch, Bleu, Vert, Rose, Orange, Rouge ou Turquoise. Propre à l'appareil.
 - **Fond** (*Background*) — par défaut : Sombre · Sombre, Noir OLED ou Ardoise. Propre à l'appareil.

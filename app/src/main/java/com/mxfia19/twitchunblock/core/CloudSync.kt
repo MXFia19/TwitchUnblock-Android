@@ -263,7 +263,8 @@ object CloudSync {
                 val g = (got?.opt(id) as? Number)?.toInt() ?: continue
                 if (g > (gens[id] ?: 0)) gens[id] = g
             }
-            savePendingResets(user.id, pendingResets(user.id).filter { it !in resets })
+            // Compte changé pendant l'envoi : ce qui attend est au nouveau.
+            if (AppState.user?.id == user.id) savePendingResets(user.id, pendingResets(user.id).filter { it !in resets })
             Logger.info("SYNC", "Reprises effacées sur le compte", "${resets.size}")
         }
         Logger.success("SYNC", "Historique envoyé", "${merged.size} éléments")
@@ -272,6 +273,11 @@ object CloudSync {
             if (AppState.token == null && parseJson(AppState.prefs.getString("sync_base", null))?.str("user") == user.id) {
                 saveBase(user.id, merged, nextProgress, gens, api)
             }
+            return true
+        }
+        // Compte changé pendant l'envoi : la base et l'état affichés sont au nouveau.
+        if (AppState.user?.id != user.id) {
+            Logger.info("SYNC", "Compte changé pendant l'envoi", "rien de l'ancien n'est gardé ici")
             return true
         }
         saveBase(user.id, merged, nextProgress, gens, api)

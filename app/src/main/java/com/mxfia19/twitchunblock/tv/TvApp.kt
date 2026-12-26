@@ -513,7 +513,8 @@ private fun TvChannel(login: String, autoplay: Boolean, nav: TvNav, page: TvChan
     // seulement une fois reçues : coupée par le lecteur, la requête repart.
     LaunchedEffect(login) {
         if (page.collectionsLoaded) return@LaunchedEffect
-        page.collections = com.mxfia19.twitchunblock.core.NavApi.collections(login).orEmpty()
+        // Sans réponse (réseau, refus) : redemandées au retour sur la page.
+        page.collections = com.mxfia19.twitchunblock.core.NavApi.collections(login) ?: return@LaunchedEffect
         page.collectionsLoaded = true
     }
     // Ouverte avec Lecture : le direct s'il a commencé, sinon la dernière
@@ -674,10 +675,7 @@ private fun TvAccount() {
         }
         item {
             com.mxfia19.twitchunblock.ui.Group(AppState.t("settings")) {
-                com.mxfia19.twitchunblock.ui.Choice(AppState.t("language"),
-                    com.mxfia19.twitchunblock.core.Lang.entries.map { it.code to it.label }, AppState.lang.code) { code ->
-                    com.mxfia19.twitchunblock.core.Lang.of(code)?.let { AppState.updateLang(it) }
-                }
+                com.mxfia19.twitchunblock.ui.LanguageChoice(null)
                 com.mxfia19.twitchunblock.ui.Choice(AppState.t("pref_quality"),
                     com.mxfia19.twitchunblock.core.Quality.PREFS.map { it to com.mxfia19.twitchunblock.core.Quality.prefLabel(it, AppState.lang) },
                     AppState.qualityPref) { AppState.updateQualityPref(it) }

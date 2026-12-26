@@ -13,6 +13,10 @@ enum class Lang(val code: String, val label: String) {
     JA("ja", "日本語"),
     ZH_HANT("zh-Hant", "繁體中文");
 
+    /** Traduite avec l'IA, sans relecture : dit à côté du choix de la langue
+     *  (comme machineTranslated de l'iPhone). */
+    val machineTranslated: Boolean get() = this == RU || this == IT || this == JA || this == ZH_HANT
+
     companion object {
         fun of(code: String?): Lang? = entries.firstOrNull { it.code.equals(code, ignoreCase = true) }
 

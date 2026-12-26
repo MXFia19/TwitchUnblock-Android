@@ -40,6 +40,9 @@ object BrowsePrefs {
      *  toi » sous les suivies, « Les spectateurs de … regardent aussi » pour
      *  un direct. Sauvegarde : « showRecommendations ». */
     val recommendations = boolPref("show_recommendations", true)
+    /** Ces mêmes chaînes en tête du fil de Découvrir (Live), avant le top.
+     *  Sauvegarde : « discoverRecommended ». */
+    val discoverRecommended = boolPref("discover_recommended", false)
     val tabOrder = wordsPref("tab_order", 10)
     val hiddenTabs = wordsPref("tabs_hidden", 10)
     val launchTab = stringPref("launch_tab", "home")

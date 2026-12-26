@@ -350,7 +350,8 @@ object SettingsSync {
             val next: Any
             if (s.at == 0L) {
                 // Jamais changée ici pour ce compte : ce qui existe d'abord.
-                next = merged(name, r.data, s, first = true)
+                // Sauf les listes d'un autre compte : les siennes prennent la place.
+                next = if (s.foreign) r.data else merged(name, r.data, s, first = true)
             } else if (!here && there) {
                 next = r.data
             } else if (here && !there) {
@@ -380,6 +381,7 @@ object SettingsSync {
             }
             applySection(name, next)
             applied += name
+            s.foreign = false
             s.sum = digest(digestData(name))
             s.srv = r.at
             setBase(s, name, r.data)
@@ -418,6 +420,7 @@ object SettingsSync {
             val s = sec(name)
             // Rechangée ici pendant l'envoi : elle repartira.
             if (s.at == sentFrom[name]) s.at = r.at
+            s.foreign = false
             s.srv = r.at
             s.serverData = r.data
             setBase(s, name, r.data)
@@ -729,7 +732,9 @@ object SettingsSync {
      *  (empreinte), `base` (liste du serveur au dernier échange, pour la
      *  fusion), et ce que le serveur avait (envoi final sans relecture). */
     private class Sec(var at: Long = 0L, var srv: Long = 0L, var sum: String? = null, var base: Any? = null,
-                      var serverData: Any? = null)
+                      var serverData: Any? = null,
+                      /** Contenu d'ici repris d'un autre compte, qui l'a sur le serveur. */
+                      var foreign: Boolean = false)
 
     private var owner: String? = null
     private val secs = HashMap<String, Sec>()
@@ -760,7 +765,7 @@ object SettingsSync {
             val name = keys.next()
             val s = all.optJSONObject(name) ?: continue
             secs[name] = Sec(s.long("at") ?: 0L, s.long("srv") ?: 0L, s.str("sum"), s.opt("base")?.takeIf { it != JSONObject.NULL },
-                             s.opt("server")?.takeIf { it != JSONObject.NULL })
+                             s.opt("server")?.takeIf { it != JSONObject.NULL }, s.optBoolean("foreign"))
         }
     }
 
@@ -770,6 +775,7 @@ object SettingsSync {
             all.put(name, JSONObject().put("at", s.at).put("srv", s.srv).apply {
                 s.sum?.let { put("sum", it) }
                 s.base?.let { put("base", it) }
+                if (s.foreign) put("foreign", true)
                 // Seulement les réglages (petits) : de quoi garder les clés
                 // inconnues d'ici lors d'un envoi sans relecture.
                 if (name == "common" || name == "ios") s.serverData?.let { put("server", it) }
@@ -781,7 +787,8 @@ object SettingsSync {
 
     /** Dates gardées pour un autre compte, ou d'avant toute connexion : elles
      *  ne valent rien pour celui-ci, qui repart de ce qu'il a sur le serveur
-     *  (première rencontre). */
+     *  (première rencontre). Listes venues de l'autre compte et à jour sur
+     *  son serveur : marquées, elles ne se mélangent pas à celles d'ici. */
     private fun adoptOwner(userId: String) {
         loadState()
         if (owner == userId) return
@@ -789,6 +796,7 @@ object SettingsSync {
         Logger.info("SYNC", "Synchro des réglages : nouveau compte", if (owner == null) "première connexion" else "autre compte, dates remises à zéro")
         for (name in sections()) {
             val s = sec(name)
+            s.foreign = owner != null && ((s.foreign && s.at == 0L) || (s.srv > 0L && s.at <= s.srv))
             s.at = 0L
             s.srv = 0L
             s.base = null

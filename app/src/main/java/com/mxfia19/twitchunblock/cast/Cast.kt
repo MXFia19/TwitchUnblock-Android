@@ -198,7 +198,8 @@ object CastManager {
         Logger.info("CAST", "Direct envoyé à l'appareil", item.title)
         client.load(MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).build())
             .setResultCallback { r ->
-                if (!r.status.isSuccess) {
+                // Refus tardif d'un direct d'avant : celui qui joue n'y est pour rien.
+                if (!r.status.isSuccess && loadedUrl == item.url) {
                     failed = true
                     loadedUrl = null
                     Logger.warn("CAST", "Lecture refusée par l'appareil", r.status.statusCode.toString())
@@ -221,7 +222,9 @@ object CastManager {
         override fun onStatusUpdated() {
             val c = session?.remoteMediaClient ?: return
             remotePlaying = c.isPlaying || c.isBuffering
-            if (c.playerState == MediaStatus.PLAYER_STATE_IDLE && c.idleReason == MediaStatus.IDLE_REASON_ERROR) {
+            if (c.playerState == MediaStatus.PLAYER_STATE_IDLE && c.idleReason == MediaStatus.IDLE_REASON_ERROR &&
+                // Erreur du direct d'avant, arrivée après l'envoi du suivant.
+                c.mediaInfo?.contentId.let { it == null || it == loadedUrl }) {
                 failed = true
                 loadedUrl = null
                 Logger.warn("CAST", "Erreur de lecture sur l'appareil")

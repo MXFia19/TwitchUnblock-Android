@@ -55,7 +55,6 @@ import com.mxfia19.twitchunblock.BuildConfig
 import com.mxfia19.twitchunblock.core.AppState
 import com.mxfia19.twitchunblock.core.Auth
 import com.mxfia19.twitchunblock.core.Config
-import com.mxfia19.twitchunblock.core.Lang
 import com.mxfia19.twitchunblock.core.Logger
 import com.mxfia19.twitchunblock.core.LogText
 import com.mxfia19.twitchunblock.core.Quality
@@ -124,9 +123,7 @@ fun SettingsScreen(nav: Navigator) {
                 }
             }
             Group(AppState.t("settings_general")) {
-                Choice(AppState.t("language"), Lang.entries.map { it.code to it.label }, AppState.lang.code) { code ->
-                    Lang.of(code)?.let { AppState.updateLang(it) }
-                }
+                LanguageChoice(nav)
                 Choice(AppState.t("top_lang"),
                        listOf("" to AppState.t("lang_auto") + " (" + TopLanguage.name(TopLanguage.device) + ")") +
                            TopLanguage.codes.map { it to TopLanguage.name(it) }.sortedBy { it.second.lowercase() },

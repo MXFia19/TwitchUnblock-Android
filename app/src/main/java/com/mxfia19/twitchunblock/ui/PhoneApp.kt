@@ -142,6 +142,13 @@ class Navigator {
             (session.state is PlaybackSession.State.Error || session.player.playbackState == androidx.media3.common.Player.STATE_ENDED)) {
             session.retry()
         }
+        // Le même direct, rembobiné (son enregistrement joue à sa place) :
+        // retour au direct, c'est lui qu'on demande.
+        val rewound = session?.request as? PlayRequest.Vod
+        if (session != null && request is PlayRequest.Live && rewound?.rewind == true &&
+            session.channelLogin.equals(request.login, ignoreCase = true)) {
+            session.open(request)
+        }
     }
 
     /** Multi-live à la place de la lecture en cours. */
